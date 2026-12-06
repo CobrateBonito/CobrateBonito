@@ -14,7 +14,7 @@ import { Alert, Choice, Field, IcoCheck, IcoClock, IcoPeople, IcoPhone, IcoAlert
 /** What the project charges, as the signup page receives it. */
 type PublicPlan = { concept: string; amount: number; kind: 'ONCE' | 'MONTHLY'; months: number | null; start: string | null };
 
-type Info = { status: 'open' | 'closed' | 'limit' | 'error'; name?: string; full?: boolean; detail?: string; taken?: string[]; plans?: PublicPlan[]; vaquita?: { name: string; each: number; equation: string; schedule: string; mode: string; total?: number | null; until?: string | null; untilLabel?: string | null } | null };
+type Info = { status: 'open' | 'closed' | 'limit' | 'error'; name?: string; joined?: string[]; full?: boolean; detail?: string; taken?: string[]; plans?: PublicPlan[]; vaquita?: { name: string; each: number; equation: string; schedule: string; mode: string; total?: number | null; until?: string | null; untilLabel?: string | null } | null };
 type Done = 'registered' | 'waitlist' | 'already' | 'closed' | 'limit' | 'invalid' | 'error';
 
 /** The costs, one line each, before asking how the person will pay. */
@@ -150,9 +150,9 @@ export default function Inscripcion({ token, registerUrl, initial }: {
   }
 
   if (done === 'registered' || done === 'waitlist' || done === 'already') {
-    const title = done === 'already' ? 'Ya estás inscrito' : done === 'waitlist' ? 'Estás en la lista de espera' : 'Listo, te anotamos';
+    const title = done === 'already' ? 'Ya estabas apuntado' : done === 'waitlist' ? 'Estás en la lista de espera' : 'Listo, te anotamos';
     const text =
-      done === 'already' ? 'Ese WhatsApp ya está anotado.'
+      done === 'already' ? (info.vaquita?.until ? `Ese número de WhatsApp ya se había registrado antes, así que no lo anotamos otra vez. La lista cierra el ${info.vaquita.untilLabel}. Cuando cierre, abre el enlace del grupo y toca tu nombre para ver cuánto te toca.` : 'Ese número de WhatsApp ya se había registrado antes, así que no lo anotamos otra vez.')
       : done === 'waitlist' ? 'El taller está lleno. Si se libera un lugar, te avisará quien da el taller.'
       : info.vaquita?.until ? `Ya quedaste apuntado. La lista cierra el ${info.vaquita.untilLabel}. Cuando cierre, abre el enlace que te mandó quien organiza y toca tu nombre para ver cuánto te toca y cómo pagar.`
       : 'Ya quedaste anotado. Quien organiza puede cobrarte.';
@@ -203,6 +203,12 @@ export default function Inscripcion({ token, registerUrl, initial }: {
               <p className="lead">{v.schedule}</p>
             </>
           )}
+          {info.joined?.length ? (
+            <div className="linkbox">
+              <p><strong>Ya están apuntados ({info.joined.length}):</strong></p>
+              <ul className="joined">{info.joined.map((n, i) => <li key={`${i}-${n}`}>{n}</li>)}</ul>
+            </div>
+          ) : <p className="hint">Todavía no hay nadie apuntado. Serás la primera persona.</p>}
           {error ? <Alert>{error}</Alert> : null}
           <Field label="Tu nombre"><input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required /></Field>
           <Field label="Tu WhatsApp (10 números)"><input value={tel} onChange={(e) => setTel(e.target.value)} inputMode="numeric" autoComplete="tel" required /></Field>

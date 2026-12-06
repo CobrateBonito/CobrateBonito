@@ -159,7 +159,7 @@ if (first.startsWith('signup') || first === 'join') {
   window.fetch = (async (_url: unknown, init?: RequestInit) => {
     const body = init?.method === 'POST'
       ? { status: 'registered' }
-      : { status: 'open', name: 'Pizzas del viernes', full: first === 'signup-full', taken: ['gato', 'perro', 'sol'], plans: [{ concept: 'Inscripción', amount: 40, kind: 'ONCE', months: null, start: null }, { concept: 'Mensualidad', amount: 130, kind: 'MONTHLY', months: 10, start: '2026-08' }], vaquita: first === 'join' ? { name: 'Pizzas del viernes', each: 180, equation: '$1,080 ÷ 6 = $180', schedule: 'Un solo pago de $180', mode: 'ONCE' } : null };
+      : { status: 'open', name: 'Pizzas del viernes', full: first === 'signup-full', taken: ['gato', 'perro', 'sol'], plans: [{ concept: 'Inscripción', amount: 40, kind: 'ONCE', months: null, start: null }, { concept: 'Mensualidad', amount: 130, kind: 'MONTHLY', months: 10, start: '2026-08' }], joined: first === 'join' ? ['Rosa Martínez', 'Juan López', 'Elena Ruiz'] : [], vaquita: first === 'join' ? { name: 'Pizzas del viernes', each: 180, equation: '$1,080 ÷ 6 = $180', schedule: 'Un solo pago de $180', mode: 'ONCE' } : null };
     return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
   }) as typeof window.fetch;
 }
