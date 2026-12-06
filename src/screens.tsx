@@ -50,7 +50,9 @@ export type StageProps = {
   /** Cobrado este mes por proyecto, para la lista de proyectos. */
   totals?: Record<string, number>;
   onPickProject: (id: string) => void;
-  onCreateProject: (input: { name: string; heads: number; mode: 'ONCE' | 'TANDA'; total?: number; each?: number; cadence?: 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY'; periods?: number; start?: string }) => void;
+  onCreateProject: (input: { name: string; heads: number; mode: 'ONCE' | 'TANDA'; total?: number; each?: number; cadence?: 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY'; periods?: number; start?: string; signupHours?: number }) => void;
+  /** Closes an open signup: splits the total between whoever signed up and creates their charges. `force` closes before the time limit. */
+  onCloseSignup: (force: boolean) => void;
   onDeleteAccount: (id: string) => void;
   /** Stores a picture behind a link and returns the link (to send by WhatsApp). */
   onShareLink: (input: { kind: 'PAY' | 'RECEIPT' | 'GROUP'; title: string; description: string; image: string; projectId?: string }) => Promise<string>;
@@ -125,6 +127,8 @@ export function Stage(p: StageProps) {
   if (v.id === 'new-project') return <NewProject {...p} />;
   // Accounts belong to the person, not to a project: the first vaquita needs one before any project exists.
   if (v.id === 'add-account') return <AddAccount {...p} />;
+  if (v.id === 'accounts') return <Accounts {...p} page={v.page} />;
+  if (v.id === 'account') return <AccountStep {...p} account={findAccount(p.accounts, v.accountId)} />;
   if (v.id === 'vaquita') return <VaquitaBoard {...p} />;
   if (v.id === 'group') return <GroupQr {...p} />;
   if (v.id === 'projects' || !p.project) return <ProjectsView {...p} />;
@@ -158,8 +162,6 @@ export function Stage(p: StageProps) {
   if (v.id === 'person-edit') return v.part === 'own' ? <PersonEditOwn {...p} personId={v.personId} /> : v.part === 'picture' ? <PersonEditPicture {...p} personId={v.personId} /> : <PersonEditHelpers {...p} personId={v.personId} />;
   if (v.id === 'charge-to') return <ChargeTo {...p} charge={findCharge(p.charges, v.chargeId)} />;
   if (v.id === 'add-person') return <AddPerson {...p} />;
-  if (v.id === 'accounts') return <Accounts {...p} page={v.page} />;
-  if (v.id === 'account') return <AccountStep {...p} account={findAccount(p.accounts, v.accountId)} />;
   return <NewCharge {...p} personId={v.personId} />;
 }
 
@@ -581,7 +583,7 @@ function Accounts({ accounts, page, onView }: StageProps & { page: number }) {
   );
 }
 
-function AccountStep({ account, busy, onRegister, onRefresh, onDeleteAccount, onView }: StageProps & { account: Acc | undefined }) {
+function AccountStep({ account, busy, project, onRegister, onRefresh, onDeleteAccount, onView }: StageProps & { account: Acc | undefined }) {
   const [asking, setAsking] = useState(false);
   const [again, setAgain] = useState(false);
   if (!account) return <Missing onHome={() => onView({ id: 'home' })} />;
@@ -613,7 +615,8 @@ function AccountStep({ account, busy, onRegister, onRefresh, onDeleteAccount, on
       {account.peyId && !active ? (
         <Choice primary icon={<IcoClock />} label={busy ? busyLabel : 'Revisar si ya está lista'} onClick={() => onRefresh(account.id)} />
       ) : null}
-      {active ? <Choice primary mark="💰" label="Cobrar" onClick={() => onView({ id: 'who', page: 0 })} /> : null}
+      {active && !project ? <Choice primary mark="🐮" label="Crear mi primera vaquita" hint="Tu cuenta ya está lista" onClick={() => onView({ id: 'new-project' })} /> : null}
+      {active && project ? <Choice primary mark="💰" label="Cobrar" onClick={() => onView({ id: 'who', page: 0 })} /> : null}
       {account.peyId && !asking ? <Choice icon={<IcoBank />} label="Registrarla otra vez en Pey" hint="Solo si cambiaste la llave de Pey" onClick={() => setAgain(true)} /> : null}
       {!asking ? (
         <Choice danger label="Eliminar cuenta" hint={account.codiStatus === 'ERROR' ? 'Tiene un error' : 'Ya no la necesito'} onClick={() => setAsking(true)} />

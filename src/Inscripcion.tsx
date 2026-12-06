@@ -14,7 +14,7 @@ import { Alert, Choice, Field, IcoCheck, IcoClock, IcoPeople, IcoPhone, IcoAlert
 /** What the project charges, as the signup page receives it. */
 type PublicPlan = { concept: string; amount: number; kind: 'ONCE' | 'MONTHLY'; months: number | null; start: string | null };
 
-type Info = { status: 'open' | 'closed' | 'limit' | 'error'; name?: string; full?: boolean; detail?: string; taken?: string[]; plans?: PublicPlan[]; vaquita?: { name: string; each: number; equation: string; schedule: string; mode: string } | null };
+type Info = { status: 'open' | 'closed' | 'limit' | 'error'; name?: string; full?: boolean; detail?: string; taken?: string[]; plans?: PublicPlan[]; vaquita?: { name: string; each: number; equation: string; schedule: string; mode: string; total?: number | null; until?: string | null; untilLabel?: string | null } | null };
 type Done = 'registered' | 'waitlist' | 'already' | 'closed' | 'limit' | 'invalid' | 'error';
 
 /** The costs, one line each, before asking how the person will pay. */
@@ -154,6 +154,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
     const text =
       done === 'already' ? 'Ese WhatsApp ya está anotado.'
       : done === 'waitlist' ? 'El taller está lleno. Si se libera un lugar, te avisará quien da el taller.'
+      : info.vaquita?.until ? `Ya quedaste apuntado. La lista cierra el ${info.vaquita.untilLabel}. Cuando cierre, abre el enlace que te mandó quien organiza y toca tu nombre para ver cuánto te toca y cómo pagar.`
       : 'Ya quedaste anotado. Quien organiza puede cobrarte.';
     return (
       <Shell canBack={false} onBack={() => {}}>
@@ -189,17 +190,27 @@ export default function Inscripcion({ token, registerUrl, initial }: {
         <form className="stack" onSubmit={sendJoin}>
           <p className="overline">Únete</p>
           <h1>{v.name}</h1>
-          {v.equation ? <p className="eq">{v.equation}</p> : null}
-          <p className="amount">{pesos(v.each)}</p>
-          <p className="lead">{v.schedule}</p>
+          {v.until ? (
+            <>
+              <p className="lead">Total a repartir</p>
+              <p className="amount">{pesos(v.total ?? 0)}</p>
+              <p className="lead">Se divide entre quienes se apunten. La lista cierra el {v.untilLabel}.</p>
+            </>
+          ) : (
+            <>
+              {v.equation ? <p className="eq">{v.equation}</p> : null}
+              <p className="amount">{pesos(v.each)}</p>
+              <p className="lead">{v.schedule}</p>
+            </>
+          )}
           {error ? <Alert>{error}</Alert> : null}
           <Field label="Tu nombre"><input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required /></Field>
           <Field label="Tu WhatsApp (10 números)"><input value={tel} onChange={(e) => setTel(e.target.value)} inputMode="numeric" autoComplete="tel" required /></Field>
           <label className="check">
             <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
-            <span>Acepto unirme y pagar {pesos(v.each)}. {v.schedule}.</span>
+            <span>{v.until ? 'Quiero apuntarme. Pagaré mi parte cuando cierre la lista y sepa cuánto me toca.' : `Acepto unirme y pagar ${pesos(v.each)}. ${v.schedule}.`}</span>
           </label>
-          <Choice primary type="submit" label={busy ? 'Un momento…' : 'Confirmar'} />
+          <Choice primary type="submit" label={busy ? 'Un momento…' : v.until ? 'Apuntarme' : 'Confirmar'} />
         </form>
       </Shell>
     );

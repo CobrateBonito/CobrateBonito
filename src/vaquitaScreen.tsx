@@ -4,25 +4,40 @@ import QRCode from 'qrcode';
 import type { StageProps } from './screens';
 import { canCharge } from './places';
 import { whatsappUrl } from './comprobante';
-import { whatsappShareUrl } from './links';
+import { signupLink, whatsappShareUrl } from './links';
 import { personalLink } from './groupLink';
 import { Character } from './brand';
-import { Alert, Choice, Field, IcoBank, Status, Title } from './ui';
+import { Alert, Choice, Field, IcoBank, IcoClock, Status, Title } from './ui';
+import { accountWords } from './model';
 import {
-  fullEquation, progress, remindAll, remindOne, scheduleLabel, splitTotal, type Cadence, type VaquitaMode,
+  fullEquation, pesos, progress, remindAll, remindOne, scheduleLabel, signupState, splitTotal, timeLeft, whenLabel, type Cadence, type VaquitaMode,
 } from './vaquita';
 
-export function VaquitaForm({ busy, formError, onCreateProject, onView, projects, accounts }: StageProps) {
+const HOURS: { v: number; label: string }[] = [
+  { v: 1, label: '1 hora' }, { v: 3, label: '3 horas' }, { v: 6, label: '6 horas' }, { v: 12, label: '12 horas' },
+  { v: 24, label: '1 día' }, { v: 48, label: '2 días' }, { v: 72, label: '3 días' }, { v: 168, label: '1 semana' },
+];
+
+/** First payment of a tanda: a week from today, so the form never offers a date in the past. */
+const inAWeek = () => {
+  const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefresh, projects, accounts }: StageProps) {
+  // Which way to build it: open a signup (link + QR, closes at a time limit) or type the amount and the people.
+  const [kind, setKind] = useState<'choose' | 'open' | 'fixed'>('choose');
   const [mode, setMode] = useState<VaquitaMode>('ONCE');
-  const [total, setTotal] = useState('1080');
-  const [heads, setHeads] = useState('6');
-  const [useTotal, setUseTotal] = useState(true);
-  const [each, setEach] = useState('180');
+  const [total, setTotal] = useState('');
+  const [heads, setHeads] = useState('');
+  const [byTotal, setByTotal] = useState(true);
+  const [each, setEach] = useState('');
+  const [hours, setHours] = useState('24');
   const [cadence, setCadence] = useState<Cadence>('MONTHLY');
   const [periods, setPeriods] = useState('4');
-  const [start, setStart] = useState('2026-01-05');
+  const [start, setStart] = useState(inAWeek);
   const n = Number(heads);
-  const split = useTotal ? splitTotal(Number(total), n) : null;
+  const split = kind === 'fixed' && byTotal ? splitTotal(Number(total), n) : null;
   const pays = Number(periods);
   // The same words the public page and the board will show.
   const preview = split?.each
@@ -32,18 +47,23 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, projects
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const name = String(new FormData(e.currentTarget as HTMLFormElement).get('name') || '');
+    if (kind === 'open') {
+      onCreateProject({ name, heads: 0, mode, total: Number(total), signupHours: Number(hours), cadence, periods: pays, start });
+      return;
+    }
     onCreateProject({
       name,
       heads: n,
       mode,
-      total: useTotal ? Number(total) : undefined,
-      each: useTotal ? undefined : Number(each),
+      total: byTotal ? Number(total) : undefined,
+      each: byTotal ? undefined : Number(each),
       cadence,
-      periods: Number(periods),
+      periods: pays,
       start,
     });
   };
 
+  // 1. The account that receives the money has to exist and be active in Pey before anyone is asked to pay.
   if (!accounts.length) {
     return (
       <section className="stack">
@@ -54,42 +74,104 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, projects
       </section>
     );
   }
-  const waiting = !accounts.some((a) => a.codiStatus === 'ACTIVE');
+  if (!accounts.some((a) => a.codiStatus === 'ACTIVE')) {
+    const pending = accounts.find((a) => a.peyId) ?? accounts[0];
+    return (
+      <section className="stack">
+        <Title kicker="Nueva vaquita">Tu cuenta aún no está lista</Title>
+        <p className="lead">Pey tiene que activarla antes de poder cobrar. Puede tardar hasta 5 días hábiles.</p>
+        {accounts.map((a) => (
+          <button key={a.id} type="button" className="person" onClick={() => onView({ id: 'account', accountId: a.id })}>
+            <span className="person-name">{a.alias} ••••{a.clabe.slice(-4)}</span>
+            <Status kind={accountWords(a).kind}>{accountWords(a).text}</Status>
+          </button>
+        ))}
+        {pending.peyId
+          ? <Choice primary icon={<IcoClock />} label={busy ? 'Un momento…' : 'Revisar si ya está lista'} onClick={() => onRefresh(pending.id)} />
+          : <Choice primary icon={<IcoBank />} label="Ver mi cuenta" hint="Ahí la registras para cobrar" onClick={() => onView({ id: 'account', accountId: pending.id })} />}
+        {projects.length ? <Choice label="Volver" onClick={() => onView({ id: 'projects' })} /> : null}
+      </section>
+    );
+  }
+
+  // 2. How to build it.
+  if (kind === 'choose') {
+    return (
+      <section className="stack">
+        <Title kicker="Nueva vaquita">¿Cómo la armamos?</Title>
+        <Choice primary mark="🔗" label="Que se apunten con un link" hint="Hago un QR y un enlace. El total se reparte entre quienes se apunten a tiempo." onClick={() => setKind('open')} />
+        <Choice mark="✍️" label="Ya tengo los datos" hint="Escribo el monto y cuántas personas son." onClick={() => setKind('fixed')} />
+        {projects.length ? <Choice label="Volver" onClick={() => onView({ id: 'projects' })} /> : null}
+      </section>
+    );
+  }
+
+  const payments = (
+    <>
+      <div className="dock-row">
+        <button type="button" className={mode === 'ONCE' ? 'choice primary' : 'choice'} onClick={() => setMode('ONCE')}>Un pago</button>
+        <button type="button" className={mode === 'TANDA' ? 'choice primary' : 'choice'} onClick={() => setMode('TANDA')}>Tanda</button>
+      </div>
+      {mode === 'TANDA' ? (
+        <>
+          <Field label="Cada cuánto">
+            <select value={cadence} onChange={(ev) => setCadence(ev.target.value as Cadence)}>
+              <option value="WEEKLY">Cada semana</option>
+              <option value="BIWEEKLY">Cada dos semanas</option>
+              <option value="MONTHLY">Cada mes</option>
+            </select>
+          </Field>
+          <Field label="Cuántos pagos"><input inputMode="numeric" value={periods} onChange={(ev) => setPeriods(ev.target.value)} /></Field>
+          <Field label="Primer día de pago"><input type="date" value={start} onChange={(ev) => setStart(ev.target.value)} /></Field>
+        </>
+      ) : null}
+    </>
+  );
+  const back = <Choice label="Cambiar la forma de armarla" onClick={() => setKind('choose')} />;
+
+  if (kind === 'open') {
+    return (
+      <section className="stack">
+        <Title kicker="Nueva vaquita">Se apuntan con un link</Title>
+        <p className="lead">Pones el total y cuánto tiempo hay para apuntarse. Al terminar, el total se divide entre quienes se apuntaron y a cada quien le llega su cobro.</p>
+        <form className="stack" onSubmit={submit}>
+          {formError ? <p className="alert" role="alert">{formError}</p> : null}
+          <Field label="Nombre"><input name="name" required placeholder="Pizzas del viernes" autoComplete="off" /></Field>
+          <Field label="Total a repartir"><input inputMode="decimal" value={total} onChange={(ev) => setTotal(ev.target.value)} placeholder="1080" /></Field>
+          <Field label="Tiempo para apuntarse">
+            <select value={hours} onChange={(ev) => setHours(ev.target.value)}>
+              {HOURS.map((h) => <option key={h.v} value={h.v}>{h.label}</option>)}
+            </select>
+          </Field>
+          {payments}
+          <Choice primary type="submit" label={busy ? 'Un momento…' : 'Abrir la inscripción'} />
+        </form>
+        {back}
+      </section>
+    );
+  }
+
   return (
     <section className="stack">
-      <Title kicker="Nueva vaquita">¿Cuánto y entre cuántos?</Title>
-      {waiting ? <p className="note" role="status"><span>Tu cuenta todavía no está activa en Pey. Puedes crear la vaquita, pero nadie podrá pagar hasta que la active.</span></p> : null}
+      <Title kicker="Nueva vaquita">Ya tengo los datos</Title>
       <form className="stack" onSubmit={submit}>
         {formError ? <p className="alert" role="alert">{formError}</p> : null}
         <Field label="Nombre"><input name="name" required placeholder="Pizzas del viernes" autoComplete="off" /></Field>
-        <label className="check"><input type="checkbox" checked={useTotal} onChange={(ev) => setUseTotal(ev.target.checked)} /><span>Tengo el total y el número de personas</span></label>
-        {useTotal ? (
-          <Field label="Total"><input inputMode="decimal" value={total} onChange={(ev) => setTotal(ev.target.value)} /></Field>
-        ) : (
-          <Field label={mode === 'TANDA' ? 'Cuánto paga cada persona en cada pago' : 'Cuánto paga cada persona'}><input inputMode="decimal" value={each} onChange={(ev) => setEach(ev.target.value)} /></Field>
-        )}
-        <Field label="Número de personas"><input inputMode="numeric" value={heads} onChange={(ev) => setHeads(ev.target.value)} /></Field>
-        {preview ? <p className="eq">{preview}</p> : null}
         <div className="dock-row">
-          <button type="button" className={mode === 'ONCE' ? 'choice primary' : 'choice'} onClick={() => setMode('ONCE')}>Un pago</button>
-          <button type="button" className={mode === 'TANDA' ? 'choice primary' : 'choice'} onClick={() => setMode('TANDA')}>Tanda</button>
+          <button type="button" className={byTotal ? 'choice primary' : 'choice'} onClick={() => setByTotal(true)}>Dividir un total</button>
+          <button type="button" className={byTotal ? 'choice' : 'choice primary'} onClick={() => setByTotal(false)}>Cuota por persona</button>
         </div>
-        {mode === 'TANDA' ? (
-          <>
-            <Field label="Cada cuánto">
-              <select value={cadence} onChange={(ev) => setCadence(ev.target.value as Cadence)}>
-                <option value="WEEKLY">Cada semana</option>
-                <option value="BIWEEKLY">Cada dos semanas</option>
-                <option value="MONTHLY">Cada mes</option>
-              </select>
-            </Field>
-            <Field label="Cuántos pagos"><input inputMode="numeric" value={periods} onChange={(ev) => setPeriods(ev.target.value)} /></Field>
-            <Field label="Primer día"><input type="date" value={start} onChange={(ev) => setStart(ev.target.value)} /></Field>
-          </>
-        ) : null}
+        {byTotal ? (
+          <Field label="Total"><input inputMode="decimal" value={total} onChange={(ev) => setTotal(ev.target.value)} placeholder="1080" /></Field>
+        ) : (
+          <Field label={mode === 'TANDA' ? 'Cuánto paga cada persona en cada pago' : 'Cuánto paga cada persona'}><input inputMode="decimal" value={each} onChange={(ev) => setEach(ev.target.value)} placeholder="180" /></Field>
+        )}
+        <Field label="Número de personas"><input inputMode="numeric" value={heads} onChange={(ev) => setHeads(ev.target.value)} placeholder="6" /></Field>
+        {preview ? <p className="eq">{preview}</p> : null}
+        {payments}
         <Choice primary type="submit" label={busy ? 'Un momento…' : 'Crear la vaquita'} />
       </form>
-      {projects.length ? <Choice label="Volver" onClick={() => onView({ id: 'projects' })} /> : null}
+      {back}
     </section>
   );
 }
@@ -129,8 +211,80 @@ export function VaquitaBoard(p: StageProps) {
     const amount = rows.reduce((n, c) => n + c.amount, 0);
     return amount > 0 ? [{ person: p, amount }] : [];
   });
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const state = signupState(v, now);
+  const joinLink = project ? signupLink(project.token) : '';
+  const [joinQr, setJoinQr] = useState('');
+  const [sure, setSure] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (state !== 'open' || !joinLink) return;
+    let alive = true;
+    QRCode.toDataURL(joinLink, { width: 640, margin: 2, errorCorrectionLevel: 'M' }).then((u) => { if (alive) setJoinQr(u); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [state, joinLink]);
+  // The time is up: whoever has the board open closes the list (the schedule does it too, within a few minutes).
+  const closeSignup = p.onCloseSignup;
+  useEffect(() => { if (state === 'due') closeSignup(false); }, [state, closeSignup]);
   const allText = remindAll(v?.name || project?.name || 'la vaquita', owing.map((o) => ({ name: o.person.name, amount: o.amount })), groupLink);
 
+  if (v && (state === 'open' || state === 'due')) {
+    const total = v.total ?? 0;
+    const guess = enrolled.length ? splitTotal(total, enrolled.length).each : 0;
+    const copy = () => { void navigator.clipboard.writeText(joinLink).then(() => setCopied(true)).catch(() => undefined); };
+    return (
+      <section className="stack">
+        <Character name="cobrador" />
+        <Title kicker={state === 'open' ? 'Inscripción abierta' : 'Repartiendo'}>{v.name}</Title>
+        <p className="lead">Total a repartir: {pesos(total)}. Se divide entre quienes se apunten.</p>
+        {state === 'open' ? (
+          <div className="stat" role="status">
+            <p><strong>Cierra en:</strong></p>
+            <p className="amount">{timeLeft(v.signupUntil ?? '', now)}</p>
+            <p className="hint">{whenLabel(v.signupUntil ?? '')}</p>
+          </div>
+        ) : (
+          <p className="note" role="status"><span>La lista ya cerró. Estamos repartiendo la cuenta y creando los cobros; en un momento aparece aquí.</span></p>
+        )}
+        <p className="progress-line"><strong>Se apuntaron: {enrolled.length}</strong><span>{guess ? `Hoy tocaría ${pesos(guess)} a cada quien` : 'Todavía nadie'}</span></p>
+        {enrolled.map((x) => (
+          <div key={x.id} className="person">
+            <span className="person-name">{x.name}</span>
+            <Status kind="wait">Apuntado</Status>
+          </div>
+        ))}
+        {state === 'open' ? (
+          <>
+            {joinQr ? <img className="shot" alt="Código QR para apuntarse a la vaquita" src={joinQr} /> : null}
+            <div className="linkbox"><p><strong>O manda este enlace:</strong></p><p className="link-text">{joinLink}</p></div>
+            <a className="choice primary" href={whatsappShareUrl(`Apúntate a ${v.name} antes del ${whenLabel(v.signupUntil ?? '')}: ${joinLink}`)} target="_blank" rel="noopener noreferrer">Mandar el enlace por WhatsApp</a>
+            <Choice label={copied ? 'Enlace copiado' : 'Copiar el enlace'} onClick={copy} />
+            {sure ? (
+              <div className="stack">
+                <Alert>{enrolled.length ? `Se dejará de aceptar gente y el total se dividirá entre las ${enrolled.length} personas que ya se apuntaron.` : 'Todavía nadie se apuntó. Si cierras ahora, la vaquita queda vacía.'}</Alert>
+                <Choice danger label={p.busy ? 'Un momento…' : 'Sí, cerrar y repartir'} onClick={() => { setSure(false); closeSignup(true); }} />
+                <Choice label="No, seguir esperando" onClick={() => setSure(false)} />
+              </div>
+            ) : <Choice label="Cerrar la inscripción ahora" hint="Reparte entre quienes ya se apuntaron" onClick={() => setSure(true)} />}
+          </>
+        ) : null}
+      </section>
+    );
+  }
+  if (v && v.signupUntil && v.heads < 1) {
+    return (
+      <section className="stack">
+        <Character name="endeudado" />
+        <Title kicker="Inscripción cerrada">{v.name}</Title>
+        <p className="lead">Nadie se apuntó a tiempo, así que no se cobró nada.</p>
+        <Choice primary label="Crear otra vaquita" onClick={() => onView({ id: 'new-project' })} />
+      </section>
+    );
+  }
   return (
     <section className="stack">
       <Character name={enrolled.length === 0 ? 'endeudado' : owing.length === 0 ? 'millonario' : 'cobrador'} />

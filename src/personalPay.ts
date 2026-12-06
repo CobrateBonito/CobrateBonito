@@ -225,6 +225,8 @@ export function personalPayHtml(opts: {
   push?: { phone: string; notice?: PushNotice };
   /** Clock for the deadline check; the demo and the tests pass their own. */
   now?: number;
+  /** An open signup that has not closed yet: the person is on the list but owes nothing until it does. */
+  waiting?: { untilLabel: string; closed: boolean; total?: number };
 }): string {
   const page = opts.page;
   const first = opts.name.trim().split(/\s+/)[0] ?? '';
@@ -241,7 +243,18 @@ export function personalPayHtml(opts: {
   const overdue = isOverdue(opts.dueOn, opts.now ?? Date.now());
   const mood = overdue ? 'desaparecido' : opts.push?.notice === 'sent' ? 'puntual' : 'angustias';
   let body = '<p class="brand">Cóbrate bonito</p>';
-  if (page.kind === 'paid') {
+  if (opts.waiting) {
+    const w = opts.waiting;
+    body +=
+      `<section class="stage">${characterSvg('puntual')}<h1>¡Ya estás apuntado, ${esc(first)}!</h1><p>${w.closed ? 'La lista ya cerró. Estamos repartiendo la cuenta.' : 'Todavía se están apuntando.'}</p></section>` +
+      `<section class="card"><p class="kicker">Vaquita</p><h2>${esc(opts.title)}</h2>` +
+      (w.total ? `<p class="soft">Total a repartir</p><p class="eq">${esc(opts.pesos(w.total))}</p>` : '') +
+      '<dl class="facts">' +
+      `<div><dt>A nombre de</dt><dd>${esc(opts.name)}</dd></div>` +
+      (w.closed ? '' : `<div><dt>La lista cierra</dt><dd>${esc(w.untilLabel)}</dd></div>`) +
+      '<div><dt>Estado</dt><dd><span class="pill wait">Apuntado</span></dd></div></dl></section>' +
+      `<p class="joke">${w.closed ? 'Vuelve a abrir este enlace en unos minutos y verás cuánto te toca.' : 'Cuando cierre la lista, el total se divide entre quienes se apuntaron. Vuelve a abrir este enlace y verás cuánto te toca y cómo pagar.'}</p>`;
+  } else if (page.kind === 'paid') {
     body +=
       `<section class="stage done">${characterSvg('millonario')}<h1>¡${esc(first)}, ya pagaste!</h1></section>` +
       card('<span class="pill paid">Pagado</span>') +

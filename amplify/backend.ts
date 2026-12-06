@@ -4,10 +4,11 @@ import { auth } from './auth/resource';
 import { data } from './data/resource';
 import { pey } from './functions/pey/resource';
 import { peyWebhook } from './functions/pey-webhook/resource';
+import { closeSignup } from './functions/close-signup/resource';
 import { register } from './functions/register/resource';
 import { share } from './functions/share/resource';
 
-const backend = defineBackend({ auth, data, pey, peyWebhook, register, share });
+const backend = defineBackend({ auth, data, pey, peyWebhook, register, share, closeSignup });
 
 // No self sign-up: every user is created by whoever runs the app (Cognito console).
 backend.auth.resources.cfnResources.cfnUserPool.adminCreateUserConfig = { allowAdminCreateUserOnly: true };

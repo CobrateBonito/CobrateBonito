@@ -9,7 +9,7 @@ import { TEL10, overflowIds, takesPlaceByStatus } from '../../../src/places';
 import { isEmblemId } from '../../../src/emblems';
 import { legacyPlan, parsePlans } from '../../../src/plans';
 import { listAll } from '../../../src/listAll';
-import { acceptJoin, fullEquation, installments, parseVaquita, schedule, scheduleLabel } from '../../../src/vaquita';
+import { acceptJoin, chargeRows, fullEquation, parseVaquita, scheduleLabel, signupState, todayMx, whenLabel } from '../../../src/vaquita';
 
 // Public join. A person who accepts is added straight away: no approval queue.
 // A vaquita also gets one pending charge per installment. Nothing here calls Pey.
@@ -88,15 +88,21 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     const plans = (saved.length ? saved : legacyPlan(project.monthlyAmount, project.monthlyConcept, project.accountId, new Date()))
       .map((p) => ({ concept: p.concept, amount: p.amount, kind: p.kind, months: p.months ?? null, start: p.start ?? null }));
     const vaquita = parseVaquita(project.vaquitaJson);
+    // An open signup takes names until its time is up; nobody is charged until the list closes (see close-signup).
+    const signup = signupState(vaquita, Date.now());
     const offer = vaquita ? {
       name: vaquita.name,
       each: vaquita.each,
       equation: fullEquation(vaquita),
       schedule: scheduleLabel(vaquita),
       mode: vaquita.mode,
+      total: signup === 'open' ? vaquita.total ?? null : null,
+      until: signup === 'open' ? vaquita.signupUntil ?? null : null,
+      untilLabel: signup === 'open' && vaquita.signupUntil ? whenLabel(vaquita.signupUntil) : null,
     } : null;
-    if (method === 'GET') return json(200, { status: project.open ? 'open' : 'closed', name: project.name ?? '', full, taken, plans, vaquita: offer });
-    if (!project.open) return json(200, { status: 'closed' });
+    const listed = project.open && signup !== 'due' && signup !== 'closed';
+    if (method === 'GET') return json(200, { status: listed ? 'open' : 'closed', name: project.name ?? '', full, taken, plans, vaquita: offer });
+    if (!listed) return json(200, { status: 'closed' });
 
     if (!(await allow(client, `tok:${token.slice(0, 16)}:${hour}`, PER_TOKEN_PER_HOUR))) return json(200, { status: 'limit' });
 
@@ -133,21 +139,14 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     /** One pending charge per payment of the vaquita. */
     async function makeCharges(personId: string, personName: string, personTel: string) {
       if (!vaquita || !project.accountId) return;
-      const dates = schedule(vaquita, now.slice(0, 10));
-      const amounts = installments(vaquita);
-      for (let i = 0; i < dates.length; i++) {
+      for (const r of chargeRows(vaquita, todayMx(Date.now()))) {
         must(await client.models.Charge.create({
+          ...r,
           personId,
           personName,
           tel: personTel,
           accountId: project.accountId,
-          concept: vaquita.name,
-          amount: amounts[i],
-          month: dates[i].slice(0, 7),
-          dueOn: dates[i],
-          period: i + 1,
           status: 'PENDING',
-          confirmsPlace: i === 0,
           projectId: project.id,
           owner: project.owner,
         }), 'guardar cobro');
@@ -156,7 +155,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     const already = people.find((p) => p.tel === tel && p.status !== 'RELEASED');
     if (already) {
       // A signup that failed half way left the person without charges: finish it instead of locking them out.
-      if (vaquita && project.accountId && takesPlaceByStatus(already.status)) {
+      if (vaquita && signup === 'none' && project.accountId && takesPlaceByStatus(already.status)) {
         const mine = await listAll<Schema['Charge']['type']>((o) => client.models.Charge.list({ ...o, filter: { personId: { eq: already.id } } }));
         if (!mine.length) {
           await makeCharges(already.id, already.name, already.tel);
@@ -205,7 +204,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
         status = 'WAITLIST';
       }
     }
-    if (vaquita && project.accountId && status === 'ENROLLED') {
+    if (vaquita && signup === 'none' && project.accountId && status === 'ENROLLED') {
       try {
         await makeCharges(me.id, name, tel);
       } catch (e) {

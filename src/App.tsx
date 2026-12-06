@@ -5,18 +5,19 @@ import { generateClient } from 'aws-amplify/data';
 import { confirmUserAttribute, sendUserAttributeVerificationCode } from 'aws-amplify/auth';
 import type { Schema } from '../amplify/data/resource';
 import type { Acc, Chg, Per, Proj, View } from './model';
-import { freeSpots, isFull, placesOn } from './places';
+import { freeSpots, isFull, placesOn, takesPlaceByStatus } from './places';
 import { canEditCharge, chargeLock } from './chargeEdit';
 import { pickEmblems } from './emblems';
 import { KEY_PARAM, codeFromAddress, newKeyCode, resolveTap } from './keyring';
 import { legacyPlan, parsePlans, serializePlans, onlyPending } from './plans';
-import { buildVaquita, parseVaquita } from './vaquita';
+import { buildOpenVaquita, buildVaquita, MAX_HEADS, parseVaquita } from './vaquita';
+import { closeSignup, type CloseStore } from './closeSignup';
 import { chargeKind, thisMonth, CASH_ONLY } from './model';
 import { feedback } from './feedback';
 import { Stage } from './screens';
 import { explainProblem, type Problem, type Topic } from './problems';
 import { shareLink, shortLinksWork } from './links';
-import { GROUP_DAYS, existingGroupLink, vaquitaAccount } from './groupLink';
+import { GROUP_DAYS, existingGroupLink } from './groupLink';
 import QRCode from 'qrcode';
 import { LeaveGuard, Shell, useLeaveGuard } from './ui';
 import { ProjectBar, ProjectMenu } from './ProjectBar';
@@ -460,6 +461,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
             }, () => land({ id: 'people' }, 'Persona guardada.'));
           }}
           onAddAccount={(input) => {
+            let newAccountId = '';
             const clabe = input.clabe.replace(/\D/g, '');
             if (clabe.length !== 18) { setFormError('La CLABE debe tener 18 números.'); return; }
             if (!input.alias.trim() || !input.legalName.trim()) { setFormError('Escribe el nombre corto y el nombre de quien es la cuenta.'); return; }
@@ -467,15 +469,17 @@ export default function App({ signOut }: { signOut?: () => void }) {
               const ok = await client.mutations.peyAction({ action: 'checkClabe', id: clabe });
               if (ok.errors?.length) throw failed(ok.errors);
               if (ok.data !== 'OK') throw new Error('Clabe not authorized');
-              await client.models.Account.create({
+              const made = await client.models.Account.create({
                 alias: input.alias.trim(),
                 legalName: input.legalName.trim(),
                 clabe,
                 entity: input.entity,
               });
+              if (made.errors?.length || !made.data?.id) throw new Error('account');
+              newAccountId = made.data.id;
               await load();
-            // With no project yet (the very first vaquita), go back to creating it.
-            }, () => land(project ? { id: 'accounts', page: 0 } : { id: 'new-project' }, 'Cuenta guardada.'), 'account');
+            // Next: register it with Pey and check that it is active; only then can a vaquita be created.
+            }, () => land({ id: 'account', accountId: newAccountId }, 'Cuenta guardada. Ahora regístrala para cobrar y revisa que esté lista.'), 'account');
           }}
           onCreateCharge={createCharge}
           onSavePicture={(personId, input) => {
@@ -661,14 +665,20 @@ export default function App({ signOut }: { signOut?: () => void }) {
           }}
           onPickProject={pickProject}
           onCreateProject={(input) => {
-            const built = buildVaquita(input);
+            // A signup with a time limit has no people yet; otherwise the amount and the people are typed in.
+            const built = input.signupHours
+              ? buildOpenVaquita({
+                  name: input.name, total: input.total ?? 0, until: new Date(Date.now() + input.signupHours * 3_600_000).toISOString(),
+                  mode: input.mode, cadence: input.cadence, periods: input.periods, start: input.start,
+                })
+              : buildVaquita(input);
             if (!built.ok) { setFormError(built.error); return; }
-            const account = vaquitaAccount(accounts);
-            if (!account) { setFormError('Primero agrega la cuenta donde recibes el dinero.'); return; }
+            const account = accounts.find((x) => x.codiStatus === 'ACTIVE')?.id ?? '';
+            if (!account) { setFormError('Tu cuenta todavía no está activa en Pey. Revísala antes de crear la vaquita.'); return; }
             void run(async () => {
               const r = await client.models.Project.create({
                 name: built.vaquita.name,
-                capacity: built.vaquita.heads,
+                capacity: input.signupHours ? MAX_HEADS : built.vaquita.heads,
                 holdDays: 5,
                 open: true,
                 token: newToken(),
@@ -678,7 +688,33 @@ export default function App({ signOut }: { signOut?: () => void }) {
               if (r.errors?.length || !r.data?.id) throw new Error('project');
               await load();
               setProjectId(r.data.id);
-            }, () => land({ id: 'vaquita' }, 'Listo. Ya puedes compartir el enlace.'));
+            }, () => land({ id: 'vaquita' }, input.signupHours ? 'Listo. Manda el enlace o el QR para que se apunten.' : 'Listo. Ya puedes compartir el enlace.'));
+          }}
+          onCloseSignup={(force) => {
+            if (!project) return;
+            const id = project.id;
+            void run(async () => {
+              const fresh = await client.models.Project.get({ id });
+              if (fresh.errors?.length || !fresh.data) throw new Error('project');
+              const store: CloseStore = {
+                members: async (projectId) =>
+                  (await listAll<Schema['Person']['type']>((o) => client.models.Person.list(o)))
+                    .filter((x) => x.projectId === projectId && takesPlaceByStatus(x.status))
+                    .map((x) => ({ id: x.id, name: x.name, tel: x.tel })),
+                charged: async (projectId) =>
+                  new Set((await listAll<Schema['Charge']['type']>((o) => client.models.Charge.list(o))).filter((x) => x.projectId === projectId).map((x) => x.personId)),
+                addCharge: async (r) => {
+                  const c = await client.models.Charge.create({ ...r, status: 'PENDING', projectId: id });
+                  if (c.errors?.length) throw new Error('charge');
+                },
+                save: async (projectId, vaquitaJson) => {
+                  const u = await client.models.Project.update({ id: projectId, vaquitaJson, open: false });
+                  if (u.errors?.length) throw new Error('project');
+                },
+              };
+              await closeSignup(fresh.data, store, Date.now(), { force });
+              await load();
+            }, () => { if (force) setNote('Listo. Ya se repartió entre quienes se apuntaron.'); });
           }}
           onDeleteAccount={(id) => {
             // A charge already sent to Pey and still unpaid could be paid into this account: do not lose track of it.
