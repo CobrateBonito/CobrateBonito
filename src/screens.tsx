@@ -204,9 +204,9 @@ function ProjectsView({ projects, totals, onPickProject, onView, signOut }: Stag
   if (!projects.length) {
     return (
       <section className="stack">
-        <h1>Bienvenida</h1>
-        <p className="lead">Empieza creando tu primer taller o proyecto de cobro.</p>
-        <Choice primary icon={<IcoPeople />} label="Crear mi primer proyecto" onClick={() => onView({ id: 'new-project' })} />
+        <h1>Te damos la bienvenida</h1>
+        <p className="lead">Empieza creando tu primera vaquita o proyecto de cobro.</p>
+        <Choice primary icon={<IcoPeople />} label="Crear nuevo proyecto" onClick={() => onView({ id: 'new-project' })} />
         {signOut ? <Choice icon={<IcoOut />} label="Salir" onClick={signOut} /> : null}
       </section>
     );
@@ -218,7 +218,7 @@ function ProjectsView({ projects, totals, onPickProject, onView, signOut }: Stag
       {projects.map((x) => (
         <Choice key={x.id} primary={projects.length === 1} icon={<span className="ico-emoji" aria-hidden="true">{projectIcon(x, projects).glyph}</span>} label={x.name || 'Sin nombre'} hint={`Cobrado en ${month}: ${money(totals?.[x.id] ?? 0)}`} onClick={() => onPickProject(x.id)} />
       ))}
-      <Choice icon={<IcoCash />} label="Nuevo proyecto" hint="Otro taller o cobro" onClick={() => onView({ id: 'new-project' })} />
+      <Choice icon={<IcoCash />} label="Crear nuevo proyecto" hint="Otra vaquita o cobro" onClick={() => onView({ id: 'new-project' })} />
       {signOut ? <button type="button" className="quiet" onClick={signOut}>Salir</button> : null}
     </section>
   );
