@@ -1,0 +1,183 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  currentPeriodCharge, dueLabel, ensurePersonalQr, peyPushBody, phoneHint, qrSrc, missLimited, personalPayHtml, peyQrBody, qrIsValid, whoVerdict,
+  type PeyQrBody, type QrCharge,
+} from '../src/personalPay.ts';
+import { pesos } from '../src/vaquita.ts';
+
+const NOW = Date.parse('2026-06-01T12:00:00Z');
+
+function charge(over: Partial<QrCharge> = {}): QrCharge {
+  return {
+    id: 'chg-current',
+    personId: 'person-aaaa',
+    status: 'PENDING',
+    amount: 180,
+    concept: 'Pizzas del viernes que se pasa de cuarenta caracteres',
+    dueOn: '2026-06-01',
+    period: 1,
+    ...over,
+  };
+}
+
+function memory(start: QrCharge) {
+  let row = { ...start };
+  const calls: PeyQrBody[] = [];
+  let n = 0;
+  const api = {
+    calls,
+    get row() { return row; },
+    async ensure(now = NOW, nonce = 'n1') {
+      return ensurePersonalQr({
+        charges: [row],
+        now,
+        nonce,
+        numRef: '1234567',
+        bankAccountId: 'pey-acc',
+        accountActive: true,
+        getCharge: async () => row,
+        compareAndLock: async (_id, token, at) => {
+          await Promise.resolve();
+          if (qrIsValid(row, at)) return 'lost';
+          const held = row.qrLock && row.qrLock !== token && at - Number(row.qrLock.split(':')[0]) < 20_000;
+          if (held) return 'lost';
+          row = { ...row, qrLock: token };
+          await Promise.resolve();
+          return row.qrLock === token ? 'ok' : 'lost';
+        },
+        saveQr: async (_id, patch) => { row = { ...row, ...patch }; },
+        clearLock: async () => { row = { ...row, qrLock: null }; },
+        pey: async (body) => {
+          calls.push(body);
+          n += 1;
+          return { id: `qr-${n}`, qrImage: `data:image/png;base64,IMG${n}` };
+        },
+      });
+    },
+  };
+  return api;
+}
+
+test('a pending charge gets one QR, and opening the link again reuses it', async () => {
+  const box = memory(charge());
+  const first = await box.ensure();
+  const second = await box.ensure(NOW + 1000, 'n2');
+  assert.equal(first.kind, 'qr');
+  assert.equal(second.kind, 'qr');
+  if (first.kind === 'qr' && second.kind === 'qr') assert.equal(first.image, second.image);
+  assert.equal(box.calls.length, 1);
+  assert.equal(box.calls[0].metadata.chargeId, 'chg-current');
+  assert.equal(box.calls[0].expiration, 86400);
+  assert.equal(box.calls[0].concept.length <= 40, true);
+  assert.equal(box.calls[0].bankAccountId, 'pey-acc');
+});
+
+test('two opens at once only ask Pey once', async () => {
+  const box = memory(charge());
+  const [a, b] = await Promise.all([box.ensure(NOW, 'a'), box.ensure(NOW, 'b')]);
+  const kinds = [a.kind, b.kind].sort();
+  assert.deepEqual(kinds, ['busy', 'qr']);
+  assert.equal(box.calls.length, 1);
+  const again = await box.ensure(NOW + 500, 'c');
+  assert.equal(again.kind, 'qr');
+  assert.equal(box.calls.length, 1);
+});
+
+test('an expired QR is created again', async () => {
+  const box = memory(charge({
+    sentAt: new Date(NOW - 25 * 60 * 60 * 1000).toISOString(),
+    qrImage: 'data:image/png;base64,OLD',
+  }));
+  const made = await box.ensure();
+  assert.equal(made.kind, 'qr');
+  if (made.kind === 'qr') assert.equal(made.image, 'data:image/png;base64,IMG1');
+  assert.equal(box.calls.length, 1);
+  assert.equal(qrIsValid(box.row, NOW), true);
+});
+
+test('a paid charge does not ask Pey', async () => {
+  const box = memory(charge({ status: 'PAID', qrImage: null }));
+  const page = await box.ensure();
+  assert.equal(page.kind, 'paid');
+  assert.equal(box.calls.length, 0);
+});
+
+test('foreign and invalid ids are refused', () => {
+  const ids = ['person-aaaa'];
+  assert.equal(whoVerdict(ids, 'person-aaaa'), 'ok');
+  assert.equal(whoVerdict(ids, 'person-bbbb'), 'foreign');
+  assert.equal(whoVerdict(ids, ''), 'invalid');
+  assert.equal(whoVerdict(ids, '../etc'), 'invalid');
+  assert.equal(whoVerdict(ids, 'short'), 'invalid');
+  assert.equal(missLimited(20), true);
+  assert.equal(missLimited(19), false);
+});
+
+test('the current period is the earliest pending installment', () => {
+  const picked = currentPeriodCharge([
+    charge({ id: 'later', dueOn: '2026-07-01', period: 2 }),
+    charge({ id: 'now', dueOn: '2026-06-01', period: 1 }),
+    charge({ id: 'done', status: 'PAID', dueOn: '2026-05-01', period: 0 }),
+  ]);
+  assert.equal(picked?.id, 'now');
+});
+
+test('the pay page shows the QR or PAGADO and never a CLABE', () => {
+  const clabe = '012180015826225713';
+  const pending = personalPayHtml({
+    name: 'Marta Díaz', title: 'Pizzas', style: '', font: '',
+    pesos,
+    page: { kind: 'qr', amount: 180, image: 'data:image/png;base64,ABC' },
+  });
+  const paid = personalPayHtml({
+    name: 'Rosa', title: 'Pizzas', style: '', font: '', pesos,
+    page: { kind: 'paid' },
+  });
+  assert.match(pending, /data:image\/png;base64,ABC/);
+  assert.match(pending, /\$180/);
+  assert.match(paid, /Pagado/);
+  assert.equal(pending.includes(clabe), false);
+  assert.equal(paid.includes(clabe), false);
+  assert.equal(/clabe/i.test(pending + paid), false);
+});
+
+test('the notice shows amount and deadline, and turns Pey base64 into a picture', () => {
+  const html = personalPayHtml({
+    name: 'Marta Díaz', title: 'Pizzas', style: '', font: '', pesos, dueOn: '2026-12-10',
+    page: { kind: 'qr', amount: 250, image: 'iVBORw0KGgo=' },
+  });
+  assert.match(html, /\$250/);
+  assert.match(html, /10 de diciembre/);
+  assert.match(html, /href="#pagar"/);
+  assert.match(html, /src="data:image\/png;base64,iVBORw0KGgo="/);
+  assert.equal(qrSrc('data:image/png;base64,ABC'), 'data:image/png;base64,ABC');
+  assert.equal(dueLabel(null), '');
+});
+
+test('without a code the notice offers no pay button', () => {
+  const html = personalPayHtml({ name: 'Marta', title: 'Pizzas', style: '', font: '', pesos, amount: 180, page: { kind: 'unavailable' } });
+  assert.match(html, /\$180/);
+  assert.equal(html.includes('PAGAR AHORA'), false);
+});
+
+test('the bank request goes to the registered phone, and the page only shows its last two digits', () => {
+  const body = peyPushBody({ id: 'chg-1', amount: 250, concept: 'La comilona del viernes que se pasa de cuarenta caracteres' }, '5512345634', 'PEYACCOUNT', '1234567');
+  assert.equal(body.phoneNumber, '5512345634');
+  assert.equal(body.concept.length, 40);
+  assert.deepEqual(body.metadata, { chargeId: 'chg-1' });
+  assert.equal(phoneHint('5512345634'), '••••34');
+  const html = personalPayHtml({
+    name: 'Marta', title: 'Pizzas', style: '', font: '', pesos, amount: 250,
+    page: { kind: 'qr', amount: 250, image: 'iVBORw0KGgo=' }, push: { phone: phoneHint('5512345634'), notice: 'sent' },
+  });
+  assert.match(html, /<form method="post">/);
+  assert.match(html, /••••34/);
+  assert.match(html, /Abre la app de tu banco y aprueba/);
+  assert.equal(html.includes('5512345634'), false);
+});
+
+test('without the push option the page only has the QR', () => {
+  const html = personalPayHtml({ name: 'Marta', title: 'Pizzas', style: '', font: '', pesos, page: { kind: 'qr', amount: 250, image: 'x' } });
+  assert.equal(html.includes('<form'), false);
+});

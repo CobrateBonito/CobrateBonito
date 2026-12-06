@@ -1,0 +1,826 @@
+import { listAll } from './listAll';
+import { undoCash, type UndoReason } from './payments';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { generateClient } from 'aws-amplify/data';
+import { confirmUserAttribute, sendUserAttributeVerificationCode } from 'aws-amplify/auth';
+import type { Schema } from '../amplify/data/resource';
+import type { Acc, Chg, Per, Proj, View } from './model';
+import { freeSpots, isFull, placesOn } from './places';
+import { canEditCharge, chargeLock } from './chargeEdit';
+import { pickEmblems } from './emblems';
+import { KEY_PARAM, codeFromAddress, newKeyCode, resolveTap } from './keyring';
+import { legacyPlan, parsePlans, serializePlans, onlyPending } from './plans';
+import { buildVaquita, parseVaquita } from './vaquita';
+import { chargeKind, thisMonth, CASH_ONLY } from './model';
+import { feedback } from './feedback';
+import { Stage } from './screens';
+import { explainProblem, type Problem, type Topic } from './problems';
+import { shareLink, shortLinksWork } from './links';
+import { GROUP_DAYS, existingGroupLink, vaquitaAccount } from './groupLink';
+import QRCode from 'qrcode';
+import { LeaveGuard, Shell, useLeaveGuard } from './ui';
+import { ProjectBar, ProjectMenu } from './ProjectBar';
+import outputs from '../amplify_outputs.json';
+
+const shareUrl = (outputs as { custom?: { shareUrl?: string } }).custom?.shareUrl ?? '';
+
+const client = generateClient<Schema>();
+type Account = Schema['Account']['type'];
+type Person = Schema['Person']['type'];
+type Charge = Schema['Charge']['type'];
+type Project = Schema['Project']['type'];
+
+function mapProject(p: Project): Proj | null {
+  if (!p.id || !p.token || p.open == null || p.capacity == null || p.holdDays == null) return null;
+  const saved = parsePlans(p.plansJson);
+  const plans = saved.length ? saved : legacyPlan(p.monthlyAmount, p.monthlyConcept, p.accountId, new Date());
+  return { id: p.id, name: p.name, icon: p.icon, open: p.open, token: p.token, capacity: p.capacity, holdDays: p.holdDays, monthlyConcept: p.monthlyConcept, monthlyAmount: p.monthlyAmount, accountId: p.accountId, plans, vaquita: parseVaquita(p.vaquitaJson), createdAt: p.createdAt };
+}
+
+/** Random token, base64url. 24 bytes for a project; 16 bytes (22 characters, still 128 bits) for the short link of a picture. */
+function newToken(bytes = 24): string {
+  const b = crypto.getRandomValues(new Uint8Array(bytes));
+  return btoa(String.fromCharCode(...b)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+function mapAccount(a: Account): Acc | null {
+  if (!a.id || !a.alias || !a.legalName || !a.clabe) return null;
+  return {
+    id: a.id,
+    alias: a.alias,
+    legalName: a.legalName,
+    clabe: a.clabe,
+    entity: a.entity === 'BUSINESS' ? 'BUSINESS' : 'PERSON',
+    peyId: a.peyId,
+    codiStatus: a.codiStatus,
+    errorMessage: a.errorMessage,
+  };
+}
+
+function mapPerson(p: Person): Per | null {
+  if (!p.id || !p.name || !p.tel) return null;
+  return {
+    id: p.id,
+    name: p.name,
+    tel: p.tel,
+    status: p.status,
+    heldOn: p.heldOn,
+    via: p.via,
+    helpers: (p.helpers ?? []).filter((h): h is string => !!h),
+    regAt: p.regAt,
+    projectId: p.projectId,
+    sendTo: p.sendTo,
+    consentShared: p.consentShared,
+    helperInfo: (p.helpers ?? []).map((tel, i) => ({ tel: tel ?? '', name: p.helperNames?.[i] ?? '', rel: p.helperRels?.[i] ?? '' })).filter((h) => !!h.tel),
+    emblem: p.emblem,
+    photo: p.photo,
+    keyCode: p.keyCode,
+    keyOn: p.keyOn,
+    keyAt: p.keyAt,
+  };
+}
+
+function mapCharge(c: Charge): Chg | null {
+  if (!c.id || !c.personId || !c.personName || !c.tel || !c.accountId || !c.concept || c.amount == null || !c.month) return null;
+  return {
+    id: c.id,
+    personId: c.personId,
+    personName: c.personName,
+    tel: c.tel,
+    accountId: c.accountId,
+    concept: c.concept,
+    amount: c.amount,
+    month: c.month,
+    via: c.via,
+    status: c.status,
+    transactionId: c.transactionId,
+    pushTel: c.pushTel,
+    paidAt: c.paidAt,
+    correctedAmount: c.correctedAmount,
+    extraAmount: c.extraAmount,
+    extraSettledAt: c.extraSettledAt,
+    extraPaidAt: c.extraPaidAt,
+    extraTx: c.extraTx,
+    cashLog: c.cashLog,
+    sentAmount: c.sentAmount,
+    sentAt: c.sentAt,
+    updatedAt: c.updatedAt,
+    confirmsPlace: c.confirmsPlace,
+    projectId: c.projectId,
+  };
+}
+
+const lockWasExpired = (c: Chg) => chargeLock(c).kind === 'expired';
+
+export default function App({ signOut }: { signOut?: () => void }) {
+  const [accounts, setAccounts] = useState<Acc[]>([]);
+  const [allPeople, setPeople] = useState<Per[]>([]);
+  const [allCharges, setCharges] = useState<Chg[]>([]);
+  const [projects, setProjects] = useState<Proj[]>([]);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const projectsRef = useRef<Proj[]>([]);
+  // One request per vaquita, so opening two screens never makes two group links.
+  const groupLinks = useRef(new Map<string, Promise<string>>());
+
+  // Everything below works on ONE project (taller). Rows saved before projects existed belong to the oldest one.
+  const project = useMemo(() => projects.find((x) => x.id === projectId) ?? null, [projects, projectId]);
+  const legacyId = useMemo(
+    () => [...projects].sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''))[0]?.id ?? null,
+    [projects],
+  );
+  const mine = (pid?: string | null) => (pid ? pid === projectId : projectId === legacyId);
+  const totals = useMemo(() => {
+    const t: Record<string, number> = {};
+    for (const c of allCharges) {
+      const pid = c.projectId ?? legacyId;
+      if (pid && c.status === 'PAID' && c.month === thisMonth()) t[pid] = (t[pid] ?? 0) + c.amount;
+    }
+    return t;
+  }, [allCharges, legacyId]);
+  const people = useMemo(() => allPeople.filter((x) => mine(x.projectId)), [allPeople, projectId, legacyId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const charges = useMemo(() => allCharges.filter((x) => mine(x.projectId)), [allCharges, projectId, legacyId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [view, setView] = useState<View>({ id: 'loading' });
+  const [hist, setHist] = useState<View[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [note, setNote] = useState('');
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const retryRef = useRef<(() => void) | null>(null);
+  // A screen with steps of its own (add person) takes the bar's "Atrás" first; it returns true when it went back inside itself.
+  const interceptRef = useRef<(() => boolean) | null>(null);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+
+  // Asks before a tap on the bottom bar throws away what was typed in a form.
+  // The menu under the project bar. It closes by itself when the screen changes.
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { setMenu(false); }, [view]);
+  const guard = useLeaveGuard(`${JSON.stringify(view)}|${problem ? 'p' : ''}|${hist.length}`);
+
+  const load = useCallback(async () => {
+    const [a, p, c, j] = await Promise.all([
+      listAll<Account>((o) => client.models.Account.list(o)),
+      listAll<Person>((o) => client.models.Person.list(o)),
+      listAll<Charge>((o) => client.models.Charge.list(o)),
+      listAll<Project>((o) => client.models.Project.list(o)),
+    ]);
+    const everyone = p.map(mapPerson).filter((x): x is Per => !!x);
+    setAccounts(a.map(mapAccount).filter((x): x is Acc => !!x));
+    setPeople(everyone);
+    setCharges(c.map(mapCharge).filter((x): x is Chg => !!x));
+    const list = j.map(mapProject).filter((x): x is Proj => !!x);
+    projectsRef.current = list;
+    setProjects(list);
+    // With a single project there is nothing to choose: go straight in.
+    setProjectId((cur) => (cur && list.some((x) => x.id === cur) ? cur : list.length === 1 ? list[0].id : null));
+    return { people: everyone, projects: list };
+  }, []);
+
+  const firstView = (): View => (projectsRef.current.length === 1 ? { id: 'home' } : { id: 'projects' });
+
+  // The NFC keychain opens the app on /?l=<code>. It is read once, here, and resolved with the people just loaded.
+  const tapCode = useRef<string | null>(codeFromAddress(location.pathname, location.search));
+
+  /** First screen after the data arrives: the person of a tapped keychain, or the usual start. */
+  function openFirst(d: { people: Per[]; projects: Proj[] }) {
+    const code = tapCode.current;
+    tapCode.current = null;
+    if (!code) { setView((v) => (v.id === 'loading' ? firstView() : v)); return; }
+    // The code does not stay in the address bar (history, screenshots, a refresh that would reopen it).
+    const clean = new URL(location.href);
+    clean.searchParams.delete(KEY_PARAM);
+    if (clean.pathname.startsWith('/llavero')) clean.pathname = '/';
+    history.replaceState(null, '', clean);
+
+    const tap = resolveTap(d.people, code);
+    setProblem(null);
+    setFormError('');
+    if (tap.kind === 'unknown') { setHist([]); setView({ id: 'key-tap', kind: 'unknown' }); return; }
+    // Rows from before projects existed belong to the oldest project.
+    const oldest = [...d.projects].sort((x, y) => (x.createdAt ?? '').localeCompare(y.createdAt ?? ''))[0]?.id ?? null;
+    const pid = tap.person.projectId ?? oldest;
+    if (pid) setProjectId(pid);
+    setHist([{ id: 'home' }]);
+    if (tap.kind === 'ok') {
+      setNote(`Llavero de ${tap.person.name.split(' ')[0]}.`);
+      setView({ id: 'person', personId: tap.person.id, page: 0 });
+    } else {
+      setView({ id: 'key-tap', kind: tap.kind, personId: tap.person.id });
+    }
+  }
+
+  useEffect(() => {
+    let alive = true;
+    load()
+      .then((d) => { if (alive) openFirst(d); })
+      .catch(() => {
+        if (!alive) return;
+        retryRef.current = () => {
+          setProblem(null);
+          setView({ id: 'loading' });
+          load().then((d) => openFirst(d)).catch(() => {
+            setView({ id: 'home' });
+            setProblem({ title: 'No se pudieron leer tus datos', detail: 'Revisa tu conexión e inténtalo de nuevo.' });
+          });
+        };
+        setView({ id: 'home' });
+        setProblem({ title: 'No se pudieron leer tus datos', detail: 'Revisa tu conexión e inténtalo de nuevo.' });
+      });
+    const t = setInterval(() => { load().catch(() => { /* the next try will show it */ }); }, 8000);
+    return () => { alive = false; clearInterval(t); };
+  }, [load]);
+
+  useEffect(() => {
+    if (view.id !== 'wait' && view.id !== 'qr') return;
+    const c = charges.find((x) => x.id === view.chargeId);
+    if (c && chargeKind(c) === 'paid') setView({ id: 'paid', chargeId: c.id });
+  }, [charges, view]);
+
+  useEffect(() => {
+    if (view.id === 'paid') feedback('ok');
+  }, [view]);
+
+  useEffect(() => {
+    if (problem) feedback('error');
+  }, [problem]);
+
+  function go(next: View) {
+    setProblem(null);
+    setFormError('');
+    setNote('');
+    if (next.id === 'home') {
+      setHist([]);
+      setView({ id: 'home' });
+      return;
+    }
+    setHist((h) => [...h, viewRef.current]);
+    setView(next);
+  }
+
+  function pickProject(id: string) {
+    setProjectId(id);
+    setProblem(null);
+    setFormError('');
+    setNote('');
+    setHist([]);
+    setView({ id: 'home' });
+  }
+
+  function back() {
+    if (menu) { setMenu(false); return; }
+    if (guard.asking) { guard.stay(); return; }
+    if (problem) { setProblem(null); return; }
+    // A step back inside a screen with steps keeps what was typed; only leaving the screen asks.
+    if (interceptRef.current?.()) return;
+    guard.guard(goBack);
+  }
+
+  function goBack() {
+    setFormError('');
+    setNote('');
+    setHist((h) => {
+      const prev = h[h.length - 1];
+      if (prev) setView(prev);
+      return h.slice(0, -1);
+    });
+  }
+
+  function land(next: View, message: string) {
+    setProblem(null);
+    setFormError('');
+    setNote(message);
+    setHist([{ id: 'home' }]);
+    setView(next);
+  }
+
+  /** The error of a backend call, with the real reason when the backend gave one. */
+  const failed = (errors?: readonly { message?: string }[] | null) => new Error(errors?.[0]?.message || 'backend');
+
+  async function run(task: () => Promise<void>, done?: () => void, topic: Topic = 'charge') {
+    if (busy) return;
+    setBusy(true);
+    setFormError('');
+    try {
+      await task();
+      done?.();
+    } catch (e) {
+      const again = () => { void run(task, done, topic); };
+      retryRef.current = again;
+      setProblem(explainProblem(e instanceof Error ? e.message : String(e), topic));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openPerson(personId: string) {
+    // With exactly one thing to pay, go straight to "how do they pay"; otherwise show the person's page.
+    const one = onlyPending(project?.plans ?? [], personId, charges, thisMonth(), [...accounts.map((x) => x.id), CASH_ONLY]);
+    const person = people.find((x) => x.id === personId);
+    if (one && 'charge' in one) { go({ id: 'charge', chargeId: one.charge.id }); return; }
+    if (one && person) { createCharge(personId, one.due.plan.concept, one.due.plan.amount, one.due.plan.accountId, one.due.confirms); return; }
+    go({ id: 'person', personId, page: 0 });
+  }
+
+  function createCharge(personId: string, concept: string, amount: number, accountId: string, confirmsPlace: boolean) {
+    const person = people.find((x) => x.id === personId);
+    if (!person) return;
+    if (!(amount > 0)) { setFormError('Escribe el monto.'); return; }
+    if (!accountId) { setFormError('Elige la cuenta.'); return; }
+    void run(async () => {
+      const created = await client.models.Charge.create({
+        personId: person.id,
+        personName: person.name,
+        tel: person.tel,
+        accountId,
+        concept: concept.trim() || 'Cuota',
+        amount,
+        month: thisMonth(),
+        status: 'PENDING',
+        confirmsPlace,
+        projectId: project?.id,
+      });
+      if (created.errors?.length || !created.data?.id) throw new Error('create');
+      await load();
+      go({ id: 'charge', chargeId: created.data.id });
+    });
+  }
+
+  async function makeGroupLink(id: string, title: string): Promise<string> {
+    const rows = await listAll<Schema['Share']['type']>((o) => client.models.Share.list(o));
+    const found = existingGroupLink(rows, id, Date.now(), shareUrl);
+    if (found) return found;
+    const token = newToken(16);
+    const short = !__ENV__ && (await shortLinksWork(location.origin));
+    if (!short && !shareUrl) throw new Error('share');
+    const link = shareLink({ short, origin: location.origin, shareUrl, token });
+    const r = await client.models.Share.create({
+      token,
+      kind: 'GROUP',
+      title,
+      description: 'Quién ya pagó y el enlace de cada quien.',
+      image: await QRCode.toDataURL(link, { margin: 1, width: 280 }),
+      projectId: id,
+      base: short ? location.origin : undefined,
+      expiresAt: new Date(Date.now() + GROUP_DAYS * 86400000).toISOString(),
+    });
+    if (r.errors?.length) throw new Error('share');
+    return link;
+  }
+
+  function groupLink(): Promise<string> {
+    if (!project) return Promise.reject(new Error('share'));
+    const { id } = project;
+    let made = groupLinks.current.get(id);
+    if (!made) {
+      made = makeGroupLink(id, project.vaquita?.name || project.name || 'La vaquita');
+      groupLinks.current.set(id, made);
+      made.catch(() => groupLinks.current.delete(id));
+    }
+    return made;
+  }
+
+  const inProject = !!project && !['loading', 'projects', 'new-project', 'key-tap'].includes(view.id);
+
+  return (
+    <Shell
+      bar={inProject ? <ProjectBar project={project!} projects={projects} open={menu} onToggle={() => setMenu(!menu)} /> : undefined}
+      canBack={(hist.length > 0 || menu) && view.id !== 'loading'}
+      onBack={back}
+      onHome={project && view.id !== 'loading' && view.id !== 'projects' && (view.id !== 'home' || !!problem) ? () => guard.guard(() => go({ id: 'home' })) : undefined}
+      onCharge={project && (accounts.length || project.plans.some((x) => x.accountId === CASH_ONLY)) && people.length && !['loading', 'projects', 'home', 'who'].includes(view.id) ? () => guard.guard(() => land({ id: 'who', page: 0 }, '')) : undefined}
+      note={note}
+    >
+      {menu && inProject ? (
+        <ProjectMenu
+          project={project!}
+          projects={projects}
+          onPick={(id) => { setMenu(false); guard.guard(() => pickProject(id)); }}
+          onAll={() => { setMenu(false); guard.guard(() => go({ id: 'projects' })); }}
+          onIcon={(icon) => {
+            setMenu(false);
+            void run(async () => {
+              const r = await client.models.Project.update({ id: project!.id, icon });
+              if (r.errors?.length) throw new Error('project');
+              await load();
+            }, () => setNote('Listo. Se cambió el dibujo.'));
+          }}
+        />
+      ) : null}
+      {/* The screen stays mounted under the menu, so nothing typed is lost by opening it. */}
+      <div hidden={menu && inProject}>
+      <LeaveGuard guard={guard}>
+        <Stage
+          view={view}
+          busy={busy}
+          formError={formError}
+          accounts={accounts}
+          people={people}
+          charges={charges}
+          project={project}
+          projects={projects}
+          totals={totals}
+          signOut={signOut}
+          problem={problem}
+          onView={go}
+          onReset={(next) => {
+            setProblem(null);
+            setFormError('');
+            setNote('');
+            setHist(next.id === 'home' ? [] : [{ id: 'home' }]);
+            setView(next);
+          }}
+          onOpenPerson={openPerson}
+          onRetry={() => retryRef.current?.()}
+          onDismiss={() => setProblem(null)}
+          onInterceptBack={(fn) => { interceptRef.current = fn; }}
+          onAddPerson={(input) => {
+            const tel = input.tel.replace(/\D/g, '');
+            if (tel.length !== 10) { setFormError('El teléfono debe tener 10 números.'); return; }
+            void run(async () => {
+              // A photo is only kept with permission (asked in the form); otherwise a drawing nobody else in the project has.
+              const emblem = input.photo
+                ? undefined
+                : input.emblem || pickEmblems(people.filter((x) => x.status !== 'RELEASED').map((x) => x.emblem ?? ''), 1)[0]?.id;
+              const r = await client.models.Person.create({
+                name: input.name.trim(),
+                tel,
+                via: 'MANUAL',
+                status: 'ENROLLED',
+                heldOn: new Date().toISOString(),
+                projectId: project?.id,
+                ...(input.photo ? { photo: input.photo, photoConsent: true } : { emblem }),
+                helpers: input.helpers.map((h) => h.tel),
+                helperNames: input.helpers.map((h) => h.name),
+                helperRels: input.helpers.map((h) => h.rel),
+                sendTo: input.sendTo || input.helpers[0]?.tel || tel, // with no helper, codes go to the person
+                consentShared: input.consentShared,
+              });
+              if (r.errors?.length) throw new Error('person');
+              await load();
+            }, () => land({ id: 'people' }, 'Persona guardada.'));
+          }}
+          onAddAccount={(input) => {
+            const clabe = input.clabe.replace(/\D/g, '');
+            if (clabe.length !== 18) { setFormError('La CLABE debe tener 18 números.'); return; }
+            if (!input.alias.trim() || !input.legalName.trim()) { setFormError('Escribe el nombre corto y el nombre de quien es la cuenta.'); return; }
+            void run(async () => {
+              const ok = await client.mutations.peyAction({ action: 'checkClabe', id: clabe });
+              if (ok.errors?.length) throw failed(ok.errors);
+              if (ok.data !== 'OK') throw new Error('Clabe not authorized');
+              await client.models.Account.create({
+                alias: input.alias.trim(),
+                legalName: input.legalName.trim(),
+                clabe,
+                entity: input.entity,
+              });
+              await load();
+            }, () => land({ id: 'accounts', page: 0 }, 'Cuenta guardada.'), 'account');
+          }}
+          onCreateCharge={createCharge}
+          onSavePicture={(personId, input) => {
+            if (!input.photo && !input.emblem) { setFormError('Elige un dibujo o una foto.'); return; }
+            if (people.find((x) => x.id === personId)?.keyCode) { setFormError('Ya tiene llavero: su imagen ya no se cambia.'); return; }
+            void run(async () => {
+              // Read the person again: a keychain may have been activated on another phone a moment ago.
+              const cur = await client.models.Person.get({ id: personId });
+              if (cur.errors?.length || !cur.data) throw new Error('person');
+              if (cur.data.keyCode) throw new Error('keyring exists');
+              const r = await client.models.Person.update({
+                id: personId,
+                ...(input.photo ? { photo: input.photo, photoConsent: true, emblem: null } : { emblem: input.emblem, photo: null, photoConsent: false }),
+              });
+              if (r.errors?.length) throw new Error('person');
+              await load();
+            }, () => land({ id: 'person-data', personId }, 'Listo. Se cambió su imagen.'));
+          }}
+          onSaveOwn={(personId, input) => {
+            const person = people.find((x) => x.id === personId);
+            if (!person) return;
+            void run(async () => {
+              const r = await client.models.Person.update({
+                id: personId,
+                name: input.name,
+                tel: input.tel,
+                // When codes went to the person's own number, they keep going there after the number is corrected.
+                ...(person.sendTo === person.tel ? { sendTo: input.tel } : {}),
+              });
+              if (r.errors?.length) throw failed(r.errors);
+              // The charges carry a copy of the name and the number: correct them too, so the next request goes to the right place.
+              const mine = allCharges.filter((c) => c.personId === personId && (c.personName !== input.name || c.tel !== input.tel));
+              for (let i = 0; i < mine.length; i += 10) {
+                const rs = await Promise.all(mine.slice(i, i + 10).map((c) => client.models.Charge.update({ id: c.id, personName: input.name, tel: input.tel })));
+                if (rs.some((x) => x.errors?.length)) throw new Error('person');
+              }
+              await load();
+            }, () => land({ id: 'person-data', personId }, 'Listo. Se guardaron sus datos.'));
+          }}
+          onSaveHelpers={(personId, input) => {
+            void run(async () => {
+              const r = await client.models.Person.update({
+                id: personId,
+                helpers: input.helpers.map((h) => h.tel),
+                helperNames: input.helpers.map((h) => h.name),
+                helperRels: input.helpers.map((h) => h.rel),
+                sendTo: input.sendTo,
+                consentShared: input.consentShared,
+              });
+              if (r.errors?.length) throw failed(r.errors);
+              await load();
+            }, () => land({ id: 'person-data', personId }, 'Listo. Se guardaron sus datos.'));
+          }}
+          onRequest={(id, phone) => {
+            void run(async () => {
+              const r = await client.mutations.peyAction({ action: 'requestCodi', id, ...(phone ? { phone } : {}) });
+              if (r.errors?.length) throw failed(r.errors);
+              await load();
+            }, () => setView({ id: 'wait', chargeId: id }));
+          }}
+          onShowQr={(id) => {
+            void run(async () => {
+              const r = await client.mutations.peyAction({ action: 'requestQr', id });
+              if (r.errors?.length) throw failed(r.errors);
+              if (!r.data) throw new Error('qr');
+              const parsed = JSON.parse(r.data) as { qrImage?: string | null };
+              if (!parsed.qrImage) throw new Error('qr');
+              await load();
+              setView({ id: 'qr', chargeId: id, img: parsed.qrImage });
+            });
+          }}
+          onEditCharge={(id, concept, amount) => {
+            const current = charges.find((x) => x.id === id);
+            if (!current) return;
+            if (!canEditCharge(chargeLock(current))) { setFormError('Este cobro ya se mandó a pagar y todavía no caduca.'); return; }
+            if (!(amount > 0)) { setFormError('Escribe el monto.'); return; }
+            if (!concept.trim()) { setFormError('Escribe para qué es.'); return; }
+            void run(async () => {
+              // Read it again from the database: another phone may have sent it to pay a moment ago.
+              const cur = await client.models.Charge.get({ id });
+              if (cur.errors?.length || !cur.data) throw new Error('charge');
+              if (!canEditCharge(chargeLock(cur.data))) throw new Error('charge locked');
+              // The old code stays linked on purpose: if it is paid anyway, the payment is found and recorded with its real amount.
+              const r = await client.models.Charge.update({ id, concept: concept.trim(), amount });
+              if (r.errors?.length) throw new Error('charge');
+              await load();
+            }, () => land({ id: 'charge', chargeId: id }, lockWasExpired(current) ? 'Listo. Se corrigió el cobro. Hay que mandar un código nuevo.' : 'Listo. Se corrigió el cobro.'));
+          }}
+          onCash={(id) => {
+            let already = false;
+            void run(async () => {
+              // Read it again: the CoDi payment may have arrived a moment ago.
+              let cur = await client.models.Charge.get({ id });
+              if (cur.errors?.length || !cur.data) throw new Error('cash');
+              if (cur.data.status !== 'PAID' && cur.data.transactionId) {
+                // A code was sent: ask Pey first. If Pey cannot answer, the cash is still written down.
+                const asked = await client.mutations.peyAction({ action: 'checkCharge', id }).catch(() => null);
+                if (asked?.data === 'PAID') cur = await client.models.Charge.get({ id });
+              }
+              already = cur.data?.status === 'PAID';
+              if (!already) {
+                const r = await client.models.Charge.update({ id, status: 'PAID', via: 'CASH', paidAt: new Date().toISOString() });
+                if (r.errors?.length) throw new Error('cash');
+              }
+              await load();
+            }, () => { setView({ id: 'paid', chargeId: id }); if (already) setNote('Ese cobro ya estaba pagado. No se anotó otra vez.'); });
+          }}
+          onUndoCash={(id, reason: UndoReason) => {
+            let stillPaid = false;
+            void run(async () => {
+              const cur = await client.models.Charge.get({ id });
+              if (cur.errors?.length || !cur.data) throw new Error('undo');
+              const patch = undoCash(cur.data, reason);
+              stillPaid = !patch || patch.status === 'PAID';
+              if (patch) {
+                const r = await client.models.Charge.update({ id, ...patch });
+                if (r.errors?.length) throw new Error('undo');
+              }
+              await load();
+            }, () => land(stillPaid ? { id: 'paid', chargeId: id } : { id: 'charge', chargeId: id }, 'Listo. Se quitó el efectivo y quedó anotado.'));
+          }}
+          onSettleExtra={(id) => {
+            void run(async () => {
+              const r = await client.models.Charge.update({ id, extraSettledAt: new Date().toISOString() });
+              if (r.errors?.length) throw new Error('extra');
+              await load();
+            }, () => setNote('Listo. Anotado como resuelto.'));
+          }}
+          onRegister={(id) => {
+            void run(async () => {
+              const r = await client.mutations.peyAction({ action: 'registerAccount', id });
+              if (r.errors?.length) throw failed(r.errors);
+              await load();
+            }, () => land({ id: 'account', accountId: id }, 'Listo. Ya la mandamos a revisar.'), 'account');
+          }}
+          onSaveProject={(input) => {
+            if (!(input.capacity >= 1 && input.capacity <= 200)) { setFormError('Escribe cuántos lugares hay, de 1 a 200.'); return; }
+            if (!(input.holdDays >= 1 && input.holdDays <= 60)) { setFormError('Los días de apartado van de 1 a 60.'); return; }
+            const fields = {
+              name: input.name,
+              capacity: input.capacity,
+              holdDays: input.holdDays,
+              plansJson: serializePlans(input.plans),
+              monthlyAmount: null,
+              monthlyConcept: null,
+              accountId: null,
+            };
+            void run(async () => {
+              const r = project
+                ? await client.models.Project.update({ id: project.id, ...fields })
+                : await client.models.Project.create({ ...fields, open: true, token: newToken() });
+              if (r.errors?.length) throw new Error('project');
+              await load();
+            }, () => land({ id: 'places' }, 'Listo. Ya quedó guardado.'));
+          }}
+          onSendCode={async () => {
+            try {
+              await sendUserAttributeVerificationCode({ userAttributeKey: 'email' });
+              return '';
+            } catch {
+              return 'No se pudo mandar el código. Intenta de nuevo en un momento.';
+            }
+          }}
+          onWipe={async (code) => {
+            try {
+              await confirmUserAttribute({ userAttributeKey: 'email', confirmationCode: code.trim() });
+            } catch {
+              return 'El código no es correcto o ya venció.';
+            }
+            try {
+              // The code was right: delete in small groups so a long list does not flood the connection.
+              const jobs: (() => Promise<unknown>)[] = [];
+              for (const c of charges) jobs.push(() => client.models.Charge.delete({ id: c.id }));
+              for (const p of people) jobs.push(() => client.models.Person.delete({ id: p.id }));
+              for (let i = 0; i < jobs.length; i += 10) await Promise.all(jobs.slice(i, i + 10).map((j) => j()));
+              await load();
+              land({ id: 'home' }, 'Listo. Se borraron las personas y los cobros.');
+              return '';
+            } catch {
+              await load();
+              return 'No se pudo borrar todo. Intenta de nuevo.';
+            }
+          }}
+          onPickProject={pickProject}
+          onCreateProject={(input) => {
+            const built = buildVaquita(input);
+            if (!built.ok) { setFormError(built.error); return; }
+            const account = vaquitaAccount(accounts);
+            if (!account) { setFormError('Primero agrega la cuenta donde recibes el dinero.'); return; }
+            void run(async () => {
+              const r = await client.models.Project.create({
+                name: built.vaquita.name,
+                capacity: built.vaquita.heads,
+                holdDays: 5,
+                open: true,
+                token: newToken(),
+                vaquitaJson: JSON.stringify(built.vaquita),
+                accountId: account,
+              });
+              if (r.errors?.length || !r.data?.id) throw new Error('project');
+              await load();
+              setProjectId(r.data.id);
+            }, () => land({ id: 'vaquita' }, 'Listo. Ya puedes compartir el enlace.'));
+          }}
+          onDeleteAccount={(id) => {
+            // A charge already sent to Pey and still unpaid could be paid into this account: do not lose track of it.
+            if (allCharges.some((c) => c.accountId === id && c.status !== 'PAID' && c.transactionId)) {
+              setNote('Esta cuenta tiene cobros esperando pago. Espera a que paguen y vuelve a intentarlo.');
+              return;
+            }
+            void run(async () => {
+              for (const j of projects.filter((x) => x.accountId === id)) {
+                const u = await client.models.Project.update({ id: j.id, accountId: null });
+                if (u.errors?.length) throw new Error('project');
+              }
+              const d = await client.models.Account.delete({ id });
+              if (d.errors?.length) throw new Error('account');
+              await load();
+            }, () => land({ id: 'accounts', page: 0 }, 'Listo. La cuenta se eliminó.'));
+          }}
+          onGroupLink={groupLink}
+          onShareLink={async ({ kind, title, description, image, projectId }) => {
+            // The random token is the only secret of the link. A receipt lasts months.
+            // A pay link lasts a week, but the CoDi QR inside it only lasts 24 hours (qrExpiresAt).
+            // The short link (on this app's own domain) is used when the Amplify rewrite for /p/ is set up; else the long one.
+            const token = newToken(16);
+            // The Amplify rewrite rule is shared by every branch and points at production's function, so dev/qa always use the long link.
+            const short = !__ENV__ && (await shortLinksWork(location.origin));
+            if (!short && !shareUrl) throw new Error('share');
+            const days = kind === 'PAY' ? 7 : kind === 'GROUP' ? 30 : 180;
+            const r = await client.models.Share.create({
+              token, kind, title, description, image,
+              projectId,
+              base: short ? location.origin : undefined,
+              expiresAt: new Date(Date.now() + days * 86400000).toISOString(),
+              qrExpiresAt: kind === 'PAY' ? new Date(Date.now() + 86400000).toISOString() : undefined,
+            });
+            if (r.errors?.length) throw new Error('share');
+            return shareLink({ short, origin: location.origin, shareUrl, token });
+          }}
+          onToggleOpen={() => {
+            if (!project) return;
+            void run(async () => {
+              const r = await client.models.Project.update({ id: project.id, open: !project.open });
+              if (r.errors?.length) throw new Error('project');
+              await load();
+            }, () => setNote(project.open ? 'Inscripciones cerradas.' : 'Inscripciones abiertas.'));
+          }}
+          onRotateToken={() => {
+            if (!project) return;
+            void run(async () => {
+              const r = await client.models.Project.update({ id: project.id, token: newToken() });
+              if (r.errors?.length) throw new Error('project');
+              await load();
+            }, () => setNote('Listo. El código anterior ya no sirve.'));
+          }}
+          onSeat={(personId, action) => {
+            if (action === 'give' && project && isFull(people, project, charges, new Date()) && freeSpots(people, project, charges, new Date()) === 0) {
+              setNote('No hay lugar libre. Libera uno primero.');
+              return;
+            }
+            const now = new Date().toISOString();
+            const patch = action === 'extend' ? { heldOn: now } : { status: 'ENROLLED' as const, heldOn: now };
+            const message =
+              action === 'release' ? 'Listo. Quedó dado de baja y su lugar está libre.'
+              : action === 'extend' ? 'Listo. Se apartó más días.'
+              : 'Listo. Ya tiene lugar. Ya le puedes cobrar.';
+            void run(async () => {
+              if (action === 'release') {
+                // A person with no charges just disappears. One with charges stays only as "Name (baja)" so the
+                // money records keep their meaning; everything else about them (photo, phones, notes) is erased.
+                const person = people.find((x) => x.id === personId);
+                if (!person) return;
+                const mine = charges.filter((c) => c.personId === personId);
+                if (!mine.length) {
+                  const d = await client.models.Person.delete({ id: personId });
+                  if (d.errors?.length) throw new Error('seat');
+                } else {
+                  const label = `${person.name.trim().split(/\s+/)[0]} (baja)`;
+                  for (let i = 0; i < mine.length; i += 10) {
+                    const rs = await Promise.all(mine.slice(i, i + 10).map((c) => client.models.Charge.update({ id: c.id, personName: label, tel: 'baja' })));
+                    if (rs.some((x) => x.errors?.length)) throw new Error('seat');
+                  }
+                  const u = await client.models.Person.update({
+                    id: personId, name: label, tel: 'baja', status: 'RELEASED', note: null, helpers: [], emblem: null, photo: null,
+                    photoConsent: false, consentShared: false, heldOn: null, regAt: null, via: null,
+                    keyCode: null, keyOn: null, keyAt: null, // a keychain of someone dada de baja must never open anything again
+                  });
+                  if (u.errors?.length) throw new Error('seat');
+                }
+                await load();
+                return;
+              }
+              const r = await client.models.Person.update({ id: personId, ...patch });
+              if (r.errors?.length) throw new Error('seat');
+              await load();
+            }, () => land(action === 'release' ? (placesOn(project) ? { id: 'places' } : { id: 'people' }) : action === 'extend' ? { id: 'places' } : { id: 'seat', personId }, message));
+          }}
+          onKey={(personId, action) => {
+            const person = people.find((x) => x.id === personId);
+            if (!person) return;
+            void run(async () => {
+              if (action === 'emblem') {
+                const taken = people.filter((x) => x.status !== 'RELEASED').map((x) => x.emblem ?? '');
+                const pick = pickEmblems(taken, 1)[0];
+                if (!pick) throw new Error('emblem');
+                const r = await client.models.Person.update({ id: personId, emblem: pick.id });
+                if (r.errors?.length) throw failed(r.errors);
+              } else {
+                const now = new Date().toISOString();
+                // 'activate' reuses a code that already exists (never two codes for one person); 'new' always makes another.
+                const patch =
+                  action === 'activate' ? { keyCode: person.keyCode || newKeyCode(), keyOn: true, keyAt: person.keyCode ? person.keyAt : now }
+                  : action === 'on' ? { keyOn: true }
+                  : action === 'off' ? { keyOn: false }
+                  : { keyCode: newKeyCode(), keyOn: true, keyAt: now };
+                const r = await client.models.Person.update({ id: personId, ...patch });
+                if (r.errors?.length) throw failed(r.errors);
+              }
+              await load();
+            }, () => setNote(
+              action === 'emblem' ? 'Listo. Ya tiene su dibujo.'
+              : action === 'activate' ? 'Listo. Su llavero está activo.'
+              : action === 'on' ? 'Listo. Su llavero volvió a funcionar.'
+              : action === 'off' ? 'Listo. Su llavero ya no abre nada.'
+              : 'Listo. Hay un código nuevo. El llavero anterior ya no sirve.',
+            ));
+          }}
+          onCheck={(id) => {
+            void run(async () => {
+              const r = await client.mutations.peyAction({ action: 'checkCharge', id });
+              if (r.errors?.length) throw failed(r.errors);
+              await load();
+              setNote(r.data === 'PAID' ? 'Sí, ya pagó.' : 'Todavía no vemos el pago. Intenta en un momento.');
+            });
+          }}
+          onRefresh={(id) => {
+            void run(async () => {
+              const r = await client.mutations.peyAction({ action: 'refreshAccount', id });
+              if (r.errors?.length) throw failed(r.errors);
+              await load();
+            }, () => setNote('Ya revisamos la cuenta.'), 'account');
+          }}
+        />
+      </LeaveGuard>
+      </div>
+    </Shell>
+  );
+}
