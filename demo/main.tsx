@@ -25,7 +25,7 @@ const people: Per[] = [
   { id: 'p1', name: 'Rosa Martínez', tel: '5500000001', emblem: 'gato', status: 'ENROLLED', via: 'MANUAL', heldOn: daysAgo(40), keyCode: 'Q7mX2vN9kLd4RtYb8WpZcA', keyOn: true },
   { id: 'p2', name: 'Juan López', tel: '5500000002', emblem: 'perro', status: 'ENROLLED', via: 'MANUAL', heldOn: daysAgo(40), keyCode: 'Hs3TgE5uVq1JfWz0Xn6MoB', keyOn: false },
   { id: 'p3', name: 'Elena Ruiz', tel: '5500000003', emblem: 'pez', status: 'ENROLLED', via: 'MANUAL', heldOn: daysAgo(40), helpers: ['5500000013', '5500000023'], helperInfo: [{ tel: '5500000013', name: 'Marta Ruiz', rel: 'su hija' }, { tel: '5500000023', name: '', rel: '' }], sendTo: '5500000013', consentShared: true },
-  { id: 'p4', name: 'Pedro Sánchez', tel: '5500000004', emblem: 'nopal', status: 'ENROLLED', via: 'MANUAL', heldOn: daysAgo(40),  },
+  { id: 'p4', name: 'Pedro Sánchez', tel: '5500000004', emblem: 'nopal', status: 'ENROLLED', self: true, via: 'MANUAL', heldOn: daysAgo(40),  },
   { id: 'p5', name: 'Lucía Torres', tel: '5500000005', emblem: 'luna', status: 'ENROLLED', via: 'QR', heldOn: daysAgo(8), helpers: ['5500000015'], helperInfo: [{ tel: '5500000015', name: 'Ana Torres', rel: 'mi hija' }], sendTo: '5500000015', regAt: daysAgo(9) },
   { id: 'p6', name: 'Marta Díaz', tel: '5500000006', emblem: 'abeja', status: 'PENDING', via: 'QR', helpers: ['5500000016', '5500000026'], helperInfo: [{ tel: '5500000016', name: 'Carlos Díaz', rel: 'mi hijo' }, { tel: '5500000026', name: 'Rita Gómez', rel: 'mi vecina' }], regAt: daysAgo(0) },
   { id: 'p7', name: 'Hugo Ramírez', tel: '5500000007', emblem: 'uvas', status: 'WAITLIST', via: 'QR', helpers: ['5500000017'], regAt: daysAgo(1) },
@@ -129,6 +129,7 @@ function start(): View {
     case 'places-settings': return { id: 'places-settings' };
     case 'vaquita': return { id: 'vaquita' };
     case 'vaquita-open': return { id: 'vaquita' };
+    case 'join-self': return { id: 'join-self' };
     case 'group': return { id: 'group' };
     default: return { id: 'home' };
   }
@@ -204,6 +205,7 @@ function Demo() {
         onSaveProject={noop}
         onDeleteAccount={noop}
         onCloseSignup={noop}
+        onSelfPaid={noop}
         onShareLink={async ({ image }) => { console.log('SHARE_SIZE', image.length); return 'https://demo.invalid/?t=demo-demo-demo-demo-demo-demo'; }}
         onGroupLink={async () => 'https://demo.invalid/?t=demo-demo-demo-demo-demo-demo'}
         onToggleOpen={noop}
