@@ -223,7 +223,10 @@ input::placeholder { color: #6E6A75; opacity: 1; font-weight: 500; }
 /* Header */
 .top { display: flex; align-items: center; min-height: 3.5rem; }
 .wordmark { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
-.brandmark { width: 3rem; height: 3rem; flex: none; border-radius: 14px; border: 3px solid var(--ink, #171717); background: #000; }
+.brandmark { height: 3rem; width: auto; flex: none; }
+.brandmark-lg { height: 9rem; width: auto; max-width: 80%; }
+.auth-brand { display: grid; justify-items: center; gap: var(--space-2); text-align: center; }
+.auth-brand .wordmark-name { font-size: 1.6rem; }
 .wordmark-name { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
 .where { width: 100%; display: flex; align-items: center; gap: var(--space-3); }
 .where-ico { flex: none; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border: var(--border-w); border-radius: 50%; background: var(--pink); font-size: 1.6rem; }

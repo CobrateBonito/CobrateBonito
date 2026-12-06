@@ -11,7 +11,7 @@ export function More({ view, project, projects, onView, onReset, signOut }: Stag
   if (page <= 0) {
     return (
       <section className="stack">
-        <Title kicker="El taller">Más opciones</Title>
+        <Title kicker="Tu proyecto">Más opciones</Title>
         <Choice primary icon={<IcoCash />} label="Reporte del mes" hint="Quién pagó y quién falta" onClick={() => onView({ id: 'report', month: thisMonth() })} />
         <Choice icon={<IcoPeople />} label="Personas" hint="Corregir sus datos o dar de baja" onClick={() => onView({ id: 'people' })} />
         <Choice icon={<IcoPeople />} label="Lugares e inscripciones" hint="Cupo, código QR y lista de espera" onClick={() => onView({ id: 'places' })} />
@@ -23,7 +23,7 @@ export function More({ view, project, projects, onView, onReset, signOut }: Stag
   if (page === 1) {
     return (
       <section className="stack">
-        <Title kicker="El taller">Más opciones</Title>
+        <Title kicker="Tu proyecto">Más opciones</Title>
         <Choice icon={<IcoBank />} label="Cuenta que recibe" hint="A dónde llega el dinero" onClick={() => onView({ id: 'accounts', page: 0 })} />
         <Choice label="Ver más" hint="Cambiar de proyecto o salir" onClick={() => onView({ id: 'more', page: 2 })} />
       </section>
@@ -31,8 +31,8 @@ export function More({ view, project, projects, onView, onReset, signOut }: Stag
   }
   return (
     <section className="stack">
-      <Title kicker="El taller">Más opciones</Title>
-      {projects.length > 1 || !project ? <Choice icon={<IcoPeople />} label="Cambiar de proyecto" hint="Otro taller o cobro" onClick={() => onReset({ id: 'projects' })} /> : <Choice icon={<IcoPeople />} label="Nuevo proyecto" hint="Otro taller o cobro" onClick={() => onView({ id: 'new-project' })} />}
+      <Title kicker="Tu proyecto">Más opciones</Title>
+      {projects.length > 1 || !project ? <Choice icon={<IcoPeople />} label="Cambiar de proyecto" hint="Otra vaquita o cobro" onClick={() => onReset({ id: 'projects' })} /> : <Choice icon={<IcoPeople />} label="Nuevo proyecto" hint="Otra vaquita o cobro" onClick={() => onView({ id: 'new-project' })} />}
       {signOut ? <Choice primary icon={<IcoOut />} label="Salir" onClick={signOut} /> : null}
       <p className="hint">Versión de la app: {__BUILD__}{__ENV__ ? ` · ${__ENV__}` : ''}</p>
       {/* The danger entry is deliberately plain and last, so it is not tapped by mistake. */}

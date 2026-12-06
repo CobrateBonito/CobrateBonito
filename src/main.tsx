@@ -8,14 +8,15 @@ import outputs from '../amplify_outputs.json';
 import App from './App';
 import Inscripcion from './Inscripcion';
 import favicon from './assets/favicon.png';
-import { Wordmark } from './brand';
+import { BrandMark } from './brand';
 import './index.css';
 import { showEnvironment } from './entorno';
 
 function AuthLogo() {
   return (
-    <header className="top">
-      <Wordmark />
+    <header className="auth-brand">
+      <BrandMark className="brandmark-lg" />
+      <span className="wordmark-name">Cóbrate bonito</span>
     </header>
   );
 }

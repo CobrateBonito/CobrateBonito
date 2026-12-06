@@ -2,7 +2,7 @@
 import { characterSvg, type CharacterName } from './characters';
 
 export function BrandMark({ className = 'brandmark' }: { className?: string }) {
-  return <img className={className} src="/logo.webp" alt="" width="40" height="40" />;
+  return <img className={className} src="/logo.webp" alt="" width="420" height="256" />;
 }
 
 export function Wordmark() {
