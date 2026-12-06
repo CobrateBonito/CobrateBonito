@@ -1,0 +1,17 @@
+﻿node_modules/
+dist/
+.venv/
+__pycache__/
+.env
+.env.*
+*.log
+
+out/
+
+# Notas de trabajo y PDF: se quedan en la máquina, no en el repo público.
+/CLAUDE.md
+/*.pdf
+node_modules/
+.amplify/
+amplify_outputs*
+/*.zip
