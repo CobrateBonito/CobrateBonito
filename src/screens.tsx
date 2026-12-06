@@ -36,6 +36,10 @@ export type StageProps = {
   onReset: (next: View) => void;
   onOpenPerson: (personId: string) => void;
   onAddPerson: (input: NewPerson) => void;
+  /** Several people at once (from other vaquitas). */
+  onAddMany: (list: NewPerson[]) => void;
+  /** People signed up in other vaquitas and not in this one yet. */
+  suggestions: Per[];
   /** NFC keychain of a person: make it, switch it off or on, new code for a replacement, or pick a drawing for the image. */
   onKey: (personId: string, action: KeyAction) => void;
   /** A screen with its own steps asks the bar's "Atrás" to go back inside it first (returns true when it did). */
