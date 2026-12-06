@@ -117,6 +117,15 @@ const lockWasExpired = (c: Chg) => chargeLock(c).kind === 'expired';
 
 export default function App({ signOut }: { signOut?: () => void }) {
   const [accounts, setAccounts] = useState<Acc[]>([]);
+  // Manual taps on "Revisar" per account, kept on this device: after a few, the person is told it can take days.
+  const [checks, setChecks] = useState<Record<string, number>>(() => {
+    try { return JSON.parse(localStorage.getItem('cb-manual-checks') ?? '{}'); } catch { return {}; }
+  });
+  const bumpCheck = (id: string) => setChecks((c) => {
+    const next = { ...c, [id]: (c[id] ?? 0) + 1 };
+    try { localStorage.setItem('cb-manual-checks', JSON.stringify(next)); } catch { /* private mode */ }
+    return next;
+  });
   const [allPeople, setPeople] = useState<Per[]>([]);
   const [allCharges, setCharges] = useState<Chg[]>([]);
   const [projects, setProjects] = useState<Proj[]>([]);
@@ -938,7 +947,9 @@ export default function App({ signOut }: { signOut?: () => void }) {
               setNote(r.data === 'PAID' ? 'Sí, ya pagó.' : 'Todavía no vemos el pago. Intenta en un momento.');
             });
           }}
+          checks={checks}
           onRefresh={(id) => {
+            bumpCheck(id);
             void run(async () => {
               const r = await client.mutations.peyAction({ action: 'refreshAccount', id });
               if (r.errors?.length) throw failed(r.errors);

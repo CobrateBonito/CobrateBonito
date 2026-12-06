@@ -20,6 +20,7 @@ import { ChargeTo, People, PersonData, PersonEditHelpers, PersonEditOwn, PersonE
 import { canCharge } from './places';
 import { CASH_ENABLED } from './features';
 import { GroupQr, JoinSelf, VaquitaBoard, VaquitaForm } from './vaquitaScreen';
+import { MANUAL_CHECKS_BEFORE_NOTICE } from './accountCheck';
 import { canEditCharge, chargeLock, conceptLocked, paidWithOldCode, untilWords } from './chargeEdit';
 
 export type StageProps = {
@@ -82,6 +83,8 @@ export type StageProps = {
   onCheck: (chargeId: string) => void;
   onRegister: (accountId: string) => void;
   onRefresh: (accountId: string) => void;
+  /** How many times each account was checked by hand on this device (the 5-day notice appears after a few). */
+  checks: Record<string, number>;
   onRetry: () => void;
   /** Closes the error screen and stays on the screen where it happened. */
   onDismiss: () => void;
@@ -586,7 +589,7 @@ function Accounts({ accounts, page, onView }: StageProps & { page: number }) {
   );
 }
 
-function AccountStep({ account, busy, project, onRegister, onRefresh, onDeleteAccount, onView }: StageProps & { account: Acc | undefined }) {
+function AccountStep({ account, busy, project, checks, onRegister, onRefresh, onDeleteAccount, onView }: StageProps & { account: Acc | undefined }) {
   const [asking, setAsking] = useState(false);
   const [again, setAgain] = useState(false);
   if (!account) return <Missing onHome={() => onView({ id: 'home' })} />;
@@ -599,7 +602,7 @@ function AccountStep({ account, busy, project, onRegister, onRefresh, onDeleteAc
       <section className="stack">
         <h1>¿Registrarla otra vez en Pey?</h1>
         <p className="lead">{account.alias}</p>
-        <Alert>Hazlo solo si cambiaste la llave de Pey. Una cuenta nueva puede tardar hasta 5 días hábiles en quedar lista; mientras tanto solo se puede cobrar en efectivo.</Alert>
+        <Alert>Hazlo solo si cambiaste la llave de Pey. Mientras se revisa la cuenta nueva, solo se puede cobrar en efectivo.</Alert>
         <Choice primary icon={<IcoBank />} label={busy ? busyLabel : 'Sí, registrarla otra vez'} onClick={() => { setAgain(false); onRegister(account.id); }} />
         <Choice label="No" onClick={() => setAgain(false)} />
       </section>
@@ -612,6 +615,7 @@ function AccountStep({ account, busy, project, onRegister, onRefresh, onDeleteAc
       <p className="lead">CLABE que termina en {account.clabe.slice(-4)}</p>
       <Status kind={words.kind}>{words.text}</Status>
       {account.errorMessage ? <Alert>{account.errorMessage}</Alert> : null}
+      {account.peyId && !active && (checks[account.id] ?? 0) >= MANUAL_CHECKS_BEFORE_NOTICE ? <Alert>Casi siempre tarda unos minutos, pero Pey puede tardar hasta 5 días hábiles en activarla. Seguimos revisando por ti.</Alert> : null}
       {!account.peyId ? (
         <Choice primary icon={<IcoBank />} label={busy ? busyLabel : 'Registrar para cobrar'} hint="La revisa el banco" onClick={() => onRegister(account.id)} />
       ) : null}

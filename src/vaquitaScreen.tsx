@@ -9,6 +9,7 @@ import { personalLink } from './groupLink';
 import { Character } from './brand';
 import { Alert, Choice, Field, IcoBank, IcoClock, Status, Title } from './ui';
 import { accountWords } from './model';
+import { MANUAL_CHECKS_BEFORE_NOTICE } from './accountCheck';
 import {
   fullEquation, pesos, progress, remindAll, remindOne, scheduleLabel, signupState, splitTotal, timeLeft, whenLabel, type Cadence, type VaquitaMode,
 } from './vaquita';
@@ -24,7 +25,7 @@ const inAWeek = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefresh, projects, accounts }: StageProps) {
+export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefresh, projects, accounts, checks }: StageProps) {
   // Which way to build it: open a signup (link + QR, closes at a time limit) or type the amount and the people.
   const [kind, setKind] = useState<'choose' | 'open' | 'fixed'>('choose');
   const [mode, setMode] = useState<VaquitaMode>('ONCE');
@@ -79,7 +80,8 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
     return (
       <section className="stack">
         <Title kicker="Nueva vaquita">Tu cuenta aún no está lista</Title>
-        <p className="lead">Pey tiene que activarla antes de poder cobrar. Puede tardar hasta 5 días hábiles.</p>
+        <p className="lead">Pey la está revisando; casi siempre tarda unos minutos y esta pantalla se actualiza sola.</p>
+        {pending.peyId && (checks[pending.id] ?? 0) >= MANUAL_CHECKS_BEFORE_NOTICE ? <Alert>A veces Pey tarda hasta 5 días hábiles en activarla. Seguimos revisando por ti.</Alert> : null}
         {accounts.map((a) => (
           <button key={a.id} type="button" className="person" onClick={() => onView({ id: 'account', accountId: a.id })}>
             <span className="person-name">{a.alias} ••••{a.clabe.slice(-4)}</span>

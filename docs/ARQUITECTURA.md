@@ -67,7 +67,7 @@ flowchart LR
 
 La documentación pública está en [docs.pey.mx](https://docs.pey.mx).
 
-- Cuenta que recibe: `POST /bank-account`; su estado sale de `GET /bank-account/{id}` y del aviso de Pey. Una CLABE real tarda hasta 5 días hábiles en activarse.
+- Cuenta que recibe: `POST /bank-account`; su estado sale de `GET /bank-account/{id}` y del aviso de Pey. Una CLABE real tarda hasta 5 días hábiles en activarse, casi siempre minutos. La función programada `refresh-accounts` (cada minuto) la revisa sola: cada minuto los primeros 3, cada 5 min los siguientes 15, cada hora durante un día y luego cada día hasta cumplir 5 días hábiles (`src/accountCheck.ts`); se detiene al quedar ACTIVE o ERROR. El aviso de los 5 días solo sale tras 3 revisiones manuales.
 - Código QR: `POST /codi/qr`. Solicitud al celular: `POST /codi/pn` (no llega a todos los bancos).
 - Aviso de pago: `codi.qr.payment_received` y `codi.pn.payment_received`.
 - Si un aviso se pierde, «Revisar si ya pagó» consulta la transacción.

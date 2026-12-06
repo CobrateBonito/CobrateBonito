@@ -88,7 +88,8 @@ export const handler: Handler = async (event) => {
     const r = await peyCall('/bank-account', 'POST', {
       alias: acc.alias, name: acc.legalName, clabe: acc.clabe, entity: acc.entity ?? 'PERSON',
     });
-    await client.models.Account.update({ id, peyId: r.id, codiStatus: r.codiStatus ?? 'PENDING' });
+    const at = new Date().toISOString();
+    await client.models.Account.update({ id, peyId: r.id, codiStatus: r.codiStatus ?? 'PENDING', errorMessage: null, registeredAt: at, lastCheckedAt: at });
     return r.codiStatus ?? 'PENDING';
   }
 
@@ -96,7 +97,7 @@ export const handler: Handler = async (event) => {
     const acc = await loadAccount(id);
     if (!acc.peyId) throw new Error('Account not found');
     const r = await loadAuthorizedPeyAccount(id, acc.peyId);
-    await client.models.Account.update({ id, codiStatus: r.codiStatus, errorMessage: r.errorMessage ?? null });
+    await client.models.Account.update({ id, codiStatus: r.codiStatus, errorMessage: r.errorMessage ?? null, lastCheckedAt: new Date().toISOString() });
     return r.codiStatus;
   }
 
