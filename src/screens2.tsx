@@ -6,34 +6,17 @@ import { Alert, Choice, Field, IcoBank, IcoCash, IcoKey, IcoOut, IcoPeople, Stat
 import { canCharge } from './places';
 import { buildReport, reportCsv } from './report';
 
-export function More({ view, project, projects, onView, onReset, signOut }: StageProps) {
-  const page = view.id === 'more' ? view.page ?? 0 : 0;
-  if (page <= 0) {
-    return (
-      <section className="stack">
-        <Title kicker="Tu proyecto">Más opciones</Title>
-        <Choice primary icon={<IcoCash />} label="Reporte del mes" hint="Quién pagó y quién falta" onClick={() => onView({ id: 'report', month: thisMonth() })} />
-        <Choice icon={<IcoPeople />} label="Personas" hint="Corregir sus datos o dar de baja" onClick={() => onView({ id: 'people' })} />
-        <Choice icon={<IcoPeople />} label="Lugares e inscripciones" hint="Cupo, código QR y lista de espera" onClick={() => onView({ id: 'places' })} />
-        <Choice icon={<IcoKey />} label="Imágenes y llaveros" hint="Imágenes, escribir y activar llaveros" onClick={() => onView({ id: 'keyring-hub' })} />
-        <Choice label="Ver más" hint="Cuenta que recibe y salir" onClick={() => onView({ id: 'more', page: 1 })} />
-      </section>
-    );
-  }
-  if (page === 1) {
-    return (
-      <section className="stack">
-        <Title kicker="Tu proyecto">Más opciones</Title>
-        <Choice icon={<IcoBank />} label="Cuenta que recibe" hint="A dónde llega el dinero" onClick={() => onView({ id: 'accounts', page: 0 })} />
-        <Choice label="Ver más" hint="Cambiar de proyecto o salir" onClick={() => onView({ id: 'more', page: 2 })} />
-      </section>
-    );
-  }
+export function More({ project, projects, onView, onReset, signOut }: StageProps) {
+  // One flat list: the old "Ver más" chain opened screens that were also called "Más opciones".
   return (
     <section className="stack">
       <Title kicker="Tu proyecto">Más opciones</Title>
+      <Choice primary icon={<IcoCash />} label="Reporte del mes" hint="Quién pagó y quién falta" onClick={() => onView({ id: 'report', month: thisMonth() })} />
+      <Choice icon={<IcoPeople />} label="Personas" hint="Corregir sus datos o dar de baja" onClick={() => onView({ id: 'people' })} />
+      <Choice icon={<IcoKey />} label="Imágenes y llaveros" hint="Imágenes, escribir y activar llaveros" onClick={() => onView({ id: 'keyring-hub' })} />
+      <Choice icon={<IcoBank />} label="Cuenta que recibe" hint="A dónde llega el dinero" onClick={() => onView({ id: 'accounts', page: 0 })} />
       {projects.length > 1 || !project ? <Choice icon={<IcoPeople />} label="Cambiar de proyecto" hint="Otra vaquita o cobro" onClick={() => onReset({ id: 'projects' })} /> : <Choice icon={<IcoPeople />} label="Nuevo proyecto" hint="Otra vaquita o cobro" onClick={() => onView({ id: 'new-project' })} />}
-      {signOut ? <Choice primary icon={<IcoOut />} label="Salir" onClick={signOut} /> : null}
+      {signOut ? <Choice icon={<IcoOut />} label="Salir" onClick={signOut} /> : null}
       <p className="hint">Versión de la app: {__BUILD__}{__ENV__ ? ` · ${__ENV__}` : ''}</p>
       {/* The danger entry is deliberately plain and last, so it is not tapped by mistake. */}
       <button type="button" className="quiet" onClick={() => onView({ id: 'danger' })}>Zona de peligro (solo para quien configura)</button>
@@ -77,9 +60,12 @@ export function ReportView({ month, people, charges, accounts, onView }: StagePr
           <p>Por celular: {money(r.codi)}. En efectivo: {money(r.cash)}.</p>
         </div>
       ) : (
-        <p className="lead">En {name.toLowerCase()} no hay cobros.</p>
+        <>
+          <p className="lead">En {name.toLowerCase()} no hay cobros.</p>
+          {people.length ? null : <Choice primary icon={<IcoPeople />} label="Agrega a la primera persona" hint="Nombre y WhatsApp" onClick={() => onView({ id: 'add-person' })} />}
+        </>
       )}
-      {r.withoutCharge ? <p className="hint">{r.withoutCharge} sin cobro este mes.</p> : null}
+      {r.withoutCharge ? <p className="hint">{r.withoutCharge} {r.withoutCharge === 1 ? 'persona sin cobro' : 'personas sin cobro'} este mes.</p> : null}
       {r.rows.map((row) => (
         <div key={row.personId} className="person" role="group" aria-label={row.name}>
           <span className="person-name">{row.name}</span>

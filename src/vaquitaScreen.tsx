@@ -7,11 +7,11 @@ import { whatsappUrl } from './comprobante';
 import { signupLink, whatsappShareUrl } from './links';
 import { personalLink } from './groupLink';
 import { Character } from './brand';
-import { Alert, Choice, Field, IcoBank, IcoClock, Status, Title } from './ui';
+import { Alert, Choice, Field, IcoBank, IcoClock, IcoPeople, Status, Title } from './ui';
 import { accountWords } from './model';
 import { MANUAL_CHECKS_BEFORE_NOTICE } from './accountCheck';
 import {
-  fullEquation, pesos, progress, remindAll, remindOne, scheduleLabel, signupState, splitTotal, timeLeft, whenLabel, type Cadence, type VaquitaMode,
+  fullEquation, pesos, plannedTotal, progress, remindAll, remindOne, scheduleLabel, signupState, splitTotal, timeLeft, whenLabel, type Cadence, type VaquitaMode,
 } from './vaquita';
 
 const HOURS: { v: number; label: string }[] = [
@@ -194,7 +194,7 @@ export function JoinSelf({ busy, formError, onAddPerson, onView }: StageProps) {
   return (
     <section className="stack">
       <Title kicker="La vaquita">Sumarme</Title>
-      <p className="lead">Si tú también aportas, tu parte cuenta en el reparto. Cuando la pongas, la marcas como pagada: no pasa por CoDi, porque el dinero ya es tuyo.</p>
+      <p className="lead">Si tú también aportas, tu parte cuenta en el reparto. Cuando pongas tu parte, márcala como pagada aquí. No se cobra por CoDi, porque el dinero ya es tuyo.</p>
       <p className="hint">Si solo juntas el dinero y no aportas, no hace falta que te sumes.</p>
       <form className="stack" onSubmit={submit}>
         {formError ? <p className="alert" role="alert">{formError}</p> : null}
@@ -237,7 +237,7 @@ export function VaquitaBoard(p: StageProps) {
   const enrolled = people.filter((p) => canCharge(p) && (p.status == null || p.status === 'ENROLLED' || p.status === 'PENDING'));
   const mine = charges.filter((c) => !v || c.concept === v.name || c.projectId === project?.id);
   const tracked = v ? charges.filter((c) => c.concept === v.name) : mine;
-  const prog = progress(enrolled.map((p) => p.id), tracked.length ? tracked : mine);
+  const prog = progress(enrolled.map((p) => p.id), tracked.length ? tracked : mine, v && v.heads > 0 ? plannedTotal(v) : undefined);
   const owing = enrolled.flatMap((p) => {
     const rows = (tracked.length ? tracked : mine).filter((c) => c.personId === p.id && c.status !== 'PAID');
     const amount = rows.reduce((n, c) => n + c.amount, 0);
@@ -323,8 +323,13 @@ export function VaquitaBoard(p: StageProps) {
       <Character name={enrolled.length === 0 ? 'endeudado' : owing.length === 0 ? 'millonario' : 'cobrador'} />
       <Title kicker="La vaquita">{v?.name || project?.name || 'Vaquita'}</Title>
       {v ? <p className="lead">{scheduleLabel(v)}{fullEquation(v) ? `. ${fullEquation(v)}` : ''}</p> : <p className="lead">Aquí se ve quién ya pagó.</p>}
-      <div className="meter" aria-hidden="true"><span style={{ width: `${Math.round(prog.ratio * 100)}%` }} /></div>
-      <p className="progress-line"><strong>{prog.money}</strong><span>{prog.count}</span></p>
+      {prog.heads === 0 && prog.total === 0 ? <p className="lead">Todavía no se suma nadie. Comparte el enlace para empezar.</p> : (
+        <>
+          <div className="meter" aria-hidden="true"><span style={{ width: `${Math.round(prog.ratio * 100)}%` }} /></div>
+          <p className="progress-line"><strong>{prog.money}</strong><span>{prog.count}</span></p>
+        </>
+      )}
+      {enrolled.length === 0 ? <Choice primary icon={<IcoPeople />} label="Agrega a la primera persona" hint="Nombre y WhatsApp" onClick={() => onView({ id: 'add-person' })} /> : null}
       {[...enrolled].sort((a, b) => {
         const open = (id: string) => (tracked.length ? tracked : mine).some((c) => c.personId === id && c.status !== 'PAID') ? 0 : 1;
         return open(a.id) - open(b.id);

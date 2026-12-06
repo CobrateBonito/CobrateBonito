@@ -22,7 +22,27 @@ function AuthLogo() {
 }
 
 I18n.putVocabularies(translations);
+// The built-in Spanish uses "usted"; the whole app speaks to the person as "tú".
+I18n.putVocabulariesForLanguage('es', {
+  'Enter your Email': 'Escribe tu correo',
+  'Enter your email': 'Escribe tu correo',
+  'Enter your Password': 'Escribe tu contraseña',
+  'Enter your code': 'Escribe el código',
+  'Forgot your password?': '¿Olvidaste tu contraseña?',
+  'Reset your password': 'Restablece tu contraseña',
+  'Reset your Password': 'Restablece tu contraseña',
+  'Please confirm your Password': 'Confirma tu contraseña',
+  'Show password': 'Mostrar contraseña',
+  'Hide password': 'Ocultar contraseña',
+});
 I18n.setLanguage('es');
+// The browser's own "Please fill out this field." follows the browser language, not the page's: say it in Spanish.
+document.addEventListener('invalid', (e) => {
+  const f = e.target as HTMLInputElement;
+  const v = f.validity;
+  f.setCustomValidity(v.valueMissing ? 'Completa este campo.' : v.typeMismatch ? 'Escribe un valor válido.' : v.patternMismatch ? 'El formato no es correcto.' : v.tooShort ? 'Es demasiado corto.' : v.rangeUnderflow ? `El mínimo es ${f.min}.` : v.rangeOverflow ? `El máximo es ${f.max}.` : 'Revisa este campo.');
+}, true);
+document.addEventListener('input', (e) => { (e.target as HTMLInputElement).setCustomValidity?.(''); }, true);
 document.documentElement.lang = 'es-MX';
 document.title = 'Cóbrate bonito';
 const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');

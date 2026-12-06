@@ -36,6 +36,10 @@ export type StageProps = {
   onReset: (next: View) => void;
   onOpenPerson: (personId: string) => void;
   onAddPerson: (input: NewPerson) => void;
+  /** Several people at once (from other vaquitas). */
+  onAddMany: (list: NewPerson[]) => void;
+  /** People signed up in other vaquitas and not in this one yet. */
+  suggestions: Per[];
   /** NFC keychain of a person: make it, switch it off or on, new code for a replacement, or pick a drawing for the image. */
   onKey: (personId: string, action: KeyAction) => void;
   /** A screen with its own steps asks the bar's "Atrás" to go back inside it first (returns true when it did). */
@@ -196,7 +200,7 @@ function Home({ accounts, people, charges, project, onView }: StageProps) {
       <button type="button" className="stat" onClick={() => onView({ id: 'report', month })}>
         <p><strong>Cobrado en {monthName(month).toLowerCase()}:</strong></p>
         <p className="amount">{money(collected)}</p>
-        <p className="hint">Ver quién falta</p>
+        <p className="hint">Ver el reporte del mes</p>
       </button>
       {primary}
       {twice.length ? (
@@ -700,7 +704,7 @@ function NewCharge({ people, accounts, personId, busy, formError, onCreateCharge
         {formError ? <Alert>{formError}</Alert> : null}
         <Field label="¿Para qué es?"><input name="concept" placeholder="Ej. Cooperación" autoComplete="off" required /></Field>
         <Field label="¿Cuánto?">
-          <input name="amount" required inputMode="decimal" autoComplete="off" placeholder="Ej. 50" />
+          <input name="amount" required inputMode="decimal" autoComplete="off" placeholder="Ej. 50" /> {/* only a hint: an empty amount is refused when creating the charge */}
         </Field>
         {!accounts.length ? <p className="lead">Solo efectivo.</p> : only ? <p className="lead">El dinero llega a {only.alias}.</p> : (
           <Field label="¿A qué cuenta llega?">

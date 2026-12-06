@@ -13,6 +13,8 @@ export function Icon({ children }: { children: ReactNode }) {
   );
 }
 
+export const IcoDownload = () => <Icon><path d="M12 4v10M7.5 10l4.5 4.5 4.5-4.5M5 19h14" /></Icon>;
+export const IcoDice = () => <Icon><rect x="4" y="4" width="16" height="16" rx="3" /><circle cx="9" cy="9" r="1" /><circle cx="15" cy="15" r="1" /><circle cx="15" cy="9" r="1" /><circle cx="9" cy="15" r="1" /></Icon>;
 export const IcoCheck = () => <Icon><path d="M5 12.5l4.2 4.2L19 7.5" /></Icon>;
 export const IcoClock = () => <Icon><circle cx="12" cy="12" r="8" /><path d="M12 8v4.5l3 2" /></Icon>;
 export const IcoRing = () => <Icon><circle cx="12" cy="12" r="8" /></Icon>;

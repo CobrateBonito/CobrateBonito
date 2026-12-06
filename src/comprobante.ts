@@ -145,7 +145,15 @@ export function receiptText(d: ReceiptData) {
 
 /** Message sent with the code to whoever helps pay: says who they are helping, what for, and to ask first if in doubt. */
 export function payText(d: PayCardData, helperName = '') {
-  const hi = helperName ? `Hola ${helperName}.` : 'Hola.';
+  // Sent to the payer's own phone: they pay for themselves, nobody is being "helped".
+  if (!helperName) {
+    return (
+      `Hola, ${d.payerName}. Te toca pagar ${money(d.amount)} de ${d.concept} en ${d.projectName}.\n\n` +
+      'Para pagar: abre la app de tu banco, elige CoDi y escanea el código de la imagen. Si abriste este mensaje en el mismo celular con el que pagas, en la liga hay otras opciones.\n\n' +
+      'Si tienes dudas, escríbele a quien organiza.'
+    );
+  }
+  const hi = `Hola ${helperName}.`;
   return (
     `${hi} Estás ayudando a ${d.payerName} a pagar ${money(d.amount)} de ${d.concept} en ${d.projectName}.\n\n` +
     'Para pagar: abre la app de tu banco, elige CoDi y escanea el código de la imagen. Si abriste este mensaje en el mismo celular con el que pagas, en la liga hay otras opciones.\n\n' +

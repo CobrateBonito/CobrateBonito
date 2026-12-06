@@ -531,3 +531,10 @@ test('a cash-only charge plan is kept and opens like any other', async () => {
   const one = onlyPending(plans, 'p', [], '2026-12', ['CASH']);
   assert.equal(one && 'due' in one && one.due.plan.concept, 'Inscripción');
 });
+
+test('the code message to the payer\'s own phone says it is their turn to pay, not that they are helping', async () => {
+  const { payText } = await import('../src/comprobante.ts');
+  const own = payText({ projectName: 'Cena', payerName: 'Lili', concept: 'Cena', amount: 25, qrPng: '' });
+  assert.match(own, /^Hola, Lili\. Te toca pagar \$25/);
+  assert.doesNotMatch(own, /ayudando/);
+});
