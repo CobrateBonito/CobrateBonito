@@ -26,7 +26,11 @@ if (branch && appId) {
   // Amplify turns every character that is not a letter, digit or hyphen in the branch name into a hyphen.
   origins.push(`https://${branch.replace(/[^a-zA-Z0-9-]/g, '-')}.${appId}.amplifyapp.com`);
 }
-for (const o of (process.env.CORS_EXTRA_ORIGINS ?? '').split(',')) if (o.trim()) origins.push(o.trim());
+// An origin is scheme + host only: a trailing slash or path (easy to paste by mistake) makes Lambda reject the whole deploy.
+for (const o of (process.env.CORS_EXTRA_ORIGINS ?? '').split(',')) {
+  const origin = o.trim().replace(/\/+$/, '');
+  if (origin) origins.push(origin);
+}
 const registerUrl = backend.register.resources.lambda.addFunctionUrl({
   authType: FunctionUrlAuthType.NONE,
   cors: {
