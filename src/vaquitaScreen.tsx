@@ -353,7 +353,8 @@ export function VaquitaBoard(p: StageProps) {
         );
       })}
       <LinkState link={groupLink} failed={failed} />
-      {groupLink ? (
+      {enrolled.length === 0 ? <p className="hint">Cuando agregues personas, aquí podrás pegar el enlace en el grupo.</p> : null}
+      {groupLink && enrolled.length ? (
         <>
           <a className="choice primary" href={whatsappShareUrl(`Paga tu parte de ${v?.name || 'la vaquita'}: toca tu nombre. ${groupLink}`)}>Pegar en el grupo</a>
           <Choice label="Mostrar QR" hint="El QR de esta página, no el del banco" onClick={() => onView({ id: 'group' })} />
