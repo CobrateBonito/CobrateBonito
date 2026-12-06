@@ -6,6 +6,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { emblemOf } from './emblems';
 import { EmblemMark } from './EmblemMark';
+import { Character } from './brand';
 import { money, type Helper } from './model';
 import { pesos } from './vaquita';
 import { digits, fmtTel, payProblem, type PayMode } from './payers';
@@ -165,6 +166,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
     return (
       <Shell canBack={false} onBack={() => {}}>
         <section className="stack">
+          {info.vaquita ? <Character name="vaquita" /> : null}
           <div className="result"><div className="seal ok"><IcoCheck /></div><h1>{title}</h1><p>{text}</p></div>
         </section>
       </Shell>
@@ -195,6 +197,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
     return (
       <Shell canBack={false} onBack={() => {}}>
         <form className="stack" onSubmit={sendJoin}>
+          <Character name="vaquita" />
           <p className="overline">Únete</p>
           <h1>{v.name}</h1>
           {v.until ? (

@@ -3,7 +3,7 @@
 
 import { ART } from './characterArt.ts';
 
-export type CharacterName = 'angustias' | 'millonario' | 'puntual' | 'cobrador' | 'desaparecido' | 'endeudado';
+export type CharacterName = 'angustias' | 'millonario' | 'puntual' | 'cobrador' | 'desaparecido' | 'endeudado' | 'vaquita';
 
 export const CHARACTER_LABEL: Record<CharacterName, string> = {
   angustias: 'El Angustias, una cartera asustada',
@@ -12,6 +12,7 @@ export const CHARACTER_LABEL: Record<CharacterName, string> = {
   cobrador: 'El Cobrador, una calculadora con megáfono',
   desaparecido: 'El Desaparecido, una cartera vacía que se escapa',
   endeudado: 'El Endeudado, un ticket arrugado y sudando',
+  vaquita: 'La Vaquita, una vaca con un sombrero lleno de billetes',
 };
 
 const BOX_W = 240;
