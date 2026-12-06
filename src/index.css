@@ -228,6 +228,7 @@ input::placeholder { color: #6E6A75; opacity: 1; font-weight: 500; }
 .auth-brand { display: grid; justify-items: center; gap: var(--space-2); text-align: center; }
 .auth-brand .wordmark-name { font-size: 1.6rem; }
 .wordmark-name { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
+.joined { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; font-weight: 700; }
 .where { width: 100%; display: flex; align-items: center; gap: var(--space-3); }
 .where-ico { flex: none; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border: var(--border-w); border-radius: 50%; background: var(--pink); font-size: 1.6rem; }
 .where-name { flex: 1; min-width: 0; font-size: 0.95rem; font-weight: 600; line-height: 1.25; overflow-wrap: break-word; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
