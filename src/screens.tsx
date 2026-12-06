@@ -19,7 +19,7 @@ import { KeyTap, KeyringDetail, KeyringHelp, KeyringHub, Keyrings, KeyringWrite,
 import { ChargeTo, People, PersonData, PersonEditHelpers, PersonEditOwn, PersonEditPicture } from './screensPeople';
 import { canCharge } from './places';
 import { CASH_ENABLED } from './features';
-import { GroupQr, VaquitaBoard, VaquitaForm } from './vaquitaScreen';
+import { GroupQr, JoinSelf, VaquitaBoard, VaquitaForm } from './vaquitaScreen';
 import { canEditCharge, chargeLock, conceptLocked, paidWithOldCode, untilWords } from './chargeEdit';
 
 export type StageProps = {
@@ -53,6 +53,8 @@ export type StageProps = {
   onCreateProject: (input: { name: string; heads: number; mode: 'ONCE' | 'TANDA'; total?: number; each?: number; cadence?: 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY'; periods?: number; start?: string; signupHours?: number }) => void;
   /** Closes an open signup: splits the total between whoever signed up and creates their charges. `force` closes before the time limit. */
   onCloseSignup: (force: boolean) => void;
+  /** The organizer marks (or unmarks) their own share as paid, without CoDi. */
+  onSelfPaid: (chargeId: string, paid: boolean) => void;
   onDeleteAccount: (id: string) => void;
   /** Stores a picture behind a link and returns the link (to send by WhatsApp). */
   onShareLink: (input: { kind: 'PAY' | 'RECEIPT' | 'GROUP'; title: string; description: string; image: string; projectId?: string }) => Promise<string>;
@@ -130,6 +132,7 @@ export function Stage(p: StageProps) {
   if (v.id === 'accounts') return <Accounts {...p} page={v.page} />;
   if (v.id === 'account') return <AccountStep {...p} account={findAccount(p.accounts, v.accountId)} />;
   if (v.id === 'vaquita') return <VaquitaBoard {...p} />;
+  if (v.id === 'join-self') return <JoinSelf {...p} />;
   if (v.id === 'group') return <GroupQr {...p} />;
   if (v.id === 'projects' || !p.project) return <ProjectsView {...p} />;
   if (v.id === 'home') return <Home {...p} />;

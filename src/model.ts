@@ -36,6 +36,7 @@ export type Per = {
   keyCode?: string | null; // NFC keychain code (see keyring.ts); empty = no keychain yet
   keyOn?: boolean | null; // false = switched off (lost)
   keyAt?: string | null; // when the current code was made
+  self?: boolean | null; // the organizer, taking part in their own vaquita
 };
 
 /** What the collector types to add a person by hand (same data the person gives in the signup). */
@@ -47,6 +48,8 @@ export type NewPerson = {
   helpers: Helper[]; // 0 to 3, person 1 first
   sendTo: string; // number that receives codes and receipts
   consentShared: boolean; // the person agreed that the helpers' phones are kept
+  /** The organizer adding themselves to their own vaquita. */
+  self?: boolean;
 };
 
 /** One row per collector: settings for places and the signup QR. */
@@ -123,6 +126,7 @@ export type View =
   | { id: 'person-edit'; personId: string; part: 'own' | 'helpers' | 'picture' }
   | { id: 'charge-to'; chargeId: string }
   | { id: 'add-person' }
+  | { id: 'join-self' }
   | { id: 'new-charge'; personId: string }
   | { id: 'accounts'; page: number }
   | { id: 'account'; accountId: string }

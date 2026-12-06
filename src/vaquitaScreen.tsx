@@ -176,6 +176,35 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
   );
 }
 
+/** The organizer adds themselves to their own vaquita. Optional: someone who only collects does not need this. */
+export function JoinSelf({ busy, formError, onAddPerson, onView }: StageProps) {
+  const saved = (() => {
+    try { return JSON.parse(localStorage.getItem('cobrate:me') ?? '{}') as { name?: string; tel?: string }; } catch { return {}; }
+  })();
+  const [name, setName] = useState(saved.name ?? '');
+  const [tel, setTel] = useState(saved.tel ?? '');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const digits = tel.replace(/\D/g, '');
+    try { localStorage.setItem('cobrate:me', JSON.stringify({ name: name.trim(), tel: digits })); } catch { /* private mode: nothing to remember */ }
+    onAddPerson({ name, tel: digits, emblem: '', photo: '', helpers: [], sendTo: '', consentShared: false, self: true });
+  };
+  return (
+    <section className="stack">
+      <Title kicker="La vaquita">Sumarme</Title>
+      <p className="lead">Si tú también aportas, tu parte cuenta en el reparto. Cuando la pongas, la marcas como pagada: no pasa por CoDi, porque el dinero ya es tuyo.</p>
+      <p className="hint">Si solo juntas el dinero y no aportas, no hace falta que te sumes.</p>
+      <form className="stack" onSubmit={submit}>
+        {formError ? <p className="alert" role="alert">{formError}</p> : null}
+        <Field label="Tu nombre"><input value={name} onChange={(ev) => setName(ev.target.value)} autoComplete="name" required /></Field>
+        <Field label="Tu WhatsApp (10 números)"><input value={tel} onChange={(ev) => setTel(ev.target.value)} inputMode="numeric" autoComplete="tel" required /></Field>
+        <Choice primary type="submit" label={busy ? 'Un momento…' : 'Sumarme a la vaquita'} />
+      </form>
+      <Choice label="Volver" onClick={() => onView({ id: 'vaquita' })} />
+    </section>
+  );
+}
+
 /** The group link, asked for as soon as the screen opens so that sharing it is one tap. */
 export function useGroupLink({ project, onGroupLink }: StageProps) {
   const [state, setState] = useState<{ link: string; failed: boolean }>({ link: '', failed: false });
@@ -200,6 +229,7 @@ function LinkState({ link, failed }: { link: string; failed: boolean }) {
 
 export function VaquitaBoard(p: StageProps) {
   const { project, people, charges, onView } = p;
+  const p0 = p;
   const { link: groupLink, failed } = useGroupLink(p);
   const v = project?.vaquita;
   const enrolled = people.filter((p) => canCharge(p) && (p.status == null || p.status === 'ENROLLED' || p.status === 'PENDING'));
@@ -253,7 +283,7 @@ export function VaquitaBoard(p: StageProps) {
         <p className="progress-line"><strong>Se apuntaron: {enrolled.length}</strong><span>{guess ? `Hoy tocaría ${pesos(guess)} a cada quien` : 'Todavía nadie'}</span></p>
         {enrolled.map((x) => (
           <div key={x.id} className="person">
-            <span className="person-name">{x.name}</span>
+            <span className="person-name">{x.name}{x.self ? ' (tú)' : ''}</span>
             <Status kind="wait">Apuntado</Status>
           </div>
         ))}
@@ -263,6 +293,7 @@ export function VaquitaBoard(p: StageProps) {
             <div className="linkbox"><p><strong>O manda este enlace:</strong></p><p className="link-text">{joinLink}</p></div>
             <a className="choice primary" href={whatsappShareUrl(`Apúntate a ${v.name} antes del ${whenLabel(v.signupUntil ?? '')}: ${joinLink}`)} target="_blank" rel="noopener noreferrer">Mandar el enlace por WhatsApp</a>
             <Choice label={copied ? 'Enlace copiado' : 'Copiar el enlace'} onClick={copy} />
+            {people.some((x) => x.self) ? null : <Choice label="Sumarme a la vaquita" hint="Si tú también aportas" onClick={() => onView({ id: 'join-self' })} />}
             {sure ? (
               <div className="stack">
                 <Alert>{enrolled.length ? `Se dejará de aceptar gente y el total se dividirá entre las ${enrolled.length} personas que ya se apuntaron.` : 'Todavía nadie se apuntó. Si cierras ahora, la vaquita queda vacía.'}</Alert>
@@ -303,9 +334,21 @@ export function VaquitaBoard(p: StageProps) {
         const text = remindOne(v?.name || project?.name || 'la vaquita', due || v?.each || 0, personalLink(groupLink, p.id));
         return (
           <div key={p.id} className="person">
-            <span className="person-name">{p.name}</span>
+            <span className="person-name">{p.name}{p.self ? ' (tú)' : ''}</span>
             <Status kind={paid ? 'paid' : 'wait'}>{paid ? 'Pagado' : 'Pendiente'}</Status>
-            {paid || !groupLink ? null : <a className="link-btn" href={whatsappUrl(p.tel, text)}>Recordar por WhatsApp</a>}
+            {paid || !groupLink || p.self ? null : <a className="link-btn" href={whatsappUrl(p.tel, text)}>Recordar por WhatsApp</a>}
+            {p.self ? (() => {
+              // Your own share is marked by hand: it never goes through CoDi.
+              const mineRows = [...rows].sort((a, b) => (a.period ?? 1) - (b.period ?? 1));
+              const next = mineRows.find((c) => c.status !== 'PAID');
+              const last = [...mineRows].reverse().find((c) => c.status === 'PAID' && c.via === 'CASH');
+              return (
+                <>
+                  {next ? <button type="button" className="link-btn" onClick={() => p0.onSelfPaid(next.id, true)}>Ya puse mi parte ({pesos(next.amount)})</button> : null}
+                  {last ? <button type="button" className="link-btn" onClick={() => p0.onSelfPaid(last.id, false)}>Quitar mi pago</button> : null}
+                </>
+              );
+            })() : null}
           </div>
         );
       })}
@@ -317,6 +360,7 @@ export function VaquitaBoard(p: StageProps) {
           <a className="choice" href={whatsappShareUrl(allText)}>Recordar a todos</a>
         </>
       ) : null}
+      {people.some((x) => x.self) ? null : <Choice label="Sumarme a la vaquita" hint="Si tú también aportas" onClick={() => onView({ id: 'join-self' })} />}
       <Choice label="Enlace para unirse" hint="Quien entre queda anotado, sin aprobación" onClick={() => onView({ id: 'reg-qr' })} />
     </section>
   );

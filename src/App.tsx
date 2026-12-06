@@ -79,6 +79,7 @@ function mapPerson(p: Person): Per | null {
     keyCode: p.keyCode,
     keyOn: p.keyOn,
     keyAt: p.keyAt,
+    self: p.self,
   };
 }
 
@@ -473,6 +474,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
                 helperRels: input.helpers.map((h) => h.rel),
                 sendTo: input.sendTo || input.helpers[0]?.tel || tel, // with no helper, codes go to the person
                 consentShared: input.consentShared,
+                ...(input.self ? { self: true } : {}),
               });
               if (r.errors?.length || !r.data?.id) throw new Error('person');
               if (plan.ok && plan.vaquita && projectRow && (plan.rows.length || plan.changes.length || plan.vaquita.heads !== parseVaquita(projectRow.vaquitaJson)?.heads)) {
@@ -508,7 +510,8 @@ export default function App({ signOut }: { signOut?: () => void }) {
               await load();
             }, () => {
               if (refused) { setFormError(refused); return; }
-              land({ id: 'people' }, `Persona guardada.${summary}`);
+              if (input.self) land({ id: 'vaquita' }, `Listo, ya estás en la vaquita.${summary}`);
+              else land({ id: 'people' }, `Persona guardada.${summary}`);
             });
           }}
           onAddAccount={(input) => {
@@ -740,6 +743,23 @@ export default function App({ signOut }: { signOut?: () => void }) {
               await load();
               setProjectId(r.data.id);
             }, () => land({ id: 'vaquita' }, input.signupHours ? 'Listo. Manda el enlace o el QR para que se apunten.' : 'Listo. Ya puedes compartir el enlace.'));
+          }}
+          onSelfPaid={(id, paid) => {
+            void run(async () => {
+              const cur = await client.models.Charge.get({ id });
+              if (cur.errors?.length || !cur.data) throw new Error('charge');
+              // Only the organizer's own share can be marked this way: everyone else pays with CoDi.
+              const who = await client.models.Person.get({ id: cur.data.personId });
+              if (!who.data?.self) return;
+              if (paid && cur.data.status !== 'PAID') {
+                const u = await client.models.Charge.update({ id, status: 'PAID', via: 'CASH', paidAt: new Date().toISOString() });
+                if (u.errors?.length) throw new Error('charge');
+              } else if (!paid && cur.data.status === 'PAID' && cur.data.via === 'CASH') {
+                const u = await client.models.Charge.update({ id, status: 'PENDING', via: null, paidAt: null });
+                if (u.errors?.length) throw new Error('charge');
+              }
+              await load();
+            }, () => setNote(paid ? 'Listo. Tu aportación quedó marcada como pagada.' : 'Listo. Quité la marca de tu aportación.'));
           }}
           onCloseSignup={(force) => {
             if (!project) return;
