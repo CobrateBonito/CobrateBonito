@@ -65,7 +65,7 @@ export function ReportView({ month, people, charges, accounts, onView }: StagePr
           {people.length ? null : <Choice primary icon={<IcoPeople />} label="Agrega a la primera persona" hint="Nombre y WhatsApp" onClick={() => onView({ id: 'add-person' })} />}
         </>
       )}
-      {r.withoutCharge ? <p className="hint">{r.withoutCharge} sin cobro este mes.</p> : null}
+      {r.withoutCharge ? <p className="hint">{r.withoutCharge} {r.withoutCharge === 1 ? 'persona sin cobro' : 'personas sin cobro'} este mes.</p> : null}
       {r.rows.map((row) => (
         <div key={row.personId} className="person" role="group" aria-label={row.name}>
           <span className="person-name">{row.name}</span>

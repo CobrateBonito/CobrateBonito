@@ -267,8 +267,9 @@ export function PlacesSettings({ project, accounts, busy, formError, onSaveProje
     setError('');
     onSaveProject({
       name: String(d.get('name') || '').trim(),
-      capacity: Number(String(d.get('capacity') || '0').replace(/\D/g, '')),
-      holdDays: Number(String(d.get('hold') || '5').replace(/\D/g, '')),
+      // Strict: "abc" or "-5" are not numbers (stripping the symbols would turn "-5" into 5).
+      capacity: /^\s*\d+\s*$/.test(String(d.get('capacity') || '')) ? Number(String(d.get('capacity')).trim()) : Number.NaN,
+      holdDays: !String(d.get('hold') || '').trim() ? 5 : /^\s*\d+\s*$/.test(String(d.get('hold'))) ? Number(String(d.get('hold')).trim()) : Number.NaN,
       plans,
     });
   };
@@ -277,7 +278,6 @@ export function PlacesSettings({ project, accounts, busy, formError, onSaveProje
     <section className="stack">
       <h1>Lugares y cobros</h1>
       <form className="stack" onSubmit={submit}>
-        {formError || error ? <Alert>{error || formError}</Alert> : null}
         <Field label="Nombre del proyecto"><input name="name" defaultValue={project?.name ?? ''} autoComplete="off" placeholder="Ej. Cena de cumpleaños" /></Field>
         <Field label="¿Cuántos lugares hay?"><input name="capacity" required inputMode="numeric" defaultValue={project?.capacity ? String(project.capacity) : ''} placeholder="Ej. 12" /></Field>
         <Field label="¿Cuántos días se aparta un lugar?"><input name="hold" inputMode="numeric" defaultValue={project?.capacity ? String(project.holdDays) : ''} placeholder="Ej. 5" /></Field>
@@ -327,6 +327,7 @@ export function PlacesSettings({ project, accounts, busy, formError, onSaveProje
           />
         ) : null}
         <p className="hint">Al aprobar a alguien, su ficha te ofrece cobrarle lo que le toque con un solo botón. Los pagos extraordinarios se cobran desde Cobrar.</p>
+        {formError || error ? <Alert>{error || formError}</Alert> : null}
         <Choice primary type="submit" label={busy ? busyLabel : 'Guardar'} />
       </form>
     </section>

@@ -704,7 +704,7 @@ function NewCharge({ people, accounts, personId, busy, formError, onCreateCharge
         {formError ? <Alert>{formError}</Alert> : null}
         <Field label="¿Para qué es?"><input name="concept" placeholder="Ej. Cooperación" autoComplete="off" required /></Field>
         <Field label="¿Cuánto?">
-          <input name="amount" required inputMode="decimal" autoComplete="off" placeholder="Ej. 50" />
+          <input name="amount" required inputMode="decimal" autoComplete="off" placeholder="Ej. 50" /> {/* only a hint: an empty amount is refused when creating the charge */}
         </Field>
         {!accounts.length ? <p className="lead">Solo efectivo.</p> : only ? <p className="lead">El dinero llega a {only.alias}.</p> : (
           <Field label="¿A qué cuenta llega?">

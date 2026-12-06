@@ -323,8 +323,12 @@ export function VaquitaBoard(p: StageProps) {
       <Character name={enrolled.length === 0 ? 'endeudado' : owing.length === 0 ? 'millonario' : 'cobrador'} />
       <Title kicker="La vaquita">{v?.name || project?.name || 'Vaquita'}</Title>
       {v ? <p className="lead">{scheduleLabel(v)}{fullEquation(v) ? `. ${fullEquation(v)}` : ''}</p> : <p className="lead">Aquí se ve quién ya pagó.</p>}
-      <div className="meter" aria-hidden="true"><span style={{ width: `${Math.round(prog.ratio * 100)}%` }} /></div>
-      <p className="progress-line"><strong>{prog.money}</strong><span>{prog.count}</span></p>
+      {prog.heads === 0 && prog.total === 0 ? <p className="lead">Todavía no se suma nadie. Comparte el enlace para empezar.</p> : (
+        <>
+          <div className="meter" aria-hidden="true"><span style={{ width: `${Math.round(prog.ratio * 100)}%` }} /></div>
+          <p className="progress-line"><strong>{prog.money}</strong><span>{prog.count}</span></p>
+        </>
+      )}
       {enrolled.length === 0 ? <Choice primary icon={<IcoPeople />} label="Agrega a la primera persona" hint="Nombre y WhatsApp" onClick={() => onView({ id: 'add-person' })} /> : null}
       {[...enrolled].sort((a, b) => {
         const open = (id: string) => (tracked.length ? tracked : mine).some((c) => c.personId === id && c.status !== 'PAID') ? 0 : 1;

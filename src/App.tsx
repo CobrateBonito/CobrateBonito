@@ -341,7 +341,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
   function createCharge(personId: string, concept: string, amount: number, accountId: string, confirmsPlace: boolean) {
     const person = people.find((x) => x.id === personId);
     if (!person) return;
-    if (!(amount > 0)) { setFormError('Escribe el monto.'); return; }
+    if (!(amount > 0)) { setFormError('Escribe cuánto vas a cobrar, un monto mayor a $0.'); return; }
     if (!accountId) { setFormError('Elige la cuenta.'); return; }
     void run(async () => {
       const created = await client.models.Charge.create({
@@ -411,13 +411,14 @@ export default function App({ signOut }: { signOut?: () => void }) {
     {
       // Read the vaquita and its charges again: another phone may have paid or sent a code a moment ago.
       let plan: AddPlan = first;
+      let inList = 0;
       let projectRow: Schema['Project']['type'] | null = null;
       if (project?.vaquita) {
         const fresh = await client.models.Project.get({ id: project.id });
         if (fresh.errors?.length || !fresh.data) throw new Error('project');
         projectRow = fresh.data;
         const rows = (await listAll<Schema['Charge']['type']>((o) => client.models.Charge.list(o))).filter((x) => x.projectId === project.id);
-        const inList = (await listAll<Schema['Person']['type']>((o) => client.models.Person.list(o))).filter((x) => x.projectId === project.id && takesPlaceByStatus(x.status)).length;
+        inList = (await listAll<Schema['Person']['type']>((o) => client.models.Person.list(o))).filter((x) => x.projectId === project.id && takesPlaceByStatus(x.status)).length;
         plan = planAddPerson(parseVaquita(fresh.data.vaquitaJson), rows, Date.now(), inList, { force: input.force });
         if (!plan.ok) return { refused: whyNotAdd(plan, untilWords), summary: '' };
       }
@@ -465,6 +466,8 @@ export default function App({ signOut }: { signOut?: () => void }) {
           if (p.errors?.length) throw new Error('project');
           summary = plan.vaquita.signupUntil && !plan.vaquita.closedAt
             ? ''
+            : !plan.changes.length && plan.vaquita.heads === parseVaquita(projectRow.vaquitaJson)?.heads
+              ? ` Ya van ${inList + 1} de ${plan.vaquita.heads} y a cada quien le toca ${pesos(plan.vaquita.each)}.`
             : ` Ahora son ${plan.vaquita.heads} y a cada quien le toca ${pesos(plan.vaquita.each)}.${plan.resetCodes.length ? ' Los códigos de pago anteriores se reemplazaron: avisa que usen el enlace nuevo.' : ''}`;
         } catch (e) {
           // Without its charges the person could not pay: undo what was made, so adding them can be tried again.
@@ -693,7 +696,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
             const current = charges.find((x) => x.id === id);
             if (!current) return;
             if (!canEditCharge(chargeLock(current))) { setFormError('Este cobro ya se mandó a pagar y todavía no caduca.'); return; }
-            if (!(amount > 0)) { setFormError('Escribe el monto.'); return; }
+            if (!(amount > 0)) { setFormError('Escribe cuánto vas a cobrar, un monto mayor a $0.'); return; }
             if (!concept.trim()) { setFormError('Escribe para qué es.'); return; }
             void run(async () => {
               // Read it again from the database: another phone may have sent it to pay a moment ago.
@@ -809,7 +812,9 @@ export default function App({ signOut }: { signOut?: () => void }) {
                   name: input.name, total: input.total ?? 0, until: new Date(Date.now() + input.signupHours * 3_600_000).toISOString(),
                   mode: input.mode, cadence: input.cadence, periods: input.periods, start: input.start,
                 })
-              : buildVaquita(input);
+              : (!Number.isInteger(input.heads) || input.heads < 2 || input.heads > MAX_HEADS
+                ? { ok: false as const, error: `Escribe cuántas personas son: un número entero de 2 a ${MAX_HEADS}.` }
+                : buildVaquita(input));
             if (!built.ok) { setFormError(built.error); return; }
             const account = accounts.find((x) => x.codiStatus === 'ACTIVE')?.id ?? '';
             if (!account) { setFormError('Tu cuenta todavía no está activa en Pey. Revísala antes de crear la vaquita.'); return; }

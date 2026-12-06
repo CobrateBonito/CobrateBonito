@@ -75,7 +75,7 @@ button { cursor: pointer; }
   gap: var(--space-5);
 }
 :root { scroll-padding-bottom: 6.5rem; } /* the bottom bar floats over the page: focused fields and buttons scroll clear of it */
-.panel { padding-bottom: var(--space-4); }
+.panel { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); } /* room for the bottom bar, so nothing is left under it */
 .st-paid, .note, .seal.ok, .step.past, .choice.primary .st-paid { color: var(--ink); } /* dark text on light green, also inside a dark button */
 @media (min-width: 900px) { .app { max-width: 44rem; } }
 .panel { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); }
