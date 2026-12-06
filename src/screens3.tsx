@@ -8,6 +8,7 @@ import { fmtTel } from './payers';
 import { emblemOf } from './emblems';
 import { MAX_PLANS, cycleEnd, cycleStart, duePlans, type Plan } from './plans';
 import { Alert, Avatar, WhoLine, Choice, Field, IcoCash, IcoCheck, IcoPeople, IcoPhone, IcoQr, IcoClock, Status } from './ui';
+import { signupState } from './vaquita';
 import { signupLink, signupMessage, whatsappShareUrl } from './links';
 import {
   confirmedCount, freeSpots, isFull, occupied, placeState, placesOn, type PlaceState,
@@ -162,6 +163,8 @@ export function RegQr({ project, busy, onView, onToggleOpen, onRotateToken }: St
   const [failed, setFailed] = useState(false);
   const [shared, setShared] = useState<{ ok: boolean; text: string } | null>(null);
   const link = project ? signupLink(project.token) : '';
+  // A vaquita whose list already closed (or is about to) cannot be reopened with this switch: the split is made.
+  const listClosed = ['due', 'closed'].includes(signupState(project?.vaquita, Date.now()));
   useEffect(() => {
     if (!link) return;
     let alive = true;
@@ -208,14 +211,14 @@ export function RegQr({ project, busy, onView, onToggleOpen, onRotateToken }: St
         <p><strong>O manda este enlace:</strong></p>
         <p className="link-text">{link}</p>
       </div>
-      {project.open ? null : <Alert>Las inscripciones están cerradas: quien abra el enlace verá que no hay lugar por ahora.</Alert>}
+      {project.open && !listClosed ? null : <Alert>{listClosed ? 'La inscripción de esta vaquita ya terminó y el monto quedó repartido. Para sumar a alguien, usa Agregar persona.' : 'Las inscripciones están cerradas: quien abra el enlace verá que no hay lugar por ahora.'}</Alert>}
       {shared?.ok ? <p className="note" role="status"><IcoCheck /><span>{shared.text}</span></p> : null}
       {shared && !shared.ok ? <Alert>{shared.text}</Alert> : null}
       <Choice primary mark="💬" label="Mandar el enlace por WhatsApp" hint="Eliges a quién; tú tocas Enviar" onClick={() => window.open(whatsappShareUrl(`${message}
 
 ${link}`), '_blank', 'noopener')} />
       <Choice icon={<IcoQr />} label="Compartir o copiar el enlace" hint="Mensajes, correo u otra app" onClick={() => { void share(); }} />
-      <Choice icon={<IcoPhone />} label={project.open ? 'Cerrar inscripciones' : 'Abrir inscripciones'} hint={project.open ? 'Ahora se puede inscribir cualquiera con el enlace' : 'Ahora nadie se puede inscribir'} onClick={onToggleOpen} />
+      {listClosed ? null : <Choice icon={<IcoPhone />} label={project.open ? 'Cerrar inscripciones' : 'Abrir inscripciones'} hint={project.open ? 'Nadie más podrá inscribirse' : 'Cualquiera con el enlace podrá inscribirse'} onClick={onToggleOpen} />}
       <Choice icon={<IcoQr />} label={busy ? busyLabel : 'Hacer un código nuevo'} hint="El código y el enlace anteriores dejan de servir" onClick={onRotateToken} />
     </section>
   );
@@ -275,10 +278,10 @@ export function PlacesSettings({ project, accounts, busy, formError, onSaveProje
       <h1>Lugares y cobros</h1>
       <form className="stack" onSubmit={submit}>
         {formError || error ? <Alert>{error || formError}</Alert> : null}
-        <Field label="Nombre del taller"><input name="name" defaultValue={project?.name ?? ''} autoComplete="off" placeholder="Ej. Taller" /></Field>
+        <Field label="Nombre del proyecto"><input name="name" defaultValue={project?.name ?? ''} autoComplete="off" placeholder="Ej. Cena de cumpleaños" /></Field>
         <Field label="¿Cuántos lugares hay?"><input name="capacity" required inputMode="numeric" defaultValue={project?.capacity ? String(project.capacity) : ''} placeholder="Ej. 12" /></Field>
         <Field label="¿Cuántos días se aparta un lugar?"><input name="hold" inputMode="numeric" defaultValue={project?.capacity ? String(project.holdDays) : ''} placeholder="Ej. 5" /></Field>
-        <p className="hint">El apartado solo vence para quien se inscribió por el código, ya lo aprobaste y aún no paga.</p>
+        <p className="hint">El apartado solo vence para quien se inscribió por el código, y aún no paga.</p>
 
         {slots.slice(0, shown).map((s, i) => (
           <fieldset key={i} className="stack plan">

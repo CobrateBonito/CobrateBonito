@@ -196,7 +196,7 @@ function Home({ accounts, people, charges, project, onView }: StageProps) {
       <button type="button" className="stat" onClick={() => onView({ id: 'report', month })}>
         <p><strong>Cobrado en {monthName(month).toLowerCase()}:</strong></p>
         <p className="amount">{money(collected)}</p>
-        <p className="hint">Ver quién falta</p>
+        <p className="hint">Ver el reporte del mes</p>
       </button>
       {primary}
       {twice.length ? (

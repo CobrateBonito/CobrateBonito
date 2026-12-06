@@ -315,7 +315,10 @@ export default function App({ signOut }: { signOut?: () => void }) {
     setBusy(true);
     setFormError('');
     try {
-      await task();
+      // A call that never answers must not leave the button on "Un momento…" forever: after 30 s it fails, with "Intentar de nuevo".
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('timeout')), 30_000); });
+      try { await Promise.race([task(), timeout]); } finally { clearTimeout(timer); }
       done?.();
     } catch (e) {
       const again = () => { void run(task, done, topic); };
@@ -398,7 +401,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
   /** Adds a person by hand. In a vaquita split by a total it also recalculates what everyone pays (see addToVaquita.ts). */
   function addPerson(input: NewPerson) {
     const tel = input.tel.replace(/\D/g, '');
-    if (tel.length !== 10) { setFormError('El teléfono debe tener 10 números.'); return; }
+    if (tel.length !== 10) { setFormError('El WhatsApp debe tener 10 números.'); return; }
     // In a vaquita with a total, one more person changes what everyone pays: only before anyone pays.
     const first = planAddPerson(project?.vaquita ?? null, charges, Date.now(), people.filter((x) => x.projectId === project?.id && takesPlaceByStatus(x.status)).length, { force: input.force });
     if (!first.ok) {

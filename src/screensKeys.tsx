@@ -11,7 +11,7 @@ import { emblemOf } from './emblems';
 import { activeForKeyring, dedupeNames, keyState, keyringFileName, keyringUrl, type KeyState } from './keyring';
 import { keychainPng, saveBlob } from './keychain';
 import { PROBLEM_TEXT, classifyTag, eraseTag, fitsSmallChip, nfcProblem, nfcSupported, readTag, writeTag, type NfcProblem, type TagContent } from './nfc';
-import { Alert, Avatar, Choice, IcoAlert, IcoCash, IcoClock, IcoKey, IcoPeople, Result, Status, Title, WhoLine } from './ui';
+import { Alert, Avatar, Choice, IcoAlert, IcoClock, IcoDownload, IcoKey, IcoPeople, Result, Status, Title, WhoLine } from './ui';
 
 export type KeyAction = 'activate' | 'on' | 'off' | 'new' | 'emblem';
 
@@ -97,10 +97,14 @@ export function KeyringHub({ people, onView }: StageProps) {
       {error ? <Alert>{error}</Alert> : null}
       <Choice primary icon={<IcoPeople />} label="Ver las imágenes" hint="Una por persona, para descargar" onClick={() => onView({ id: 'keyrings', page: 0 })} />
       <Choice
-        icon={<IcoCash />}
+        icon={<IcoDownload />}
         label={progress ? `Preparando ${progress.done + 1} de ${progress.total}…` : ready ? 'Guardar o mandar las imágenes' : 'Descargar todas las imágenes'}
         hint={ready ? 'Toca otra vez: se abre el menú del celular' : withImage.length ? `${withImage.length} archivos de imagen` : 'Aún no hay imágenes'}
-        onClick={() => { if (!progress && withImage.length) void downloadAll(); }}
+        onClick={() => {
+          if (progress) return;
+          if (!withImage.length) { setError('Todavía no hay imágenes: agrega a las personas y elige su dibujo.'); return; }
+          void downloadAll();
+        }}
       />
       <Choice icon={<IcoKey />} label="Cómo programar los llaveros" hint="Escribir el chip, probarlo y bloquearlo" onClick={() => onView({ id: 'keyring-help' })} />
     </section>
@@ -115,6 +119,7 @@ export function Keyrings({ people, page, onView }: StageProps & { page: number }
     <section className="stack">
       <Title kicker="Llaveros">Personas activas</Title>
       <p className="lead">{active.length ? 'Elige a una persona para ver su imagen.' : 'Todavía no hay personas activas.'}</p>
+      {active.length ? null : <Choice primary icon={<IcoPeople />} label="Agrega a la primera persona" hint="Nombre y WhatsApp" onClick={() => onView({ id: 'add-person' })} />}
       {slice.rows.map((p) => {
         const w = STATE_WORDS[keyState(p)];
         return (
@@ -220,7 +225,7 @@ export function KeyringDetail(p: StageProps & { personId: string }) {
       {!hasImage(person) ? (
         <Choice primary icon={<IcoPeople />} label={busy ? 'Un momento…' : 'Elegir un dibujo'} hint="La app elige uno que nadie más tenga" onClick={() => onKey(person.id, 'emblem')} />
       ) : (
-        <Choice primary icon={<IcoCash />} label="Descargar imagen" hint={fileFor(person)} onClick={() => { if (blob) saveBlob(blob, fileFor(person)); }} />
+        <Choice primary icon={<IcoDownload />} label="Descargar imagen" hint={fileFor(person)} onClick={() => { if (blob) saveBlob(blob, fileFor(person)); }} />
       )}
       {state === 'none' ? <Choice icon={<IcoKey />} label={busy ? 'Un momento…' : 'Activar llavero'} hint="Crea su código y su dirección" onClick={() => onKey(person.id, 'activate')} /> : null}
       {state === 'on' ? (
@@ -382,7 +387,7 @@ export function KeyringHelp() {
   return (
     <section className="stack">
       <h1>Cómo programar un llavero</h1>
-      {nfcSupported() ? <p className="lead">Con este celular puedes hacerlo desde la app: entra a la persona, activa su llavero y toca <strong>Escribir en el chip</strong>. Si prefieres otra aplicación, sigue estos pasos.</p> : <p className="hint">Este celular no puede escribir chips desde la app (pasa en iPhone). Un Android con Chrome sí puede, y después el iPhone solo tiene que leerlos. Mientras tanto, usa estos pasos.</p>}
+      {nfcSupported() ? <p className="lead">Con este celular puedes hacerlo desde la app: entra a la persona, activa su llavero y toca <strong>Escribir en el chip</strong>. Si prefieres otra aplicación, sigue estos pasos.</p> : <p className="hint">Este dispositivo no puede escribir chips desde la app (ni los iPhone ni las computadoras pueden). Un Android con Chrome sí puede, y después el iPhone solo tiene que leerlos. Mientras tanto, usa estos pasos.</p>}
       <ol className="steps-list">
         <li>Entra a la persona, activa su llavero y copia la dirección.</li>
         <li>Abre en tu celular una app para escribir etiquetas NFC (por ejemplo NFC Tools). Elige escribir un registro de tipo enlace y pega la dirección.</li>
@@ -390,7 +395,7 @@ export function KeyringHelp() {
         <li>Pruébalo: con la app cerrada, acerca el llavero otra vez. En iPhone puede aparecer un aviso arriba: tócalo. Debe abrirse la pantalla de cobro de esa persona.</li>
         <li>Solo si la prueba salió bien, bloquea el chip. Después ya no se puede cambiar.</li>
       </ol>
-      <Alert>La dirección queda grabada para siempre en el chip. Cópiala desde la misma dirección web y el mismo navegador con los que cobras, y no bloquees ningún chip hasta estar segura de seguir usando este sitio.</Alert>
+      <Alert>La dirección queda grabada para siempre en el chip. Cópiala desde la misma dirección web y el mismo navegador con los que cobras, y no bloquees ningún chip hasta estar seguro o segura de seguir usando este sitio.</Alert>
       <p className="hint">Si se pierde un llavero, desactívalo y haz un código nuevo para el de reemplazo.</p>
     </section>
   );
