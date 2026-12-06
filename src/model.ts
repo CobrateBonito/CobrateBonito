@@ -50,6 +50,8 @@ export type NewPerson = {
   consentShared: boolean; // the person agreed that the helpers' phones are kept
   /** The organizer adding themselves to their own vaquita. */
   self?: boolean;
+  /** The organizer accepted recalculating while payment codes are still valid. */
+  force?: boolean;
 };
 
 /** One row per collector: settings for places and the signup QR. */

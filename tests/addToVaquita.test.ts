@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planAddPerson, whyNotAdd, type VaquitaCharge } from '../src/addToVaquita.ts';
+import { planAddPerson, sentWarning, whyNotAdd, type VaquitaCharge } from '../src/addToVaquita.ts';
 import { buildOpenVaquita, buildVaquita, type Vaquita } from '../src/vaquita.ts';
 
 const NOW = Date.parse('2026-12-06T18:00:00Z');
@@ -41,10 +41,24 @@ test('it is refused once someone has paid, or while a payment code is still vali
   assert.equal(!paid.ok && paid.reason, 'paid');
   const sent = planAddPerson(v, [charge('c1', 'a', 500, { sentAt: '2026-12-06T10:00:00Z', transactionId: 't' }), charge('c2', 'b', 500)], NOW);
   assert.equal(!sent.ok && sent.reason, 'sent');
+  assert.equal(!sent.ok && sent.count, 1);
   // A code that already expired does not block it.
   const old = planAddPerson(v, [charge('c1', 'a', 500, { sentAt: '2026-12-04T10:00:00Z', transactionId: 't' }), charge('c2', 'b', 500)], NOW);
   assert.equal(old.ok, true);
   if (!paid.ok) assert.match(whyNotAdd(paid, () => ''), /Ya hay pagos/);
+});
+
+test('the organizer can accept the risk: the amounts change and the live codes are marked to be replaced', () => {
+  const v = built({ name: 'Cena', heads: 2, mode: 'ONCE', total: 1000 });
+  const rows = [charge('c1', 'a', 500, { sentAt: '2026-12-06T10:00:00Z', transactionId: 't' }), charge('c2', 'b', 500)];
+  const plan = planAddPerson(v, rows, NOW, 2, { force: true });
+  assert.ok(plan.ok);
+  assert.deepEqual(plan.changes.map((c) => [c.id, c.amount]), [['c1', 333.33], ['c2', 333.33]]);
+  assert.deepEqual(plan.resetCodes, ['c1']);
+  // Having paid still stops it, accepted risk or not.
+  const paid = planAddPerson(v, [charge('c1', 'a', 500, { status: 'PAID' })], NOW, 2, { force: true });
+  assert.equal(!paid.ok && paid.reason, 'paid');
+  assert.match(sentWarning(1), /pago doble/);
 });
 
 test('with a fixed amount per person nothing changes for the others, even after payments', () => {
@@ -89,5 +103,5 @@ test('a vaquita with free places: the new person takes one and nothing changes',
 });
 
 test('not a vaquita: nothing to recalculate', () => {
-  assert.deepEqual(planAddPerson(null, [], NOW), { ok: true, vaquita: null, changes: [], rows: [] });
+  assert.deepEqual(planAddPerson(null, [], NOW), { ok: true, vaquita: null, changes: [], rows: [], resetCodes: [] });
 });
