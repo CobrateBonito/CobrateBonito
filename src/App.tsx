@@ -299,6 +299,40 @@ export default function App({ signOut }: { signOut?: () => void }) {
     });
   }
 
+  // The browser's back arrow follows the app's own screens: each screen the app opens adds a browser history entry,
+  // and going back with the arrow does what the bar's "Atrás" does (including asking before losing a form).
+  const depth = useRef(0);
+  const ignorePop = useRef(false);
+  const backNow = useRef(back);
+  backNow.current = back;
+  const [, resync] = useState(0);
+  useEffect(() => {
+    history.replaceState({ cb: 0 }, '');
+    const onPop = (e: PopStateEvent) => {
+      if (ignorePop.current) { ignorePop.current = false; return; }
+      const to = typeof e.state?.cb === 'number' ? e.state.cb : 0;
+      if (to > depth.current) { ignorePop.current = true; history.go(depth.current - to); return; } // "forward" is not supported
+      depth.current = to;
+      backNow.current(); // may be refused (a form asks first): the next render puts the entry back
+      resync((n) => n + 1);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  useEffect(() => {
+    const len = hist.length;
+    if (len > depth.current) {
+      for (let i = depth.current + 1; i <= len; i++) history.pushState({ cb: i }, '');
+      depth.current = len;
+    } else if (len < depth.current) {
+      ignorePop.current = true;
+      const by = depth.current - len;
+      depth.current = len;
+      history.go(-by);
+      setTimeout(() => { ignorePop.current = false; }, 500); // in case the browser never answers
+    }
+  });
+
   function land(next: View, message: string) {
     setProblem(null);
     setFormError('');
