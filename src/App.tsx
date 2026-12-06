@@ -474,7 +474,8 @@ export default function App({ signOut }: { signOut?: () => void }) {
                 entity: input.entity,
               });
               await load();
-            }, () => land({ id: 'accounts', page: 0 }, 'Cuenta guardada.'), 'account');
+            // With no project yet (the very first vaquita), go back to creating it.
+            }, () => land(project ? { id: 'accounts', page: 0 } : { id: 'new-project' }, 'Cuenta guardada.'), 'account');
           }}
           onCreateCharge={createCharge}
           onSavePicture={(personId, input) => {
