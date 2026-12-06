@@ -11,9 +11,15 @@
     <title>Cóbrate bonito</title>
     <meta name="description" content="Vaquitas y cobros entre amigos: junta, paga con CoDi y comparte tu comprobante." />
     <meta property="og:site_name" content="Cóbrate bonito" />
-    <meta property="og:title" content="Cóbrate bonito" />
-    <meta property="og:description" content="Cobrar entre amigos, sin lo incómodo." />
+    <!-- The card WhatsApp shows when someone sends the signup link of a vaquita. __SITE__ is filled in at build time (vite.config.ts). -->
+    <meta property="og:title" content="Apúntate a la vaquita" />
+    <meta property="og:description" content="Cóbrate bonito: reparte el gasto con tus amigos y paga con CoDi." />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="__SITE__/og-vaquita.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="La Vaquita, una vaca con un sombrero lleno de billetes" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <div id="root"></div>
