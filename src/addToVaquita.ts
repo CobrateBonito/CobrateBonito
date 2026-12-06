@@ -1,0 +1,71 @@
+// Adding someone by hand to a vaquita that already has its people. When the vaquita is a total split between
+// people, the amount of everyone changes, so it is only allowed while nobody has paid and no payment code is
+// still valid (the same rule that locks a charge from being corrected). Pure functions: the screens and the tests share them.
+
+import { chargeLock } from './chargeEdit.ts';
+import { MAX_HEADS, buildVaquita, chargeRows, installments, signupState, todayMx, type Vaquita } from './vaquita.ts';
+
+export type VaquitaCharge = {
+  id: string;
+  personId: string;
+  period?: number | null;
+  amount: number;
+  status?: string | null;
+  transactionId?: string | null;
+  sentAt?: string | null;
+  updatedAt?: string | null;
+};
+
+export type AddPlan =
+  | {
+    ok: true;
+    /** The vaquita with one more person; null when this is not a vaquita. */
+    vaquita: Vaquita | null;
+    /** New amounts for the charges that already exist. */
+    changes: { id: string; amount: number }[];
+    /** The charges of the new person. */
+    rows: ReturnType<typeof chargeRows>;
+  }
+  | { ok: false; reason: 'paid' | 'sent' | 'full' | 'cannot'; until?: Date };
+
+export function planAddPerson(v: Vaquita | null, charges: VaquitaCharge[], now: number): AddPlan {
+  if (!v) return { ok: true, vaquita: null, changes: [], rows: [] };
+  // While the list is open (or its time just ended) nobody has charges yet: the person is counted when it closes.
+  const state = signupState(v, now);
+  if (state === 'open' || state === 'due') return { ok: true, vaquita: v, changes: [], rows: [] };
+
+  const heads = v.heads + 1;
+  if (heads > MAX_HEADS) return { ok: false, reason: 'full' };
+
+  // A total changes everyone's amount; a fixed amount per person does not.
+  if (v.total) {
+    if (charges.some((c) => c.status === 'PAID')) return { ok: false, reason: 'paid' };
+    for (const c of charges) {
+      const lock = chargeLock(c, new Date(now));
+      if (lock.kind === 'sent') return { ok: false, reason: 'sent', until: lock.until };
+    }
+  }
+
+  const built = buildVaquita({
+    name: v.name, heads, mode: v.mode, total: v.total, each: v.each, cadence: v.cadence, periods: v.periods, start: v.start,
+  });
+  if (!built.ok) return { ok: false, reason: 'cannot' };
+  const next: Vaquita = { ...built.vaquita, signupUntil: v.signupUntil, closedAt: v.closedAt };
+
+  const amounts = installments(next);
+  const changes = v.total
+    ? charges
+      .map((c) => ({ id: c.id, amount: amounts[(c.period ?? 1) - 1] ?? c.amount, was: c.amount }))
+      .filter((c) => Math.abs(c.amount - c.was) > 0.004)
+      .map(({ id, amount }) => ({ id, amount }))
+    : [];
+  return { ok: true, vaquita: next, changes, rows: chargeRows(next, todayMx(now)) };
+}
+
+/** What to tell the organizer when adding is not possible. */
+export function whyNotAdd(plan: Extract<AddPlan, { ok: false }>, untilWords: (d: Date) => string): string {
+  if (plan.reason === 'paid') return 'Ya hay pagos en esta vaquita, así que el reparto ya no se puede cambiar. Solo se puede sumar a alguien antes de que alguien pague.';
+  if (plan.reason === 'sent') return `Ya se mandó un código de cobro y sigue vigente hasta ${plan.until ? untilWords(plan.until) : 'mañana'}. Espera a que caduque para sumar a alguien: cambia el monto de todos.`;
+  if (plan.reason === 'full') return 'Esta vaquita ya tiene el máximo de personas.';
+  return 'No se pudo recalcular el reparto con una persona más.';
+}
