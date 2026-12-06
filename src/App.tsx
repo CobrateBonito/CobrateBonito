@@ -6,11 +6,12 @@ import { confirmUserAttribute, sendUserAttributeVerificationCode } from 'aws-amp
 import type { Schema } from '../amplify/data/resource';
 import type { Acc, Chg, Per, Proj, View } from './model';
 import { freeSpots, isFull, placesOn, takesPlaceByStatus } from './places';
-import { canEditCharge, chargeLock } from './chargeEdit';
+import { canEditCharge, chargeLock, untilWords } from './chargeEdit';
+import { planAddPerson, whyNotAdd, type AddPlan } from './addToVaquita';
 import { pickEmblems } from './emblems';
 import { KEY_PARAM, codeFromAddress, newKeyCode, resolveTap } from './keyring';
 import { legacyPlan, parsePlans, serializePlans, onlyPending } from './plans';
-import { buildOpenVaquita, buildVaquita, MAX_HEADS, parseVaquita } from './vaquita';
+import { buildOpenVaquita, buildVaquita, MAX_HEADS, parseVaquita, pesos } from './vaquita';
 import { closeSignup, type CloseStore } from './closeSignup';
 import { chargeKind, thisMonth, CASH_ONLY } from './model';
 import { feedback } from './feedback';
@@ -437,7 +438,24 @@ export default function App({ signOut }: { signOut?: () => void }) {
           onAddPerson={(input) => {
             const tel = input.tel.replace(/\D/g, '');
             if (tel.length !== 10) { setFormError('El teléfono debe tener 10 números.'); return; }
+            // In a vaquita with a total, one more person changes what everyone pays: only before anyone pays.
+            const first = planAddPerson(project?.vaquita ?? null, charges, Date.now(), people.filter((x) => x.projectId === project?.id && takesPlaceByStatus(x.status)).length);
+            if (!first.ok) { setFormError(whyNotAdd(first, untilWords)); return; }
+            let refused = '';
+            let summary = '';
             void run(async () => {
+              // Read the vaquita and its charges again: another phone may have paid or sent a code a moment ago.
+              let plan: AddPlan = first;
+              let projectRow: Schema['Project']['type'] | null = null;
+              if (project?.vaquita) {
+                const fresh = await client.models.Project.get({ id: project.id });
+                if (fresh.errors?.length || !fresh.data) throw new Error('project');
+                projectRow = fresh.data;
+                const rows = (await listAll<Schema['Charge']['type']>((o) => client.models.Charge.list(o))).filter((x) => x.projectId === project.id);
+                const inList = (await listAll<Schema['Person']['type']>((o) => client.models.Person.list(o))).filter((x) => x.projectId === project.id && takesPlaceByStatus(x.status)).length;
+                plan = planAddPerson(parseVaquita(fresh.data.vaquitaJson), rows, Date.now(), inList);
+                if (!plan.ok) { refused = whyNotAdd(plan, untilWords); return; }
+              }
               // A photo is only kept with permission (asked in the form); otherwise a drawing nobody else in the project has.
               const emblem = input.photo
                 ? undefined
@@ -456,9 +474,42 @@ export default function App({ signOut }: { signOut?: () => void }) {
                 sendTo: input.sendTo || input.helpers[0]?.tel || tel, // with no helper, codes go to the person
                 consentShared: input.consentShared,
               });
-              if (r.errors?.length) throw new Error('person');
+              if (r.errors?.length || !r.data?.id) throw new Error('person');
+              if (plan.ok && plan.vaquita && projectRow && (plan.rows.length || plan.changes.length || plan.vaquita.heads !== parseVaquita(projectRow.vaquitaJson)?.heads)) {
+                const made: string[] = [];
+                try {
+                  // New person's charges first, then the new amounts of the others, and the vaquita itself last.
+                  if (projectRow.accountId) {
+                    for (const row of plan.rows) {
+                      const c = await client.models.Charge.create({
+                        ...row, personId: r.data.id, personName: input.name.trim(), tel, accountId: projectRow.accountId, status: 'PENDING', projectId: projectRow.id,
+                      });
+                      if (c.errors?.length || !c.data?.id) throw new Error('charge');
+                      made.push(c.data.id);
+                    }
+                  }
+                  for (const ch of plan.changes) {
+                    const u = await client.models.Charge.update({ id: ch.id, amount: ch.amount });
+                    if (u.errors?.length) throw new Error('charge');
+                  }
+                  const grew = plan.vaquita.signupUntil && !plan.vaquita.closedAt ? {} : { capacity: Math.max(plan.vaquita.heads, projectRow.capacity) };
+                  const p = await client.models.Project.update({ id: projectRow.id, vaquitaJson: JSON.stringify(plan.vaquita), ...grew });
+                  if (p.errors?.length) throw new Error('project');
+                  summary = plan.vaquita.signupUntil && !plan.vaquita.closedAt
+                    ? ''
+                    : ` Ahora son ${plan.vaquita.heads} y a cada quien le toca ${pesos(plan.vaquita.each)}.`;
+                } catch (e) {
+                  // Without its charges the person could not pay: undo what was made, so adding them can be tried again.
+                  for (const id of made) await client.models.Charge.delete({ id });
+                  await client.models.Person.delete({ id: r.data.id });
+                  throw e;
+                }
+              }
               await load();
-            }, () => land({ id: 'people' }, 'Persona guardada.'));
+            }, () => {
+              if (refused) { setFormError(refused); return; }
+              land({ id: 'people' }, `Persona guardada.${summary}`);
+            });
           }}
           onAddAccount={(input) => {
             let newAccountId = '';
