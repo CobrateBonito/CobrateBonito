@@ -2,8 +2,8 @@
 // printed on a keychain. Rule: no two people who hold a place share one. Each has a word too, so nothing depends
 // on seeing the picture well.
 //
-// The bank is made of our characters (public/sellos/<character>.webp) on a colored badge: 7 characters x 10 colors
-// x 2 shapes = 140 different ones, more than a vaquita can hold. The first drawings of the app (emojis) stay
+// The bank is made of our characters (public/sellos/<character>.webp) on a colored badge: 8 characters x 10 colors
+// x 2 shapes = 160 different ones, more than a vaquita can hold. The first drawings of the app (emojis) stay
 // recognized so people who already hold one keep it, but they are no longer offered.
 
 export interface Emblem {
@@ -27,6 +27,7 @@ const CHARACTERS = [
   { id: 'millonario', name: 'Millonario', glyph: '🪙' },
   { id: 'puntual', name: 'Puntual', glyph: '💵' },
   { id: 'cobrate', name: 'Cóbrate', glyph: '😉' },
+  { id: 'vaquita', name: 'Vaquita', glyph: '🐮' },
 ];
 
 const COLORS = [
