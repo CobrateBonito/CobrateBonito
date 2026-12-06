@@ -15,8 +15,8 @@ async function loadPhoto(dataUrl: string): Promise<ImageBitmap> {
   return createImageBitmap(blob);
 }
 
-/** The keychain picture as a PNG. `glyph` is the drawing (an emoji); `photo` is a JPEG data URL and wins when both are given. */
-export async function keychainPng(opts: { glyph?: string | null; photo?: string | null }, size = KEYCHAIN_SIZE): Promise<Blob> {
+/** The keychain picture as a PNG. `art` is a character picture (with its badge color `bg`); `glyph` is an emoji drawing; `photo` is a JPEG data URL and wins when both are given. */
+export async function keychainPng(opts: { glyph?: string | null; photo?: string | null; art?: string | null; bg?: string | null }, size = KEYCHAIN_SIZE): Promise<Blob> {
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
@@ -50,6 +50,13 @@ export async function keychainPng(opts: { glyph?: string | null; photo?: string 
     const w = img.width * k;
     const h = img.height * k;
     g.drawImage(img, mid - w / 2, mid - h / 2, w, h);
+  } else if (opts.art) {
+    // One of our characters on its colored badge, as large as the circle allows.
+    g.fillStyle = opts.bg || CREAM;
+    g.fillRect(0, 0, size, size);
+    const img = await loadPhoto(opts.art);
+    const side = r * 1.62;
+    g.drawImage(img, mid - side / 2, mid - side / 2, side, side);
   } else if (opts.glyph) {
     g.font = `${Math.round(size * 0.52)}px ${EMOJI_FONTS}`;
     g.textAlign = 'center';

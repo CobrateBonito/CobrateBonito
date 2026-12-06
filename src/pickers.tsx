@@ -3,6 +3,7 @@
 // and how they pay (alone, or with relatives who help; person 1 required, persons 2 and 3 optional).
 import { useRef, useState, type ReactNode } from 'react';
 import { pickEmblems, type Emblem } from './emblems';
+import { EmblemMark } from './EmblemMark';
 import type { Helper } from './model';
 import { MAX_HELPERS, chooseSendTo, cleanHelpers, emptyHelper, type PayMode, type Who } from './payers';
 import { Choice, Field, IcoCheck, IcoClock, IcoPeople, IcoPhone } from './ui';
@@ -101,7 +102,7 @@ export function PictureStep({ p, who, setError, onChosen }: { p: Picture; who: W
           <div className="emblems">
             {p.offered.map((e) => (
               <button key={e.id} type="button" className="emblem-btn" onClick={() => { p.setEmblem(e.id); p.setPhoto(''); setError(''); onChosen(); }}>
-                <span className="emblem-glyph" aria-hidden="true">{e.glyph}</span>
+                <EmblemMark emblem={e} className="emblem-big" />
                 <span>{e.name}</span>
               </button>
             ))}

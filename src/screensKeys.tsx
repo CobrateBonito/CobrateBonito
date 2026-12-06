@@ -17,7 +17,7 @@ export type KeyAction = 'activate' | 'on' | 'off' | 'new' | 'emblem';
 
 const hasImage = (p: Per) => !!(p.photo || emblemOf(p.emblem));
 const fileFor = (p: Per) => keyringFileName({ name: p.name, emblemName: emblemOf(p.emblem)?.name, hasPhoto: !!p.photo });
-const makeImage = (p: Per) => keychainPng({ glyph: emblemOf(p.emblem)?.glyph, photo: p.photo });
+const makeImage = (p: Per) => keychainPng({ glyph: emblemOf(p.emblem)?.glyph, art: emblemOf(p.emblem)?.art, bg: emblemOf(p.emblem)?.bg, photo: p.photo });
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const STATE_WORDS: Record<KeyState, { kind: 'paid' | 'due' | 'bad'; text: string }> = {
@@ -142,17 +142,19 @@ export function KeyringDetail(p: StageProps & { personId: string }) {
   const [copied, setCopied] = useState<'' | 'ok' | 'fail'>('');
 
   const glyph = emblemOf(person?.emblem)?.glyph;
+  const art = emblemOf(person?.emblem)?.art;
+  const bg = emblemOf(person?.emblem)?.bg;
   const photo = person?.photo;
   useEffect(() => {
     if (!person || !(glyph || photo)) { setBlob(null); setPreview(''); return; }
     let alive = true;
     let made = '';
     setFailed(false);
-    keychainPng({ glyph, photo })
+    keychainPng({ glyph, art, bg, photo })
       .then((b) => { if (!alive) return; made = URL.createObjectURL(b); setBlob(b); setPreview(made); })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; if (made) URL.revokeObjectURL(made); };
-  }, [person?.id, glyph, photo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [person?.id, glyph, art, bg, photo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!person) return <NotFound onView={onView} />;
   const state = keyState(person);

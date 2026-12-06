@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Kind } from './model';
 import { Wordmark } from './brand';
 import { emblemOf } from './emblems';
+import { EmblemMark } from './EmblemMark';
 
 export function Icon({ children }: { children: ReactNode }) {
   return (
@@ -181,7 +182,7 @@ export function Avatar({ person, name }: { person?: { name?: string; emblem?: st
   const label = person?.name ?? name ?? '';
   if (person?.photo) return <img className="avatar" alt="" src={person.photo} />;
   const e = emblemOf(person?.emblem);
-  if (e) return <span className="avatar" aria-hidden="true">{e.glyph}</span>;
+  if (e) return e.art ? <EmblemMark emblem={e} className="avatar" /> : <span className="avatar" aria-hidden="true">{e.glyph}</span>;
   return <span className="avatar initial" aria-hidden="true">{label.trim().charAt(0).toUpperCase()}</span>;
 }
 
