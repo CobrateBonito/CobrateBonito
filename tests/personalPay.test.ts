@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  currentPeriodCharge, dueLabel, ensurePersonalQr, peyPushBody, phoneHint, qrSrc, missLimited, personalPayHtml, peyQrBody, qrIsValid, whoVerdict,
+  currentPeriodCharge, dueLabel, ensurePersonalQr, isOverdue, peyPushBody, phoneHint, qrSrc, missLimited, personalPayHtml, peyQrBody, qrIsValid, whoVerdict,
   type PeyQrBody, type QrCharge,
 } from '../src/personalPay.ts';
 import { pesos } from '../src/vaquita.ts';
@@ -180,4 +180,15 @@ test('the bank request goes to the registered phone, and the page only shows its
 test('without the push option the page only has the QR', () => {
   const html = personalPayHtml({ name: 'Marta', title: 'Pizzas', style: '', font: '', pesos, page: { kind: 'qr', amount: 250, image: 'x' } });
   assert.equal(html.includes('<form'), false);
+});
+
+test('a deadline in the past shows El Desaparecido; a sent request shows El Puntual', () => {
+  const base = { name: 'Ana Pérez', title: 'Cena', pesos: (n: number) => `$${n}`, page: { kind: 'qr' as const, image: 'AAAA', amount: 100 }, amount: 100, style: '', font: '' };
+  const now = Date.parse('2026-12-05T12:00:00Z');
+  assert.equal(isOverdue('2026-12-04', now), true);
+  assert.equal(isOverdue('2026-12-05', now), false);
+  assert.equal(isOverdue(null, now), false);
+  assert.match(personalPayHtml({ ...base, dueOn: '2026-12-01', now }), /cartera vacía que se escapa/);
+  assert.match(personalPayHtml({ ...base, dueOn: '2026-12-30', now, push: { phone: '•••• 1234', notice: 'sent' } }), /billete que señala su reloj/);
+  assert.match(personalPayHtml({ ...base, dueOn: '2026-12-30', now }), /cartera asustada/);
 });

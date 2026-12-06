@@ -196,10 +196,13 @@ export function remindAll(vaquitaName: string, owing: { name: string; amount: nu
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+import { characterSvg } from './characters.ts';
+
 export type GroupRow = { name: string; amount: number; paid: boolean; payUrl: string };
 
 /** Public group page. Lists who paid. Never includes a CLABE or account number. */
 export function groupPageHtml(opts: { title: string; rows: GroupRow[]; style: string; font: string }): string {
+  const everyonePaid = opts.rows.length > 0 && opts.rows.every((r) => r.paid);
   const rows = opts.rows.map((r) => (
     `<li class="row"><span>${esc(r.name)}</span>` +
     (r.paid
@@ -207,7 +210,7 @@ export function groupPageHtml(opts: { title: string; rows: GroupRow[]; style: st
       : `<a class="pill wait" href="${esc(r.payUrl)}">Pendiente</a>`) +
     `</li>`
   )).join('');
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${opts.font}<title>${esc(opts.title)}</title><style>${opts.style}</style></head><body><main><p class="kicker">La vaquita</p><h1>${esc(opts.title)}</h1><ul class="rows">${rows}</ul><p class="soft">Cada quien paga desde su propio enlace. Aquí no aparece ninguna cuenta bancaria.</p></main></body></html>`;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${opts.font}<title>${esc(opts.title)}</title><style>${opts.style}</style></head><body><main><section class="stage${everyonePaid ? ' done' : ''}">${characterSvg(everyonePaid ? 'millonario' : 'cobrador')}</section><p class="kicker">La vaquita</p><h1>${esc(opts.title)}</h1><ul class="rows">${rows}</ul><p class="soft">Cada quien paga desde su propio enlace. Aquí no aparece ninguna cuenta bancaria.</p></main></body></html>`;
 }
 
 export type PayLink = 'ok' | 'share-dead' | 'qr-dead';

@@ -6,6 +6,7 @@ import { canCharge } from './places';
 import { whatsappUrl } from './comprobante';
 import { whatsappShareUrl } from './links';
 import { personalLink } from './groupLink';
+import { Character } from './brand';
 import { Alert, Choice, Field, IcoBank, Status, Title } from './ui';
 import {
   fullEquation, progress, remindAll, remindOne, scheduleLabel, splitTotal, type Cadence, type VaquitaMode,
@@ -132,6 +133,7 @@ export function VaquitaBoard(p: StageProps) {
 
   return (
     <section className="stack">
+      <Character name={enrolled.length === 0 ? 'endeudado' : owing.length === 0 ? 'millonario' : 'cobrador'} />
       <Title kicker="La vaquita">{v?.name || project?.name || 'Vaquita'}</Title>
       {v ? <p className="lead">{scheduleLabel(v)}{fullEquation(v) ? `. ${fullEquation(v)}` : ''}</p> : <p className="lead">Aquí se ve quién ya pagó.</p>}
       <div className="meter" aria-hidden="true"><span style={{ width: `${Math.round(prog.ratio * 100)}%` }} /></div>

@@ -188,6 +188,12 @@ export function dueLabel(iso: string | null | undefined): string {
 }
 
 /** Pey sends the picture as bare base64; a stored data URL is kept as it is. */
+/** True when the deadline (YYYY-MM-DD) is before today. */
+export function isOverdue(iso: string | null | undefined, now: number): boolean {
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(iso ?? '');
+  return !!m && m[1] < new Date(now).toISOString().slice(0, 10);
+}
+
 export const qrSrc = (image: string) => (image.startsWith('data:') ? image : `data:image/png;base64,${image}`);
 
 const PUSH_NOTICE: Record<PushNotice, string> = {
@@ -217,6 +223,8 @@ export function personalPayHtml(opts: {
   dueOn?: string | null;
   /** The bank request is offered when this is set: the phone it will go to (hidden) and what happened last time. */
   push?: { phone: string; notice?: PushNotice };
+  /** Clock for the deadline check; the demo and the tests pass their own. */
+  now?: number;
 }): string {
   const page = opts.page;
   const first = opts.name.trim().split(/\s+/)[0] ?? '';
@@ -230,6 +238,8 @@ export function personalPayHtml(opts: {
   const money = amount ? `<p class="soft">Tu aportación</p><p class="eq">${esc(opts.pesos(amount))}</p>` : '';
   const card = (state: string) => `<section class="card"><p class="kicker">Vaquita</p><h2>${esc(opts.title)}</h2>${money}${facts(state)}</section>`;
 
+  const overdue = isOverdue(opts.dueOn, opts.now ?? Date.now());
+  const mood = overdue ? 'desaparecido' : opts.push?.notice === 'sent' ? 'puntual' : 'angustias';
   let body = '<p class="brand">Cóbrate bonito</p>';
   if (page.kind === 'paid') {
     body +=
@@ -238,7 +248,7 @@ export function personalPayHtml(opts: {
       '<p class="joke">Tu cartera puede respirar tranquila.</p>';
   } else {
     body +=
-      `<section class="stage">${characterSvg('angustias')}<h1>¡Hola, ${esc(first)}! 👀</h1><p>Tenemos un pequeño pendiente contigo.</p></section>` +
+      `<section class="stage">${characterSvg(mood)}<h1>${overdue ? `¡${esc(first)}, ¿dónde andas?` : `¡Hola, ${esc(first)}! 👀`}</h1><p>${overdue ? 'Tu fecha límite ya pasó. Aún estás a tiempo de ponerte al corriente.' : 'Tenemos un pequeño pendiente contigo.'}</p></section>` +
       card('<span class="pill wait">Pago pendiente</span>');
     if (page.kind === 'qr') {
       const note = opts.push?.notice ? PUSH_NOTICE[opts.push.notice] : '';
