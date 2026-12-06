@@ -6,7 +6,7 @@ import { pickEmblems, type Emblem } from './emblems';
 import { EmblemMark } from './EmblemMark';
 import type { Helper } from './model';
 import { MAX_HELPERS, chooseSendTo, cleanHelpers, emptyHelper, type PayMode, type Who } from './payers';
-import { Choice, Field, IcoCheck, IcoClock, IcoPeople, IcoPhone } from './ui';
+import { Choice, Field, IcoCheck, IcoClock, IcoDice, IcoPeople, IcoPhone } from './ui';
 
 export function Steps({ n }: { n: number }) {
   return (
@@ -108,7 +108,7 @@ export function PictureStep({ p, who, setError, onChosen }: { p: Picture; who: W
             ))}
           </div>
         ) : <p className="lead">{t.none}</p>}
-        {p.offered.length ? <Choice icon={<IcoClock />} label="Ver otros" onClick={() => p.offer()} /> : null}
+        {p.offered.length ? <Choice icon={<IcoDice />} label="Ver otros" onClick={() => p.offer()} /> : null}
       </div>
     );
   }
@@ -143,7 +143,7 @@ export function PictureStep({ p, who, setError, onChosen }: { p: Picture; who: W
       <Choice icon={<IcoPhone />} label={t.useOwn} hint={t.useOwnHint} onClick={() => p.setPic('photo')} />
       {who === 'other' ? (
         <Choice
-          icon={<IcoClock />}
+          icon={<IcoDice />}
           label="Que lo elija la app"
           hint="Uno que nadie más tenga"
           onClick={() => {

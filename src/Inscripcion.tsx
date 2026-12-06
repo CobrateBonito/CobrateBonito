@@ -79,7 +79,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
     if (step === 1) {
       if (name.trim().length < 2) { setError('Escribe tu nombre.'); return; }
     } else if (step === 3) {
-      if (digits(tel).length !== 10) { setError('Tu WhatsApp debe tener 10 números.'); return; }
+      if (digits(tel).length !== 10) { setError('Tu WhatsApp debe tener 10 números, sin espacios ni guiones.'); return; }
       const problem = payProblem(pay.mode, pay.helpers, 'self');
       if (problem) { setError(problem); return; }
     }
@@ -140,7 +140,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
     return (
       <Shell canBack={false} onBack={() => {}}>
         <section className="stack">
-          <div className="result"><div className="seal bad"><IcoAlert /></div><h1>Inscripciones cerradas</h1><p>Por ahora no se reciben inscripciones. Pregunta a quien da el taller.</p></div>
+          <div className="result"><div className="seal bad"><IcoAlert /></div><h1>Inscripciones cerradas</h1><p>Por ahora no se reciben inscripciones. Pregunta a quien organiza.</p></div>
         </section>
       </Shell>
     );
@@ -189,7 +189,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
     const sendJoin = (e: FormEvent) => {
       e.preventDefault();
       if (name.trim().length < 2) { setError('Escribe tu nombre.'); return; }
-      if (digits(tel).length !== 10) { setError('Tu WhatsApp debe tener 10 números.'); return; }
+      if (digits(tel).length !== 10) { setError('Tu WhatsApp debe tener 10 números, sin espacios ni guiones.'); return; }
       if (!picture.emblem) { setError('Elige tu personaje.'); return; }
       if (!accept) { setError('Marca la casilla para aceptar el monto y cómo se paga.'); return; }
       void send();
@@ -292,7 +292,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
               <h2 className="ask">Antes de enviar</h2>
               <label className="check">
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                <span>Acepto que estos teléfonos se compartan con quien da el taller.</span>
+                <span>Acepto que estos teléfonos se compartan con quien organiza.</span>
               </label>
             </div>
             <Choice primary mark="📝" label={busy ? 'Un momento…' : 'Enviar inscripción'} onClick={() => { void send(); }} />

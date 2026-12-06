@@ -167,9 +167,11 @@ export function buildVaquita(input: {
 }): { ok: true; vaquita: Vaquita } | { ok: false; error: string } {
   const name = input.name.trim().replace(/\s+/g, ' ');
   if (name.length < 2) return { ok: false, error: 'Escribe el nombre de la vaquita.' };
-  if (!Number.isInteger(input.heads) || input.heads < 1 || input.heads > 100) return { ok: false, error: 'Escribe cuántas personas son.' };
+  if (!Number.isInteger(input.heads) || input.heads < 1 || input.heads > MAX_HEADS) return { ok: false, error: `Escribe cuántas personas son: un número entero de 1 a ${MAX_HEADS}.` };
   let each = input.each ?? 0;
   let total = input.total;
+  if (total !== undefined && !(total > 0) && !(each > 0)) return { ok: false, error: Number.isNaN(total) ? 'Escribe el total a repartir.' : 'El total tiene que ser mayor a $0.' };
+  if (input.each !== undefined && !(each > 0) && !(total != null && total > 0)) return { ok: false, error: Number.isNaN(each) ? 'Escribe cuánto paga cada persona.' : 'Lo que paga cada persona tiene que ser mayor a $0.' };
   if (total != null && total > 0) {
     const split = splitTotal(total, input.heads);
     if (!(split.each > 0)) return { ok: false, error: 'El total no alcanza para repartirlo.' };
@@ -282,18 +284,36 @@ export function acceptJoin(input: JoinInput): { ok: true } | { ok: false; error:
   const name = input.name.trim().replace(/\s+/g, ' ');
   const tel = input.tel.replace(/\D/g, '');
   if (name.length < 2 || name.length > 60) return { ok: false, error: 'Escribe tu nombre.' };
-  if (!/^[0-9]{10}$/.test(tel)) return { ok: false, error: 'Tu WhatsApp debe tener 10 números.' };
+  if (!/^[0-9]{10}$/.test(tel)) return { ok: false, error: 'Tu WhatsApp debe tener 10 números, sin espacios ni guiones.' };
   if (!input.accept) return { ok: false, error: 'Marca la casilla para aceptar el monto y cómo se paga.' };
   return { ok: true };
+}
+
+function pickTotal(charged: number, useplan: boolean, planned?: { total: number }): number {
+  return useplan && planned ? planned.total : charged;
+}
+
+/** What a vaquita with fixed people will collect in all: the total, or each share times people and payments. */
+export function plannedTotal(v: Vaquita): { total: number; heads: number } {
+  const total = v.total && v.total > 0 ? v.total : Math.round(v.each * (v.periods ?? 1) * v.heads * 100) / 100;
+  return { total, heads: v.heads };
 }
 
 export type Progress = { paid: number; total: number; done: number; heads: number; money: string; count: string; ratio: number };
 
 /** Progress from the charges that exist. A person counts as done when every one of their charges is paid. */
-export function progress(peopleIds: string[], charges: { personId: string; amount: number; status?: string | null }[]): Progress {
+export function progress(
+  peopleIds: string[],
+  charges: { personId: string; amount: number; status?: string | null }[],
+  /** What the vaquita says it will collect, used while no charges exist yet (so it does not read "$0 de $0"). */
+  planned?: { total: number; heads: number },
+): Progress {
   const mine = charges.filter((c) => peopleIds.includes(c.personId));
   const paid = mine.filter((c) => c.status === 'PAID').reduce((n, c) => n + c.amount, 0);
-  const total = mine.reduce((n, c) => n + c.amount, 0);
+  const charged = mine.reduce((n, c) => n + c.amount, 0);
+  const useplan = charged === 0 && !!planned && planned.total > 0;
+  const total = pickTotal(charged, useplan, planned);
+  const headCount = useplan ? Math.max(peopleIds.length, planned!.heads) : peopleIds.length;
   const done = peopleIds.filter((id) => {
     const rows = mine.filter((c) => c.personId === id);
     return rows.length > 0 && rows.every((c) => c.status === 'PAID');
@@ -302,9 +322,9 @@ export function progress(peopleIds: string[], charges: { personId: string; amoun
     paid,
     total,
     done,
-    heads: peopleIds.length,
+    heads: headCount,
     money: `${pesos(paid)} de ${pesos(total)}`,
-    count: `${done} / ${peopleIds.length}`,
+    count: `${done} / ${headCount}`,
     ratio: total > 0 ? Math.min(1, paid / total) : 0,
   };
 }

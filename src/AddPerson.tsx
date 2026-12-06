@@ -12,12 +12,14 @@ import { Alert, Choice, Field, IcoCheck, IcoPeople, IcoPhone } from './ui';
 /** Only for the demo harness (screenshots): start on a given step with sample values. */
 export type AddPersonInitial = { step: number; name?: string; tel?: string; pic?: 'menu' | 'pick'; emblem?: string; mode?: PayMode; helpers?: Helper[] };
 
-export function AddPerson({ people, busy, formError, onAddPerson, onInterceptBack, addPersonInitial: initial }: StageProps) {
+export function AddPerson({ people, busy, formError, suggestions, onAddMany, onAddPerson, onInterceptBack, addPersonInitial: initial }: StageProps) {
   const [step, setStep] = useState(initial?.step ?? 1);
   const [name, setName] = useState(initial?.name ?? '');
   const [tel, setTel] = useState(initial?.tel ?? '');
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
+  const [bulk, setBulk] = useState(false);
+  const [chosen, setChosen] = useState<string[]>([]);
 
   // Drawings held by the people already in this project are never offered again.
   const taken = people.filter((x) => x.status !== 'RELEASED' && x.emblem).map((x) => x.emblem as string);
@@ -32,6 +34,7 @@ export function AddPerson({ people, busy, formError, onAddPerson, onInterceptBac
   // The bar's "Atrás" goes back one step inside this flow (and one screen out of the picture menus) before leaving it.
   const goBack = () => {
     setError('');
+    if (bulk) { setBulk(false); return true; }
     if (step === 2 && picture.pic !== 'menu') { picture.setPic('menu'); return true; }
     if (step > 1) { setStep(step - 1); return true; }
     return false;
@@ -70,6 +73,30 @@ export function AddPerson({ people, busy, formError, onAddPerson, onInterceptBac
     });
   };
 
+  if (bulk) {
+    const all = chosen.length === suggestions.length;
+    const toggle = (id: string) => setChosen(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+    const send = () => onAddMany(suggestions.filter((x) => chosen.includes(x.id)).map((x) => ({
+      name: x.name, tel: x.tel, emblem: '', photo: '', helpers: [], sendTo: x.tel, consentShared: false,
+    })));
+    return (
+      <section className="stack">
+        <h1>Sumar a varias personas</h1>
+        <p className="lead">Ya se apuntaron en otra vaquita. Marca a quienes también van en esta.</p>
+        {formError ? <Alert>{formError}</Alert> : null}
+        <Choice label={all ? 'Quitar todas' : 'Marcar a todas'} onClick={() => setChosen(all ? [] : suggestions.map((x) => x.id))} />
+        {suggestions.map((x) => (
+          <label key={x.id} className="check">
+            <input type="checkbox" checked={chosen.includes(x.id)} onChange={() => toggle(x.id)} />
+            <span>{x.name} · {fmtTel(x.tel)}</span>
+          </label>
+        ))}
+        <Choice primary icon={<IcoPeople />} label={busy ? 'Un momento…' : chosen.length ? `Sumar ${chosen.length} ${chosen.length === 1 ? 'persona' : 'personas'}` : 'Marca a quien quieras sumar'} onClick={() => { if (!busy && chosen.length) send(); }} />
+        <p className="hint">Se les asigna un dibujo. Si la vaquita reparte un total, el monto de cada quien se recalcula.</p>
+      </section>
+    );
+  }
+
   return (
     <section className="stack">
       <Steps n={step} />
@@ -78,6 +105,7 @@ export function AddPerson({ people, busy, formError, onAddPerson, onInterceptBac
       {step === 1 ? (
         <form className="stack" onSubmit={next}>
           <h1>Nueva persona</h1>
+          {suggestions.length ? <Choice icon={<IcoPeople />} label="Sumar a varias personas" hint={`${suggestions.length} ya se ${suggestions.length === 1 ? 'apuntó' : 'apuntaron'} en otra vaquita`} onClick={() => setBulk(true)} /> : null}
           <Field label="Nombre completo"><input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" required /></Field>
           <Field label="WhatsApp, 10 números"><input value={tel} onChange={(e) => setTel(e.target.value)} inputMode="numeric" autoComplete="off" required /></Field>
           <Choice primary type="submit" icon={<IcoPeople />} label="Siguiente" />

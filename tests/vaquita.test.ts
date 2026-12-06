@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  acceptJoin, buildVaquita, fullEquation, groupPageHtml, installments, parseVaquita, payLinkState, pesos, progress, QR_EXPIRED_COPY, QR_TTL_MS,
+  acceptJoin, buildVaquita, fullEquation, groupPageHtml, installments, parseVaquita, payLinkState, pesos, plannedTotal, progress, QR_EXPIRED_COPY, QR_TTL_MS,
   remindAll, remindOne, schedule, scheduleLabel, splitTotal,
 } from '../src/vaquita.ts';
 
@@ -130,4 +130,23 @@ test('group page with nobody yet says so, shows the summary and offers to sign u
   assert.match(html, /Total a repartir: \$100\./);
   assert.match(html, /href="https:\/\/ejemplo\.test\/\?i=abc"[^>]*>Apuntarme/);
   assert.doesNotMatch(groupPageHtml({ title: 'Cena', rows: [], style: '', font: '' }), /Apuntarme/);
+});
+
+test('progress before any charge exists shows the planned total and people, not $0 de $0', () => {
+  const v = buildVaquita({ name: 'Cena', heads: 4, mode: 'ONCE', total: 100 });
+  assert.ok(v.ok);
+  if (!v.ok) return;
+  const p = progress(['a', 'b', 'c', 'd'], [], plannedTotal(v.vaquita));
+  assert.equal(p.money, '$0 de $100');
+  assert.equal(p.count, '0 / 4');
+});
+
+test('validation says what is wrong and the limits', () => {
+  const base = { name: 'Cena', mode: 'ONCE' as const };
+  const err = (x: Parameters<typeof buildVaquita>[0]) => { const r = buildVaquita(x); return r.ok ? '' : r.error; };
+  assert.match(err({ ...base, heads: 4, total: -100 }), /total tiene que ser mayor/);
+  assert.match(err({ ...base, heads: 4, total: NaN }), /Escribe el total/);
+  for (const heads of [0, 1.5, 100000]) assert.match(err({ ...base, heads, total: 100 }), /de 1 a 100/);
+  assert.match(err({ ...base, heads: 4, each: 0 }), /mayor a \$0/);
+  assert.equal(err({ ...base, heads: 4, total: 100 }), '');
 });

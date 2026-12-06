@@ -158,7 +158,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);
   // Adding a person would change the amounts while payment codes are still valid: waiting for the organizer's decision.
-  const [warnAdd, setWarnAdd] = useState<{ input: NewPerson; count: number; until?: Date } | null>(null);
+  const [warnAdd, setWarnAdd] = useState<{ input?: NewPerson; many?: NewPerson[]; count: number; until?: Date } | null>(null);
   const retryRef = useRef<(() => void) | null>(null);
   // A screen with steps of its own (add person) takes the bar's "Atrás" first; it returns true when it went back inside itself.
   const interceptRef = useRef<(() => boolean) | null>(null);
@@ -349,7 +349,10 @@ export default function App({ signOut }: { signOut?: () => void }) {
     setBusy(true);
     setFormError('');
     try {
-      await task();
+      // A call that never answers must not leave the button on "Un momento…" forever: after 30 s it fails, with "Intentar de nuevo".
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('timeout')), 30_000); });
+      try { await Promise.race([task(), timeout]); } finally { clearTimeout(timer); }
       done?.();
     } catch (e) {
       const again = () => { void run(task, done, topic); };
@@ -372,7 +375,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
   function createCharge(personId: string, concept: string, amount: number, accountId: string, confirmsPlace: boolean) {
     const person = people.find((x) => x.id === personId);
     if (!person) return;
-    if (!(amount > 0)) { setFormError('Escribe el monto.'); return; }
+    if (!(amount > 0)) { setFormError('Escribe cuánto vas a cobrar, un monto mayor a $0.'); return; }
     if (!accountId) { setFormError('Elige la cuenta.'); return; }
     void run(async () => {
       const created = await client.models.Charge.create({
@@ -430,36 +433,34 @@ export default function App({ signOut }: { signOut?: () => void }) {
   const inProject = !!project && !['loading', 'projects', 'new-project', 'key-tap'].includes(view.id);
 
   /** Adds a person by hand. In a vaquita split by a total it also recalculates what everyone pays (see addToVaquita.ts). */
-  function addPerson(input: NewPerson) {
+  /** The first check, with what this screen knows: in a vaquita with a total, one more person changes what everyone pays. */
+  function firstCheck(force?: boolean) {
+    return planAddPerson(project?.vaquita ?? null, charges, Date.now(), people.filter((x) => x.projectId === project?.id && takesPlaceByStatus(x.status)).length, { force });
+  }
+
+  /** Saves one person and, in a vaquita with a total, recalculates it. Gives back why it was refused, or the summary. */
+  async function addOne(input: NewPerson, taken: string[], first: AddPlan): Promise<{ refused: string; summary: string }> {
     const tel = input.tel.replace(/\D/g, '');
-    if (tel.length !== 10) { setFormError('El teléfono debe tener 10 números.'); return; }
-    // In a vaquita with a total, one more person changes what everyone pays: only before anyone pays.
-    const first = planAddPerson(project?.vaquita ?? null, charges, Date.now(), people.filter((x) => x.projectId === project?.id && takesPlaceByStatus(x.status)).length, { force: input.force });
-    if (!first.ok) {
-      // Payment codes still valid: the organizer decides whether to recalculate anyway.
-      if (first.reason === 'sent') setWarnAdd({ input, count: first.count ?? 1, until: first.until });
-      else setFormError(whyNotAdd(first, untilWords));
-      return;
-    }
-    let refused = '';
     let summary = '';
-    void run(async () => {
+    {
       // Read the vaquita and its charges again: another phone may have paid or sent a code a moment ago.
       let plan: AddPlan = first;
+      let inList = 0;
       let projectRow: Schema['Project']['type'] | null = null;
       if (project?.vaquita) {
         const fresh = await client.models.Project.get({ id: project.id });
         if (fresh.errors?.length || !fresh.data) throw new Error('project');
         projectRow = fresh.data;
         const rows = (await listAll<Schema['Charge']['type']>((o) => client.models.Charge.list(o))).filter((x) => x.projectId === project.id);
-        const inList = (await listAll<Schema['Person']['type']>((o) => client.models.Person.list(o))).filter((x) => x.projectId === project.id && takesPlaceByStatus(x.status)).length;
+        inList = (await listAll<Schema['Person']['type']>((o) => client.models.Person.list(o))).filter((x) => x.projectId === project.id && takesPlaceByStatus(x.status)).length;
         plan = planAddPerson(parseVaquita(fresh.data.vaquitaJson), rows, Date.now(), inList, { force: input.force });
-        if (!plan.ok) { refused = whyNotAdd(plan, untilWords); return; }
+        if (!plan.ok) return { refused: whyNotAdd(plan, untilWords), summary: '' };
       }
       // A photo is only kept with permission (asked in the form); otherwise a drawing nobody else in the project has.
       const emblem = input.photo
         ? undefined
-        : input.emblem || pickEmblems(people.filter((x) => x.status !== 'RELEASED').map((x) => x.emblem ?? ''), 1)[0]?.id;
+        : input.emblem || pickEmblems(taken, 1)[0]?.id;
+      if (emblem) taken.push(emblem);
       const r = await client.models.Person.create({
         name: input.name.trim(),
         tel,
@@ -499,6 +500,8 @@ export default function App({ signOut }: { signOut?: () => void }) {
           if (p.errors?.length) throw new Error('project');
           summary = plan.vaquita.signupUntil && !plan.vaquita.closedAt
             ? ''
+            : !plan.changes.length && plan.vaquita.heads === parseVaquita(projectRow.vaquitaJson)?.heads
+              ? ` Ya van ${inList + 1} de ${plan.vaquita.heads} y a cada quien le toca ${pesos(plan.vaquita.each)}.`
             : ` Ahora son ${plan.vaquita.heads} y a cada quien le toca ${pesos(plan.vaquita.each)}.${plan.resetCodes.length ? ' Los códigos de pago anteriores se reemplazaron: avisa que usen el enlace nuevo.' : ''}`;
         } catch (e) {
           // Without its charges the person could not pay: undo what was made, so adding them can be tried again.
@@ -507,13 +510,67 @@ export default function App({ signOut }: { signOut?: () => void }) {
           throw e;
         }
       }
+    }
+    return { refused: '', summary };
+  }
+
+  function addPerson(input: NewPerson) {
+    const tel = input.tel.replace(/\D/g, '');
+    if (tel.length !== 10) { setFormError('El WhatsApp debe tener 10 números.'); return; }
+    const first = firstCheck(input.force);
+    if (!first.ok) {
+      // Payment codes still valid: the organizer decides whether to recalculate anyway.
+      if (first.reason === 'sent') setWarnAdd({ input, count: first.count ?? 1, until: first.until });
+      else setFormError(whyNotAdd(first, untilWords));
+      return;
+    }
+    let result = { refused: '', summary: '' };
+    void run(async () => {
+      result = await addOne(input, people.filter((x) => x.status !== 'RELEASED').map((x) => x.emblem ?? ''), first);
       await load();
     }, () => {
-      if (refused) { setFormError(refused); return; }
-      if (input.self) land({ id: 'vaquita' }, `Listo, ya estás en la vaquita.${summary}`);
-      else land({ id: 'people' }, `Persona guardada.${summary}`);
+      if (result.refused) { setFormError(result.refused); return; }
+      if (input.self) land({ id: 'vaquita' }, `Listo, ya estás en la vaquita.${result.summary}`);
+      else land({ id: 'people' }, `Persona guardada.${result.summary}`);
     });
   }
+
+  /** Several people at once, from the ones already signed up in other vaquitas. Each gets a drawing nobody here has. */
+  function addMany(list: NewPerson[], force?: boolean) {
+    if (!list.length) return;
+    const first = firstCheck(force);
+    if (!first.ok) {
+      if (first.reason === 'sent') setWarnAdd({ many: list, count: first.count ?? 1, until: first.until });
+      else setFormError(whyNotAdd(first, untilWords));
+      return;
+    }
+    let added = 0;
+    let stopped = '';
+    let summary = '';
+    void run(async () => {
+      const taken = people.filter((x) => x.status !== 'RELEASED').map((x) => x.emblem ?? '');
+      for (const one of list) {
+        const r = await addOne({ ...one, force }, taken, first);
+        if (r.refused) { stopped = r.refused; break; }
+        added++;
+        summary = r.summary;
+      }
+      await load(); // what was saved stays, even when the loop stopped
+    }, () => {
+      if (stopped) { setFormError(added ? `Se sumaron ${added}. Luego: ${stopped}` : stopped); return; }
+      land({ id: 'people' }, `Se sumaron ${added} ${added === 1 ? 'persona' : 'personas'}.${summary}`);
+    });
+  }
+
+  // People who already signed up in another vaquita and are not in this one yet (by WhatsApp), to add them in bulk.
+  const suggestions = useMemo(() => {
+    const here = new Set(people.filter((x) => x.status !== 'RELEASED').map((x) => x.tel));
+    const seen = new Set<string>();
+    return allPeople
+      .filter((x) => x.projectId && x.projectId !== project?.id && x.status !== 'RELEASED' && x.status !== 'WAITLIST' && !x.self)
+      .filter((x) => !here.has(x.tel) && !seen.has(x.tel) && !!seen.add(x.tel))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }, [allPeople, people, project?.id]);
 
   return (
     <Shell
@@ -545,7 +602,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
         <section className="stack">
           <h1>Hay códigos de pago vigentes</h1>
           <Alert>{sentWarning(warnAdd.count)}</Alert>
-          <Choice danger label="Recalcular y sumar de todos modos" hint="Reemplaza los códigos con el monto nuevo" onClick={() => { const next = { ...warnAdd.input, force: true }; setWarnAdd(null); addPerson(next); }} />
+          <Choice danger label="Recalcular y sumar de todos modos" hint="Reemplaza los códigos con el monto nuevo" onClick={() => { const w = warnAdd; setWarnAdd(null); if (w.many) addMany(w.many, true); else if (w.input) addPerson({ ...w.input, force: true }); }} />
           <Choice primary label="Mejor esperar" hint={warnAdd.until ? `Los códigos caducan ${untilWords(warnAdd.until)}` : 'Hasta que caduquen los códigos'} onClick={() => setWarnAdd(null)} />
         </section>
       ) : null}
@@ -576,6 +633,8 @@ export default function App({ signOut }: { signOut?: () => void }) {
           onDismiss={() => setProblem(null)}
           onInterceptBack={(fn) => { interceptRef.current = fn; }}
           onAddPerson={addPerson}
+          onAddMany={(list) => addMany(list)}
+          suggestions={suggestions}
           onAddAccount={(input) => {
             let newAccountId = '';
             const clabe = input.clabe.replace(/\D/g, '');
@@ -671,7 +730,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
             const current = charges.find((x) => x.id === id);
             if (!current) return;
             if (!canEditCharge(chargeLock(current))) { setFormError('Este cobro ya se mandó a pagar y todavía no caduca.'); return; }
-            if (!(amount > 0)) { setFormError('Escribe el monto.'); return; }
+            if (!(amount > 0)) { setFormError('Escribe cuánto vas a cobrar, un monto mayor a $0.'); return; }
             if (!concept.trim()) { setFormError('Escribe para qué es.'); return; }
             void run(async () => {
               // Read it again from the database: another phone may have sent it to pay a moment ago.
@@ -787,7 +846,9 @@ export default function App({ signOut }: { signOut?: () => void }) {
                   name: input.name, total: input.total ?? 0, until: new Date(Date.now() + input.signupHours * 3_600_000).toISOString(),
                   mode: input.mode, cadence: input.cadence, periods: input.periods, start: input.start,
                 })
-              : buildVaquita(input);
+              : (!Number.isInteger(input.heads) || input.heads < 2 || input.heads > MAX_HEADS
+                ? { ok: false as const, error: `Escribe cuántas personas son: un número entero de 2 a ${MAX_HEADS}.` }
+                : buildVaquita(input));
             if (!built.ok) { setFormError(built.error); return; }
             const account = accounts.find((x) => x.codiStatus === 'ACTIVE')?.id ?? '';
             if (!account) { setFormError('Tu cuenta todavía no está activa en Pey. Revísala antes de crear la vaquita.'); return; }
