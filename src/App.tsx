@@ -4,10 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { generateClient } from 'aws-amplify/data';
 import { confirmUserAttribute, sendUserAttributeVerificationCode } from 'aws-amplify/auth';
 import type { Schema } from '../amplify/data/resource';
-import type { Acc, Chg, Per, Proj, View } from './model';
+import type { Acc, Chg, NewPerson, Per, Proj, View } from './model';
 import { freeSpots, isFull, placesOn, takesPlaceByStatus } from './places';
 import { canEditCharge, chargeLock, untilWords } from './chargeEdit';
-import { planAddPerson, whyNotAdd, type AddPlan } from './addToVaquita';
+import { planAddPerson, sentWarning, whyNotAdd, type AddPlan } from './addToVaquita';
 import { pickEmblems } from './emblems';
 import { KEY_PARAM, codeFromAddress, newKeyCode, resolveTap } from './keyring';
 import { legacyPlan, parsePlans, serializePlans, onlyPending } from './plans';
@@ -20,7 +20,7 @@ import { explainProblem, type Problem, type Topic } from './problems';
 import { shareLink, shortLinksWork } from './links';
 import { GROUP_DAYS, existingGroupLink } from './groupLink';
 import QRCode from 'qrcode';
-import { LeaveGuard, Shell, useLeaveGuard } from './ui';
+import { Alert, Choice, LeaveGuard, Shell, useLeaveGuard } from './ui';
 import { ProjectBar, ProjectMenu } from './ProjectBar';
 import outputs from '../amplify_outputs.json';
 
@@ -148,6 +148,8 @@ export default function App({ signOut }: { signOut?: () => void }) {
   const [formError, setFormError] = useState('');
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);
+  // Adding a person would change the amounts while payment codes are still valid: waiting for the organizer's decision.
+  const [warnAdd, setWarnAdd] = useState<{ input: NewPerson; count: number; until?: Date } | null>(null);
   const retryRef = useRef<(() => void) | null>(null);
   // A screen with steps of its own (add person) takes the bar's "Atrás" first; it returns true when it went back inside itself.
   const interceptRef = useRef<(() => boolean) | null>(null);
@@ -384,6 +386,92 @@ export default function App({ signOut }: { signOut?: () => void }) {
 
   const inProject = !!project && !['loading', 'projects', 'new-project', 'key-tap'].includes(view.id);
 
+  /** Adds a person by hand. In a vaquita split by a total it also recalculates what everyone pays (see addToVaquita.ts). */
+  function addPerson(input: NewPerson) {
+    const tel = input.tel.replace(/\D/g, '');
+    if (tel.length !== 10) { setFormError('El teléfono debe tener 10 números.'); return; }
+    // In a vaquita with a total, one more person changes what everyone pays: only before anyone pays.
+    const first = planAddPerson(project?.vaquita ?? null, charges, Date.now(), people.filter((x) => x.projectId === project?.id && takesPlaceByStatus(x.status)).length, { force: input.force });
+    if (!first.ok) {
+      // Payment codes still valid: the organizer decides whether to recalculate anyway.
+      if (first.reason === 'sent') setWarnAdd({ input, count: first.count ?? 1, until: first.until });
+      else setFormError(whyNotAdd(first, untilWords));
+      return;
+    }
+    let refused = '';
+    let summary = '';
+    void run(async () => {
+      // Read the vaquita and its charges again: another phone may have paid or sent a code a moment ago.
+      let plan: AddPlan = first;
+      let projectRow: Schema['Project']['type'] | null = null;
+      if (project?.vaquita) {
+        const fresh = await client.models.Project.get({ id: project.id });
+        if (fresh.errors?.length || !fresh.data) throw new Error('project');
+        projectRow = fresh.data;
+        const rows = (await listAll<Schema['Charge']['type']>((o) => client.models.Charge.list(o))).filter((x) => x.projectId === project.id);
+        const inList = (await listAll<Schema['Person']['type']>((o) => client.models.Person.list(o))).filter((x) => x.projectId === project.id && takesPlaceByStatus(x.status)).length;
+        plan = planAddPerson(parseVaquita(fresh.data.vaquitaJson), rows, Date.now(), inList, { force: input.force });
+        if (!plan.ok) { refused = whyNotAdd(plan, untilWords); return; }
+      }
+      // A photo is only kept with permission (asked in the form); otherwise a drawing nobody else in the project has.
+      const emblem = input.photo
+        ? undefined
+        : input.emblem || pickEmblems(people.filter((x) => x.status !== 'RELEASED').map((x) => x.emblem ?? ''), 1)[0]?.id;
+      const r = await client.models.Person.create({
+        name: input.name.trim(),
+        tel,
+        via: 'MANUAL',
+        status: 'ENROLLED',
+        heldOn: new Date().toISOString(),
+        projectId: project?.id,
+        ...(input.photo ? { photo: input.photo, photoConsent: true } : { emblem }),
+        helpers: input.helpers.map((h) => h.tel),
+        helperNames: input.helpers.map((h) => h.name),
+        helperRels: input.helpers.map((h) => h.rel),
+        sendTo: input.sendTo || input.helpers[0]?.tel || tel, // with no helper, codes go to the person
+        consentShared: input.consentShared,
+        ...(input.self ? { self: true } : {}),
+      });
+      if (r.errors?.length || !r.data?.id) throw new Error('person');
+      if (plan.ok && plan.vaquita && projectRow && (plan.rows.length || plan.changes.length || plan.vaquita.heads !== parseVaquita(projectRow.vaquitaJson)?.heads)) {
+        const made: string[] = [];
+        try {
+          // New person's charges first, then the new amounts of the others, and the vaquita itself last.
+          if (projectRow.accountId) {
+            for (const row of plan.rows) {
+              const c = await client.models.Charge.create({
+                ...row, personId: r.data.id, personName: input.name.trim(), tel, accountId: projectRow.accountId, status: 'PENDING', projectId: projectRow.id,
+              });
+              if (c.errors?.length || !c.data?.id) throw new Error('charge');
+              made.push(c.data.id);
+            }
+          }
+          for (const ch of plan.changes) {
+            // A code that was still valid is cleared with the new amount, so the next one asked for has the right amount.
+            const u = await client.models.Charge.update({ id: ch.id, amount: ch.amount, ...(plan.resetCodes.includes(ch.id) ? { qrImage: null, qrLock: null } : {}) });
+            if (u.errors?.length) throw new Error('charge');
+          }
+          const grew = plan.vaquita.signupUntil && !plan.vaquita.closedAt ? {} : { capacity: Math.max(plan.vaquita.heads, projectRow.capacity) };
+          const p = await client.models.Project.update({ id: projectRow.id, vaquitaJson: JSON.stringify(plan.vaquita), ...grew });
+          if (p.errors?.length) throw new Error('project');
+          summary = plan.vaquita.signupUntil && !plan.vaquita.closedAt
+            ? ''
+            : ` Ahora son ${plan.vaquita.heads} y a cada quien le toca ${pesos(plan.vaquita.each)}.${plan.resetCodes.length ? ' Los códigos de pago anteriores se reemplazaron: avisa que usen el enlace nuevo.' : ''}`;
+        } catch (e) {
+          // Without its charges the person could not pay: undo what was made, so adding them can be tried again.
+          for (const id of made) await client.models.Charge.delete({ id });
+          await client.models.Person.delete({ id: r.data.id });
+          throw e;
+        }
+      }
+      await load();
+    }, () => {
+      if (refused) { setFormError(refused); return; }
+      if (input.self) land({ id: 'vaquita' }, `Listo, ya estás en la vaquita.${summary}`);
+      else land({ id: 'people' }, `Persona guardada.${summary}`);
+    });
+  }
+
   return (
     <Shell
       bar={inProject ? <ProjectBar project={project!} projects={projects} open={menu} onToggle={() => setMenu(!menu)} /> : undefined}
@@ -410,7 +498,15 @@ export default function App({ signOut }: { signOut?: () => void }) {
         />
       ) : null}
       {/* The screen stays mounted under the menu, so nothing typed is lost by opening it. */}
-      <div hidden={menu && inProject}>
+      {warnAdd ? (
+        <section className="stack">
+          <h1>Hay códigos de pago vigentes</h1>
+          <Alert>{sentWarning(warnAdd.count)}</Alert>
+          <Choice danger label="Recalcular y sumar de todos modos" hint="Reemplaza los códigos con el monto nuevo" onClick={() => { const next = { ...warnAdd.input, force: true }; setWarnAdd(null); addPerson(next); }} />
+          <Choice primary label="Mejor esperar" hint={warnAdd.until ? `Los códigos caducan ${untilWords(warnAdd.until)}` : 'Hasta que caduquen los códigos'} onClick={() => setWarnAdd(null)} />
+        </section>
+      ) : null}
+      <div hidden={(menu && inProject) || !!warnAdd}>
       <LeaveGuard guard={guard}>
         <Stage
           view={view}
@@ -436,84 +532,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
           onRetry={() => retryRef.current?.()}
           onDismiss={() => setProblem(null)}
           onInterceptBack={(fn) => { interceptRef.current = fn; }}
-          onAddPerson={(input) => {
-            const tel = input.tel.replace(/\D/g, '');
-            if (tel.length !== 10) { setFormError('El teléfono debe tener 10 números.'); return; }
-            // In a vaquita with a total, one more person changes what everyone pays: only before anyone pays.
-            const first = planAddPerson(project?.vaquita ?? null, charges, Date.now(), people.filter((x) => x.projectId === project?.id && takesPlaceByStatus(x.status)).length);
-            if (!first.ok) { setFormError(whyNotAdd(first, untilWords)); return; }
-            let refused = '';
-            let summary = '';
-            void run(async () => {
-              // Read the vaquita and its charges again: another phone may have paid or sent a code a moment ago.
-              let plan: AddPlan = first;
-              let projectRow: Schema['Project']['type'] | null = null;
-              if (project?.vaquita) {
-                const fresh = await client.models.Project.get({ id: project.id });
-                if (fresh.errors?.length || !fresh.data) throw new Error('project');
-                projectRow = fresh.data;
-                const rows = (await listAll<Schema['Charge']['type']>((o) => client.models.Charge.list(o))).filter((x) => x.projectId === project.id);
-                const inList = (await listAll<Schema['Person']['type']>((o) => client.models.Person.list(o))).filter((x) => x.projectId === project.id && takesPlaceByStatus(x.status)).length;
-                plan = planAddPerson(parseVaquita(fresh.data.vaquitaJson), rows, Date.now(), inList);
-                if (!plan.ok) { refused = whyNotAdd(plan, untilWords); return; }
-              }
-              // A photo is only kept with permission (asked in the form); otherwise a drawing nobody else in the project has.
-              const emblem = input.photo
-                ? undefined
-                : input.emblem || pickEmblems(people.filter((x) => x.status !== 'RELEASED').map((x) => x.emblem ?? ''), 1)[0]?.id;
-              const r = await client.models.Person.create({
-                name: input.name.trim(),
-                tel,
-                via: 'MANUAL',
-                status: 'ENROLLED',
-                heldOn: new Date().toISOString(),
-                projectId: project?.id,
-                ...(input.photo ? { photo: input.photo, photoConsent: true } : { emblem }),
-                helpers: input.helpers.map((h) => h.tel),
-                helperNames: input.helpers.map((h) => h.name),
-                helperRels: input.helpers.map((h) => h.rel),
-                sendTo: input.sendTo || input.helpers[0]?.tel || tel, // with no helper, codes go to the person
-                consentShared: input.consentShared,
-                ...(input.self ? { self: true } : {}),
-              });
-              if (r.errors?.length || !r.data?.id) throw new Error('person');
-              if (plan.ok && plan.vaquita && projectRow && (plan.rows.length || plan.changes.length || plan.vaquita.heads !== parseVaquita(projectRow.vaquitaJson)?.heads)) {
-                const made: string[] = [];
-                try {
-                  // New person's charges first, then the new amounts of the others, and the vaquita itself last.
-                  if (projectRow.accountId) {
-                    for (const row of plan.rows) {
-                      const c = await client.models.Charge.create({
-                        ...row, personId: r.data.id, personName: input.name.trim(), tel, accountId: projectRow.accountId, status: 'PENDING', projectId: projectRow.id,
-                      });
-                      if (c.errors?.length || !c.data?.id) throw new Error('charge');
-                      made.push(c.data.id);
-                    }
-                  }
-                  for (const ch of plan.changes) {
-                    const u = await client.models.Charge.update({ id: ch.id, amount: ch.amount });
-                    if (u.errors?.length) throw new Error('charge');
-                  }
-                  const grew = plan.vaquita.signupUntil && !plan.vaquita.closedAt ? {} : { capacity: Math.max(plan.vaquita.heads, projectRow.capacity) };
-                  const p = await client.models.Project.update({ id: projectRow.id, vaquitaJson: JSON.stringify(plan.vaquita), ...grew });
-                  if (p.errors?.length) throw new Error('project');
-                  summary = plan.vaquita.signupUntil && !plan.vaquita.closedAt
-                    ? ''
-                    : ` Ahora son ${plan.vaquita.heads} y a cada quien le toca ${pesos(plan.vaquita.each)}.`;
-                } catch (e) {
-                  // Without its charges the person could not pay: undo what was made, so adding them can be tried again.
-                  for (const id of made) await client.models.Charge.delete({ id });
-                  await client.models.Person.delete({ id: r.data.id });
-                  throw e;
-                }
-              }
-              await load();
-            }, () => {
-              if (refused) { setFormError(refused); return; }
-              if (input.self) land({ id: 'vaquita' }, `Listo, ya estás en la vaquita.${summary}`);
-              else land({ id: 'people' }, `Persona guardada.${summary}`);
-            });
-          }}
+          onAddPerson={addPerson}
           onAddAccount={(input) => {
             let newAccountId = '';
             const clabe = input.clabe.replace(/\D/g, '');
