@@ -72,6 +72,22 @@ test('while the signup is open the person is just counted later; a vaquita close
   assert.equal(first.vaquita?.closedAt, '2026-12-06T17:00:00Z');
 });
 
+test('a vaquita with free places: the new person takes one and nothing changes', () => {
+  const v = built({ name: 'Cena', heads: 6, mode: 'ONCE', total: 1080 });
+  const plan = planAddPerson(v, [charge('c1', 'a', 180), charge('c2', 'b', 180)], NOW, 2);
+  assert.ok(plan.ok);
+  assert.equal(plan.vaquita?.heads, 6);
+  assert.deepEqual(plan.changes, []);
+  assert.deepEqual(plan.rows.map((r) => r.amount), [180]);
+  // Even after a payment: the amounts do not move, so it is allowed.
+  const paid = planAddPerson(v, [charge('c1', 'a', 180, { status: 'PAID' })], NOW, 1);
+  assert.equal(paid.ok, true);
+  // When the places are full, one more changes everything.
+  const full = planAddPerson(v, [charge('c1', 'a', 180)], NOW, 6);
+  assert.ok(full.ok);
+  assert.equal(full.vaquita?.heads, 7);
+});
+
 test('not a vaquita: nothing to recalculate', () => {
   assert.deepEqual(planAddPerson(null, [], NOW), { ok: true, vaquita: null, changes: [], rows: [] });
 });

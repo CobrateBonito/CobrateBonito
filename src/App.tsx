@@ -439,7 +439,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
             const tel = input.tel.replace(/\D/g, '');
             if (tel.length !== 10) { setFormError('El teléfono debe tener 10 números.'); return; }
             // In a vaquita with a total, one more person changes what everyone pays: only before anyone pays.
-            const first = planAddPerson(project?.vaquita ?? null, charges, Date.now());
+            const first = planAddPerson(project?.vaquita ?? null, charges, Date.now(), people.filter((x) => x.projectId === project?.id && takesPlaceByStatus(x.status)).length);
             if (!first.ok) { setFormError(whyNotAdd(first, untilWords)); return; }
             let refused = '';
             let summary = '';
@@ -452,7 +452,8 @@ export default function App({ signOut }: { signOut?: () => void }) {
                 if (fresh.errors?.length || !fresh.data) throw new Error('project');
                 projectRow = fresh.data;
                 const rows = (await listAll<Schema['Charge']['type']>((o) => client.models.Charge.list(o))).filter((x) => x.projectId === project.id);
-                plan = planAddPerson(parseVaquita(fresh.data.vaquitaJson), rows, Date.now());
+                const inList = (await listAll<Schema['Person']['type']>((o) => client.models.Person.list(o))).filter((x) => x.projectId === project.id && takesPlaceByStatus(x.status)).length;
+                plan = planAddPerson(parseVaquita(fresh.data.vaquitaJson), rows, Date.now(), inList);
                 if (!plan.ok) { refused = whyNotAdd(plan, untilWords); return; }
               }
               // A photo is only kept with permission (asked in the form); otherwise a drawing nobody else in the project has.

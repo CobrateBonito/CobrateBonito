@@ -28,11 +28,15 @@ export type AddPlan =
   }
   | { ok: false; reason: 'paid' | 'sent' | 'full' | 'cannot'; until?: Date };
 
-export function planAddPerson(v: Vaquita | null, charges: VaquitaCharge[], now: number): AddPlan {
+/** `enrolled`: how many people already hold a place, before this one. */
+export function planAddPerson(v: Vaquita | null, charges: VaquitaCharge[], now: number, enrolled = v?.heads ?? 0): AddPlan {
   if (!v) return { ok: true, vaquita: null, changes: [], rows: [] };
   // While the list is open (or its time just ended) nobody has charges yet: the person is counted when it closes.
   const state = signupState(v, now);
   if (state === 'open' || state === 'due') return { ok: true, vaquita: v, changes: [], rows: [] };
+
+  // A vaquita made for N people with places still free: the new person takes one, and nobody's amount changes.
+  if (enrolled < v.heads) return { ok: true, vaquita: v, changes: [], rows: chargeRows(v, todayMx(now)) };
 
   const heads = v.heads + 1;
   if (heads > MAX_HEADS) return { ok: false, reason: 'full' };
