@@ -1,6 +1,7 @@
 import { a, defineData, type ClientSchema } from '@aws-amplify/backend';
 import { pey } from '../functions/pey/resource';
 import { peyWebhook } from '../functions/pey-webhook/resource';
+import { closeSignup } from '../functions/close-signup/resource';
 import { register } from '../functions/register/resource';
 import { share } from '../functions/share/resource';
 
@@ -126,7 +127,7 @@ const schema = a
       .authorization((allow) => [allow.authenticated()])
       .handler(a.handler.function(pey)),
   })
-  .authorization((allow) => [allow.resource(pey), allow.resource(peyWebhook), allow.resource(register), allow.resource(share)]);
+  .authorization((allow) => [allow.resource(pey), allow.resource(peyWebhook), allow.resource(register), allow.resource(share), allow.resource(closeSignup)]);
 
 export type Schema = ClientSchema<typeof schema>;
 

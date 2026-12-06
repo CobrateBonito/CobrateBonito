@@ -56,6 +56,9 @@ export function shortLinksWork(origin: string, doFetch: typeof fetch = fetch, fr
 }
 
 /** Message that goes with the signup link (WhatsApp, share sheet, copy). */
+/** The page a friend opens to sign up (the QR holds this address). */
+export const signupLink = (token: string) => `${location.origin}/?i=${token}`;
+
 export const signupMessage = (projectName: string) =>
   `Hola. Te comparto el enlace para inscribirte${projectName ? ` a ${projectName}` : ''}. Se hace desde tu celular en unos minutos.`;
 

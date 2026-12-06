@@ -16,6 +16,13 @@ export type Vaquita = {
   periods?: number;
   /** First due date, YYYY-MM-DD. */
   start?: string;
+  /**
+   * Open signup: the time (ISO) when the list closes. Until then nobody is charged and the number of people
+   * is unknown (`heads` is 0); at that time the total is split between whoever signed up.
+   */
+  signupUntil?: string;
+  /** ISO time the signup list was closed and the split was made. */
+  closedAt?: string;
 };
 
 export type JoinInput = { name: string; tel: string; accept: boolean };
@@ -47,6 +54,107 @@ export function splitTotal(total: number, heads: number): { each: number; last: 
   return { each, last, equation: `${pesos(total)} ÷ ${heads} = ${pesos(each)}` };
 }
 
+function tandaError(input: { cadence?: Cadence; periods?: number; start?: string }): string {
+  if (input.cadence !== 'WEEKLY' && input.cadence !== 'BIWEEKLY' && input.cadence !== 'MONTHLY') return 'Elige cada cuánto se paga.';
+  if (!Number.isInteger(input.periods) || (input.periods ?? 0) < 2 || (input.periods ?? 0) > 52) return 'Una tanda tiene al menos dos pagos.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.start ?? '')) return 'Elige el primer día de pago.';
+  return '';
+}
+
+/** Most people an open signup can hold: the same ceiling as a vaquita with a fixed head count. */
+export const MAX_HEADS = 100;
+
+/**
+ * A vaquita whose people are not known yet: there is a total and a time limit, and whoever signs up before
+ * the limit shares it. Nobody is charged until `finishSignup` closes the list.
+ */
+export function buildOpenVaquita(input: {
+  name: string;
+  total: number;
+  until: string;
+  mode: VaquitaMode;
+  cadence?: Cadence;
+  periods?: number;
+  start?: string;
+}): { ok: true; vaquita: Vaquita } | { ok: false; error: string } {
+  const name = input.name.trim().replace(/\s+/g, ' ');
+  if (name.length < 2) return { ok: false, error: 'Escribe el nombre de la vaquita.' };
+  if (!(input.total > 0)) return { ok: false, error: 'Escribe el total a repartir.' };
+  if (!Number.isFinite(Date.parse(input.until))) return { ok: false, error: 'Elige cuánto tiempo hay para apuntarse.' };
+  if (input.mode === 'TANDA') {
+    const bad = tandaError(input);
+    if (bad) return { ok: false, error: bad };
+  }
+  return {
+    ok: true,
+    vaquita: {
+      name,
+      mode: input.mode,
+      each: 0,
+      heads: 0,
+      total: input.total,
+      cadence: input.mode === 'TANDA' ? input.cadence : undefined,
+      periods: input.mode === 'TANDA' ? input.periods : 1,
+      start: input.mode === 'TANDA' ? input.start : undefined,
+      signupUntil: input.until,
+    },
+  };
+}
+
+export type SignupState = 'none' | 'open' | 'due' | 'closed';
+
+/** none: a vaquita with fixed people. open: still taking names. due: the time is up but the split was not made yet. closed: done. */
+export function signupState(v: Vaquita | null | undefined, now: number): SignupState {
+  if (!v?.signupUntil) return 'none';
+  if (v.closedAt) return 'closed';
+  return now < Date.parse(v.signupUntil) ? 'open' : 'due';
+}
+
+/** The split once the list is closed: the total between whoever signed up. Null when it cannot be split. */
+export function finishSignup(v: Vaquita, joined: number, now: number): Vaquita | null {
+  const closedAt = new Date(now).toISOString();
+  if (joined < 1) return { ...v, heads: 0, each: 0, closedAt };
+  const built = buildVaquita({ name: v.name, heads: joined, mode: v.mode, total: v.total, cadence: v.cadence, periods: v.periods, start: v.start });
+  return built.ok ? { ...built.vaquita, signupUntil: v.signupUntil, closedAt } : null;
+}
+
+const MX = 'America/Mexico_City';
+
+/** Today in Mexico City, YYYY-MM-DD: the server runs in UTC, and a due date must not be tomorrow's. */
+export function todayMx(now: number): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: MX, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+/** "8 de diciembre, 18:00", in Mexico City time. */
+export function whenLabel(iso: string): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return '';
+  const day = new Intl.DateTimeFormat('es-MX', { timeZone: MX, day: 'numeric', month: 'long' }).format(t);
+  const hour = new Intl.DateTimeFormat('es-MX', { timeZone: MX, hour: '2-digit', minute: '2-digit', hour12: false }).format(t);
+  return `${day}, ${hour}`;
+}
+
+/** Time left: "35 min", "2 h 10 min", "3 días". */
+export function timeLeft(iso: string, now: number): string {
+  const ms = Date.parse(iso) - now;
+  if (!(ms > 0)) return 'ya terminó';
+  const min = Math.ceil(ms / 60000);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
+  const d = Math.floor(h / 24);
+  return h % 24 ? `${d} ${d === 1 ? 'día' : 'días'} ${h % 24} h` : `${d} ${d === 1 ? 'día' : 'días'}`;
+}
+
+/** The pending charges one person gets: one per payment. */
+export function chargeRows(v: Vaquita, today: string) {
+  const dates = schedule(v, today);
+  const amounts = installments(v);
+  return dates.map((dueOn, i) => ({
+    concept: v.name, amount: amounts[i], month: dueOn.slice(0, 7), dueOn, period: i + 1, confirmsPlace: i === 0,
+  }));
+}
+
 export function buildVaquita(input: {
   name: string;
   heads: number;
@@ -69,9 +177,8 @@ export function buildVaquita(input: {
   }
   if (!(each > 0)) return { ok: false, error: 'Escribe cuánto paga cada persona.' };
   if (input.mode === 'TANDA') {
-    if (input.cadence !== 'WEEKLY' && input.cadence !== 'BIWEEKLY' && input.cadence !== 'MONTHLY') return { ok: false, error: 'Elige cada cuánto se paga.' };
-    if (!Number.isInteger(input.periods) || (input.periods ?? 0) < 2 || (input.periods ?? 0) > 52) return { ok: false, error: 'Una tanda tiene al menos dos pagos.' };
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.start ?? '')) return { ok: false, error: 'Elige el primer día de pago.' };
+    const bad = tandaError(input);
+    if (bad) return { ok: false, error: bad };
     // The total is split between people first, then each person's share between the payments.
     if (total != null && total > 0) each = Math.round((each * 100) / (input.periods as number)) / 100;
     if (!(each > 0)) return { ok: false, error: 'El total no alcanza para repartirlo en esos pagos.' };
@@ -93,6 +200,7 @@ export function buildVaquita(input: {
 
 /** What one person pays in each payment. The last one carries the leftover cents, so the payments add up to their share. */
 export function installments(v: Vaquita): number[] {
+  if (v.heads < 1) return [];
   const n = v.mode === 'ONCE' ? 1 : (v.periods ?? 1);
   const out = Array<number>(n).fill(v.each);
   if (v.total && n > 1) {
@@ -114,6 +222,19 @@ export function parseVaquita(json: string | null | undefined): Vaquita | null {
   if (!json) return null;
   try {
     const raw = JSON.parse(json) as Partial<Vaquita>;
+    if (typeof raw.signupUntil === 'string') {
+      const mode = raw.mode === 'TANDA' ? 'TANDA' : 'ONCE';
+      const common = { name: String(raw.name ?? ''), mode: mode as VaquitaMode, cadence: raw.cadence, periods: raw.periods, start: raw.start };
+      if (!raw.closedAt) {
+        const open = buildOpenVaquita({ ...common, total: Number(raw.total), until: raw.signupUntil });
+        return open.ok ? open.vaquita : null;
+      }
+      if (!(Number(raw.heads) >= 1)) {
+        // Closed with nobody signed up: kept so the organizer sees what happened.
+        const empty = buildOpenVaquita({ ...common, total: Number(raw.total), until: raw.signupUntil });
+        return empty.ok ? { ...empty.vaquita, closedAt: raw.closedAt } : null;
+      }
+    }
     const built = buildVaquita({
       name: String(raw.name ?? ''),
       heads: Number(raw.heads),
@@ -124,7 +245,8 @@ export function parseVaquita(json: string | null | undefined): Vaquita | null {
       periods: raw.periods,
       start: raw.start,
     });
-    return built.ok ? built.vaquita : null;
+    if (!built.ok) return null;
+    return typeof raw.signupUntil === 'string' ? { ...built.vaquita, signupUntil: raw.signupUntil, closedAt: raw.closedAt } : built.vaquita;
   } catch {
     return null;
   }
@@ -149,6 +271,8 @@ export function schedule(v: Vaquita, today = '2026-01-01'): string[] {
 }
 
 export function scheduleLabel(v: Vaquita): string {
+  if (v.signupUntil && !v.closedAt) return 'Se reparte entre quienes se apunten';
+  if (v.signupUntil && v.heads < 1) return 'Nadie se apuntó';
   if (v.mode === 'ONCE') return `Un solo pago de ${pesos(v.each)}`;
   const when = v.cadence === 'WEEKLY' ? 'cada semana' : v.cadence === 'BIWEEKLY' ? 'cada dos semanas' : 'cada mes';
   return `${v.periods} pagos de ${pesos(v.each)}, ${when}`;
@@ -198,19 +322,19 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 import { characterSvg } from './characters.ts';
 
-export type GroupRow = { name: string; amount: number; paid: boolean; payUrl: string };
+export type GroupRow = { name: string; amount: number; paid: boolean; payUrl: string; waiting?: boolean };
 
 /** Public group page. Lists who paid. Never includes a CLABE or account number. */
-export function groupPageHtml(opts: { title: string; rows: GroupRow[]; style: string; font: string }): string {
+export function groupPageHtml(opts: { title: string; rows: GroupRow[]; style: string; font: string; note?: string }): string {
   const everyonePaid = opts.rows.length > 0 && opts.rows.every((r) => r.paid);
   const rows = opts.rows.map((r) => (
     `<li class="row"><span>${esc(r.name)}</span>` +
     (r.paid
       ? `<span class="pill paid">Pagado</span>`
-      : `<a class="pill wait" href="${esc(r.payUrl)}">Pendiente</a>`) +
+      : `<a class="pill wait" href="${esc(r.payUrl)}">${r.waiting ? 'Apuntado' : 'Pendiente'}</a>`) +
     `</li>`
   )).join('');
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${opts.font}<title>${esc(opts.title)}</title><style>${opts.style}</style></head><body><main><section class="stage${everyonePaid ? ' done' : ''}">${characterSvg(everyonePaid ? 'millonario' : 'cobrador')}</section><p class="kicker">La vaquita</p><h1>${esc(opts.title)}</h1><ul class="rows">${rows}</ul><p class="soft">Cada quien paga desde su propio enlace. Aquí no aparece ninguna cuenta bancaria.</p></main></body></html>`;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${opts.font}<title>${esc(opts.title)}</title><style>${opts.style}</style></head><body><main><section class="stage${everyonePaid ? ' done' : ''}">${characterSvg(everyonePaid ? 'millonario' : 'cobrador')}</section><p class="kicker">La vaquita</p><h1>${esc(opts.title)}</h1>${opts.note ? `<p class="ok">${esc(opts.note)}</p>` : ''}<ul class="rows">${rows}</ul><p class="soft">Cada quien paga desde su propio enlace. Aquí no aparece ninguna cuenta bancaria.</p></main></body></html>`;
 }
 
 export type PayLink = 'ok' | 'share-dead' | 'qr-dead';

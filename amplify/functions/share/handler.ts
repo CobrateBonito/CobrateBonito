@@ -6,7 +6,7 @@ import { env } from '$amplify/env/share';
 import type { Schema } from '../../data/resource';
 import { SHARE_MARK, isProbe, parseShareRequest } from '../../../src/links';
 import { listAll } from '../../../src/listAll';
-import { QR_EXPIRED_COPY, groupPageHtml, payLinkState, pesos } from '../../../src/vaquita';
+import { QR_EXPIRED_COPY, groupPageHtml, parseVaquita, payLinkState, pesos, signupState, whenLabel } from '../../../src/vaquita';
 import { isAllowed, isPeyId } from '../pey/allowed';
 import {
   PUSH_PER_HOUR, currentPeriodCharge, ensurePersonalQr, isPushNotice, missLimited, personalPayHtml, peyPushBody, phoneHint,
@@ -170,6 +170,12 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
       const charges = (await listAll<Schema['Charge']['type']>((o) => client.models.Charge.list(o)))
         .filter((c) => c.projectId === row.projectId);
       const who = event.queryStringParameters?.who ?? '';
+      // An open signup has no charges until it closes: the pages say so instead of "unavailable".
+      const proj = await client.models.Project.get({ id: row.projectId });
+      const vq = parseVaquita(proj.data?.vaquitaJson);
+      const signup = signupState(vq, Date.now());
+      const collecting = signup === 'open' || signup === 'due';
+      const untilLabel = vq?.signupUntil ? whenLabel(vq.signupUntil) : '';
       const origin = row.base && BASE.test(row.base) ? row.base : `https://${event.requestContext.domainName}`;
       const linkFor = (id: string) => `${origin}/p/${token}?who=${encodeURIComponent(id)}`;
       if (who) {
@@ -196,6 +202,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
           if (now && pending) notice = await sendPush(client, now, person.tel, pending.accountId);
           return redirect(`?who=${encodeURIComponent(who)}&notice=${notice}`);
         }
+        const waiting = collecting && !mineRaw.length ? { untilLabel, closed: signup === 'due', total: vq?.total } : undefined;
         const page = !mineRaw.length
           ? { kind: 'unavailable' as const }
           : pending
@@ -204,7 +211,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
         const noticeAsked = event.queryStringParameters?.notice;
         const canAsk = page.kind === 'qr' && !!pending && !!(await activeAccount(client, pending.accountId));
         return html(200, personalPayHtml({
-          name: person.name, title: row.title, page, pesos, style: STYLE, font: FONT, amount: now?.amount ?? mineRaw[0]?.amount, dueOn: now?.dueOn,
+          name: person.name, title: row.title, page, pesos, style: STYLE, font: FONT, amount: now?.amount ?? mineRaw[0]?.amount, dueOn: now?.dueOn, waiting,
           push: canAsk ? { phone: phoneHint(person.tel), notice: isPushNotice(noticeAsked) ? noticeAsked : undefined } : undefined,
         }));
       }
@@ -212,9 +219,10 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
         title: row.title,
         style: STYLE,
         font: FONT,
+        note: signup === 'open' ? `Inscripción abierta hasta el ${untilLabel}. Toca tu nombre cuando cierre.` : signup === 'due' ? 'La lista ya cerró. Estamos repartiendo la cuenta.' : undefined,
         rows: people.map((p) => {
           const mine = charges.filter((c) => c.personId === p.id);
-          return { name: p.name, amount: mine[0]?.amount ?? 0, paid: mine.length > 0 && mine.every((c) => c.status === 'PAID'), payUrl: linkFor(p.id) };
+          return { name: p.name, amount: mine[0]?.amount ?? 0, paid: mine.length > 0 && mine.every((c) => c.status === 'PAID'), payUrl: linkFor(p.id), waiting: collecting && !mine.length };
         }),
       }));
     }

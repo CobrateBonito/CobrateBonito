@@ -128,6 +128,7 @@ function start(): View {
     case 'key-tap-unknown': return { id: 'key-tap', kind: 'unknown' };
     case 'places-settings': return { id: 'places-settings' };
     case 'vaquita': return { id: 'vaquita' };
+    case 'vaquita-open': return { id: 'vaquita' };
     case 'group': return { id: 'group' };
     default: return { id: 'home' };
   }
@@ -163,6 +164,9 @@ if (first.startsWith('signup') || first === 'join') {
   }) as typeof window.fetch;
 }
 
+// An open signup, still taking names for another hour and a half.
+const openProject: Proj = { ...project, vaquita: { name: 'Pizzas del viernes', mode: 'ONCE', each: 0, heads: 0, total: 1080, signupUntil: new Date(Date.now() + 5_400_000).toISOString() } };
+
 function Demo() {
   const [view, setView] = useState<View>(start());
   const noop = () => {};
@@ -181,7 +185,7 @@ function Demo() {
         accounts={empty ? [] : accounts}
         people={empty ? [] : people}
         charges={empty ? [] : charges}
-        project={empty ? null : project}
+        project={empty ? null : first === 'vaquita-open' ? openProject : project}
         projects={empty ? [] : projects}
         totals={empty ? {} : totals}
         onPickProject={noop}
@@ -199,6 +203,7 @@ function Demo() {
         onSavePicture={noop}
         onSaveProject={noop}
         onDeleteAccount={noop}
+        onCloseSignup={noop}
         onShareLink={async ({ image }) => { console.log('SHARE_SIZE', image.length); return 'https://demo.invalid/?t=demo-demo-demo-demo-demo-demo'; }}
         onGroupLink={async () => 'https://demo.invalid/?t=demo-demo-demo-demo-demo-demo'}
         onToggleOpen={noop}

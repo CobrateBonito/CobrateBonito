@@ -8,14 +8,14 @@ import { fmtTel } from './payers';
 import { emblemOf } from './emblems';
 import { MAX_PLANS, cycleEnd, cycleStart, duePlans, type Plan } from './plans';
 import { Alert, Avatar, WhoLine, Choice, Field, IcoCash, IcoCheck, IcoPeople, IcoPhone, IcoQr, IcoClock, Status } from './ui';
-import { signupMessage, whatsappShareUrl } from './links';
+import { signupLink, signupMessage, whatsappShareUrl } from './links';
 import {
   confirmedCount, freeSpots, isFull, occupied, placeState, placesOn, type PlaceState,
 } from './places';
 
 const busyLabel = 'Un momento…';
 
-export const signupLink = (token: string) => `${location.origin}/?i=${token}`;
+export { signupLink } from './links';
 
 const WORDS: Record<PlaceState, { kind: Kind; text: string }> = {
   confirmed: { kind: 'paid', text: 'Lugar confirmado' },
@@ -200,10 +200,10 @@ export function RegQr({ project, busy, onView, onToggleOpen, onRotateToken }: St
 
   return (
     <section className="stack">
-      <h1>Código para inscribir</h1>
+      <h1>Código para apuntarse</h1>
       <p className="who-line">{project.name || 'Mi proyecto'}</p>
-      {failed ? <Alert>No se pudo hacer el código. Intenta de nuevo.</Alert> : img ? <img className="shot" alt="Código QR para inscribirse al taller" src={img} /> : null}
-      <p className="lead">Quien lo escanee se inscribe a este proyecto. Tú apruebas antes de cobrar.</p>
+      {failed ? <Alert>No se pudo hacer el código. Intenta de nuevo.</Alert> : img ? <img className="shot" alt="Código QR para apuntarse a la vaquita" src={img} /> : null}
+      <p className="lead">Quien lo escanee se apunta a esta vaquita.</p>
       <div className="linkbox">
         <p><strong>O manda este enlace:</strong></p>
         <p className="link-text">{link}</p>
