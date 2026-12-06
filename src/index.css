@@ -204,6 +204,12 @@ input::placeholder { color: #6E6A75; opacity: 1; font-weight: 500; }
 
 .ask { margin: var(--space-2) 0 0; font-size: 1.15rem; line-height: 1.25; font-weight: 600; }
 .avatar { flex: none; width: 48px; height: 48px; border: 2px solid var(--dark); border-radius: 50%; object-fit: cover; display: inline-grid; place-items: center; background: var(--pink); font-size: 1.6rem; line-height: 1; }
+.emblem-mark { flex: none; display: inline-grid; place-items: center; border: 2px solid var(--dark); border-radius: 50%; overflow: hidden; }
+.emblem-mark.sq { border-radius: 24%; }
+.emblem-mark.emoji { background: var(--pink); }
+.emblem-mark img { width: 86%; height: 86%; object-fit: contain; }
+.emblem-mark.avatar { width: 48px; height: 48px; padding: 0; }
+.emblem-mark.emblem-big { width: 4.2rem; height: 4.2rem; border-width: 3px; }
 .avatar.initial { background: var(--yellow); font-size: 1.25rem; font-weight: 800; }
 .who-with { display: flex; align-items: center; gap: var(--space-3); }
 .emblems { display: grid; gap: var(--space-3); }

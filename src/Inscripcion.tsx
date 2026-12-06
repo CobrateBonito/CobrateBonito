@@ -5,6 +5,7 @@
 // "add person" flow (see pickers.tsx), so both ask the same things in the same way.
 import { useEffect, useState, type FormEvent } from 'react';
 import { emblemOf } from './emblems';
+import { EmblemMark } from './EmblemMark';
 import { money, type Helper } from './model';
 import { pesos } from './vaquita';
 import { digits, fmtTel, payProblem, type PayMode } from './payers';
@@ -51,6 +52,11 @@ export default function Inscripcion({ token, registerUrl, initial }: {
   const picture = usePicture(info?.taken ?? [], setError, { emblem: initial?.emblem, pic: initial?.pic });
   const pay = usePayers({ mode: initial?.pay as PayMode | undefined, helpers: initial?.helpers });
   const sendTel = pay.sendTel(digits(tel));
+
+  // A vaquita signup offers a few free characters to choose from, the first time it shows.
+  useEffect(() => {
+    if (info?.vaquita && !picture.emblem && !picture.offered.length) picture.offer(info.taken ?? []);
+  }, [info]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadInfo = () =>
     fetch(`${registerUrl}?token=${encodeURIComponent(token)}`)
@@ -102,7 +108,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
         picture.setPic('pick');
         picture.offer(fresh.taken ?? []);
         setStep(2);
-        setError('Esa imagen ya la eligió otra persona. Elige otra.');
+        setError('Ese personaje ya lo eligió otra persona. Elige otro.');
         return;
       }
       setDone((j.status as Done | undefined) ?? 'error');
@@ -182,6 +188,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
       e.preventDefault();
       if (name.trim().length < 2) { setError('Escribe tu nombre.'); return; }
       if (digits(tel).length !== 10) { setError('Tu WhatsApp debe tener 10 números.'); return; }
+      if (!picture.emblem) { setError('Elige tu personaje.'); return; }
       if (!accept) { setError('Marca la casilla para aceptar el monto y cómo se paga.'); return; }
       void send();
     };
@@ -211,6 +218,19 @@ export default function Inscripcion({ token, registerUrl, initial }: {
           ) : <p className="hint">Todavía no hay nadie apuntado. Serás la primera persona.</p>}
           {error ? <Alert>{error}</Alert> : null}
           <Field label="Tu nombre"><input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required /></Field>
+          <h2 className="ask">Elige tu personaje</h2>
+          <p className="hint">Es tu identificador en la lista y en tu llavero. Nadie más tendrá el mismo.</p>
+          {picture.offered.length ? (
+            <div className="emblems">
+              {picture.offered.map((e) => (
+                <button key={e.id} type="button" className={`emblem-btn${picture.emblem === e.id ? ' on' : ''}`} aria-pressed={picture.emblem === e.id} onClick={() => { picture.setEmblem(e.id); setError(''); }}>
+                  <EmblemMark emblem={e} className="emblem-big" />
+                  <span>{e.name}</span>
+                </button>
+              ))}
+            </div>
+          ) : <p className="hint">Ya no quedan personajes libres; te asignaremos uno.</p>}
+          {picture.offered.length ? <Choice icon={<IcoClock />} label="Ver otros" onClick={() => { picture.setEmblem(''); picture.offer(info?.taken ?? []); }} /> : null}
           <Field label="Tu WhatsApp (10 números)"><input value={tel} onChange={(e) => setTel(e.target.value)} inputMode="numeric" autoComplete="tel" required /></Field>
           <label className="check">
             <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} />

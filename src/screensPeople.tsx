@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { StageProps } from './screens';
 import { chargeKind, money, pageOf, type Chg, type Per } from './model';
 import { emblemOf } from './emblems';
+import { EmblemMark } from './EmblemMark';
 import { destinations } from './comprobante';
 import { digits, fmtTel, helperGaps, helpersOf, payProblem } from './payers';
 import { PayersFields, PictureStep, SendToChoice, usePayers, usePicture } from './pickers';
@@ -129,7 +130,7 @@ export function PersonEditPicture({ people, personId, busy, formError, onSavePic
       <section className="stack">
         <WhoLine name={person.name} person={person} />
         <h1>¿Usar esta imagen?</h1>
-        {pic.photo ? <img className="shot" alt={`Foto de ${person.name}`} src={pic.photo} /> : e ? <p className="lead"><span aria-hidden="true">{e.glyph}</span> {e.name}</p> : null}
+        {pic.photo ? <img className="shot" alt={`Foto de ${person.name}`} src={pic.photo} /> : e ? <p className="lead"><EmblemMark emblem={e} className="emblem-big" /> {e.name}</p> : null}
         <p className="hint">Después de que tenga llavero ya no se podrá cambiar.</p>
         {formError || error ? <Alert>{formError || error}</Alert> : null}
         <Choice primary icon={<IcoCheck />} label={busy ? busyLabel : 'Guardar esta imagen'} onClick={() => onSavePicture(person.id, pic.photo ? { photo: pic.photo } : { emblem: pic.emblem })} />

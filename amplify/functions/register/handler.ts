@@ -6,7 +6,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/register';
 import type { Schema } from '../../data/resource';
 import { TEL10, overflowIds, takesPlaceByStatus } from '../../../src/places';
-import { isEmblemId } from '../../../src/emblems';
+import { isEmblemId, pickEmblems } from '../../../src/emblems';
 import { legacyPlan, parsePlans } from '../../../src/plans';
 import { listAll } from '../../../src/listAll';
 import { acceptJoin, chargeRows, fullEquation, parseVaquita, scheduleLabel, signupState, todayMx, whenLabel } from '../../../src/vaquita';
@@ -136,7 +136,9 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
 
     // Identifier: a picture from the bank (unique) or their own photo (only with consent, small JPEG).
     const photo = typeof body.photo === 'string' && body.photo.startsWith('data:image/jpeg;base64,') && /^[A-Za-z0-9+/=]+$/.test(body.photo.slice(23)) && body.photo.length <= 120_000 ? body.photo : '';
-    const emblem = isEmblemId(body.emblem) ? body.emblem : '';
+    let emblem = isEmblemId(body.emblem) ? body.emblem : '';
+    // A vaquita signup that did not pick a character gets a free one, so nobody is left without an identifier.
+    if (joining && !photo && !emblem) emblem = pickEmblems(taken, 1)[0]?.id ?? '';
     if (!joining && (photo ? body.photoConsent !== true : !emblem)) return json(200, { status: 'invalid' });
 
     const now = new Date().toISOString();
@@ -168,7 +170,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
       }
       return json(200, { status: 'already' });
     }
-    if (!photo && taken.includes(emblem)) return json(200, { status: 'taken' });
+    if (!photo && emblem && taken.includes(emblem)) return json(200, { status: 'taken' });
 
     const created = await client.models.Person.create({
       name,
@@ -189,7 +191,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     const me = must(created, 'guardar inscripción');
 
     // Two signups can pick the same picture at once: the earlier one keeps it, the later one is removed and asked again.
-    if (!photo) {
+    if (!photo && emblem) {
       const same = (await everyPerson(client))
         .filter((p) => inProject(p) && p.status !== 'RELEASED' && p.emblem === emblem)
         .sort((a, b) => (a.regAt ?? '').localeCompare(b.regAt ?? '') || a.id.localeCompare(b.id));
