@@ -336,7 +336,7 @@ export function VaquitaBoard(p: StageProps) {
           <div key={p.id} className="person">
             <span className="person-name">{p.name}{p.self ? ' (tú)' : ''}</span>
             <Status kind={paid ? 'paid' : 'wait'}>{paid ? 'Pagado' : 'Pendiente'}</Status>
-            {paid || !groupLink || p.self ? null : <a className="link-btn" href={whatsappUrl(p.tel, text)}>Recordar por WhatsApp</a>}
+            {paid || !groupLink || p.self ? null : <a className="link-btn" href={whatsappUrl(p.tel, text)} target="_blank" rel="noopener noreferrer">Recordar por WhatsApp</a>}
             {p.self ? (() => {
               // Your own share is marked by hand: it never goes through CoDi.
               const mineRows = [...rows].sort((a, b) => (a.period ?? 1) - (b.period ?? 1));
@@ -355,9 +355,9 @@ export function VaquitaBoard(p: StageProps) {
       <LinkState link={groupLink} failed={failed} />
       {groupLink ? (
         <>
-          <a className="choice primary" href={whatsappShareUrl(`Paga tu parte de ${v?.name || 'la vaquita'}: toca tu nombre. ${groupLink}`)}>Pegar en el grupo</a>
+          <a className="choice primary" href={whatsappShareUrl(`Paga tu parte de ${v?.name || 'la vaquita'}: toca tu nombre. ${groupLink}`)} target="_blank" rel="noopener noreferrer">Pegar en el grupo</a>
           <Choice label="Mostrar QR" hint="El QR de esta página, no el del banco" onClick={() => onView({ id: 'group' })} />
-          <a className="choice" href={whatsappShareUrl(allText)}>Recordar a todos</a>
+          <a className="choice" href={whatsappShareUrl(allText)} target="_blank" rel="noopener noreferrer">Recordar a todos</a>
         </>
       ) : null}
       {people.some((x) => x.self) ? null : <Choice label="Sumarme a la vaquita" hint="Si tú también aportas" onClick={() => onView({ id: 'join-self' })} />}
@@ -393,7 +393,7 @@ export function GroupQr(p: StageProps) {
           </div>
         );
       })}
-      {link ? <a className="choice primary" href={whatsappShareUrl(`Mira quién falta en ${v?.name || 'la vaquita'}. ${link}`)}>Pegar en el grupo</a> : null}
+      {link ? <a className="choice primary" href={whatsappShareUrl(`Mira quién falta en ${v?.name || 'la vaquita'}. ${link}`)} target="_blank" rel="noopener noreferrer">Pegar en el grupo</a> : null}
     </section>
   );
 }

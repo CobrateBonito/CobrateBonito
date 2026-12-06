@@ -199,7 +199,7 @@ export function KeyringDetail(p: StageProps & { personId: string }) {
             const due = charges.find((c) => c.personId === person.id && c.status !== 'PAID');
             if (due) onView({ id: 'charge', chargeId: due.id });
           }} />
-          {groupLink ? <a className="choice" href={whatsappUrl(person.tel, remindOne(project?.vaquita?.name || project?.name || 'la vaquita', charges.find((c) => c.personId === person.id && c.status !== 'PAID')?.amount ?? 0, personalLink(groupLink, person.id)))}>Recordar</a> : null}
+          {groupLink ? <a className="choice" href={whatsappUrl(person.tel, remindOne(project?.vaquita?.name || project?.name || 'la vaquita', charges.find((c) => c.personId === person.id && c.status !== 'PAID')?.amount ?? 0, personalLink(groupLink, person.id)))} target="_blank" rel="noopener noreferrer">Recordar</a> : null}
         </>
       ) : null}
       <Title kicker="Llavero">Imagen del llavero</Title>
