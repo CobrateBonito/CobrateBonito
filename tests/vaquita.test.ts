@@ -123,3 +123,11 @@ test('a once vaquita and a tanda without a total keep their amount', () => {
   const free = buildVaquita({ name: 'Tanda', heads: 4, mode: 'TANDA', each: 200, cadence: 'WEEKLY', periods: 3, start: '2026-12-10' });
   assert.equal(free.ok && installments(free.vaquita).join(), '200,200,200');
 });
+
+test('group page with nobody yet says so, shows the summary and offers to sign up', () => {
+  const html = groupPageHtml({ title: 'Cena', rows: [], style: '', font: '', summary: 'Total a repartir: $100.', joinUrl: 'https://ejemplo.test/?i=abc' });
+  assert.match(html, /Todavía no hay nadie en la lista/);
+  assert.match(html, /Total a repartir: \$100\./);
+  assert.match(html, /href="https:\/\/ejemplo\.test\/\?i=abc"[^>]*>Apuntarme/);
+  assert.doesNotMatch(groupPageHtml({ title: 'Cena', rows: [], style: '', font: '' }), /Apuntarme/);
+});

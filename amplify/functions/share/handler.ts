@@ -6,7 +6,7 @@ import { env } from '$amplify/env/share';
 import type { Schema } from '../../data/resource';
 import { SHARE_MARK, isProbe, parseShareRequest } from '../../../src/links';
 import { listAll } from '../../../src/listAll';
-import { QR_EXPIRED_COPY, groupPageHtml, parseVaquita, payLinkState, pesos, signupState, whenLabel } from '../../../src/vaquita';
+import { QR_EXPIRED_COPY, fullEquation, groupPageHtml, parseVaquita, scheduleLabel, payLinkState, pesos, signupState, whenLabel } from '../../../src/vaquita';
 import { isAllowed, isPeyId } from '../pey/allowed';
 import {
   PUSH_PER_HOUR, currentPeriodCharge, ensurePersonalQr, isPushNotice, missLimited, personalPayHtml, peyPushBody, phoneHint,
@@ -219,6 +219,9 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
         title: row.title,
         style: STYLE,
         font: FONT,
+        summary: vq ? (vq.heads > 0 ? `${scheduleLabel(vq)}${fullEquation(vq) ? `. ${fullEquation(vq)}` : ''}` : vq.total ? `Total a repartir: ${pesos(vq.total)}. Se divide entre quienes se apunten.` : undefined) : undefined,
+        // Anyone who opens the group link can sign up while the list is open (only when the app's own address is known).
+        joinUrl: signup === 'open' && row.base && BASE.test(row.base) && proj.data?.token ? `${row.base}/?i=${encodeURIComponent(proj.data.token)}` : undefined,
         note: signup === 'open' ? `Inscripción abierta hasta el ${untilLabel}. Toca tu nombre cuando cierre.` : signup === 'due' ? 'La lista ya cerró. Estamos repartiendo la cuenta.' : undefined,
         rows: people.map((p) => {
           const mine = charges.filter((c) => c.personId === p.id);
