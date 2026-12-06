@@ -123,6 +123,8 @@ export function Stage(p: StageProps) {
   if (v.id === 'key-tap') return <KeyTap {...p} kind={v.kind} personId={v.personId} />;
   // Creating a project must work with NO project yet (a brand new user), so it comes before the "no project" welcome.
   if (v.id === 'new-project') return <NewProject {...p} />;
+  // Accounts belong to the person, not to a project: the first vaquita needs one before any project exists.
+  if (v.id === 'add-account') return <AddAccount {...p} />;
   if (v.id === 'vaquita') return <VaquitaBoard {...p} />;
   if (v.id === 'group') return <GroupQr {...p} />;
   if (v.id === 'projects' || !p.project) return <ProjectsView {...p} />;
@@ -158,7 +160,6 @@ export function Stage(p: StageProps) {
   if (v.id === 'add-person') return <AddPerson {...p} />;
   if (v.id === 'accounts') return <Accounts {...p} page={v.page} />;
   if (v.id === 'account') return <AccountStep {...p} account={findAccount(p.accounts, v.accountId)} />;
-  if (v.id === 'add-account') return <AddAccount {...p} />;
   return <NewCharge {...p} personId={v.personId} />;
 }
 
@@ -627,7 +628,7 @@ function AccountStep({ account, busy, onRegister, onRefresh, onDeleteAccount, on
   );
 }
 
-function AddAccount({ busy, formError, onAddAccount }: StageProps) {
+function AddAccount({ busy, formError, onAddAccount, onView, project }: StageProps) {
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
@@ -654,6 +655,7 @@ function AddAccount({ busy, formError, onAddAccount }: StageProps) {
           </select>
         </Field>
         <Choice primary type="submit" label={busy ? busyLabel : 'Guardar'} />
+        <Choice label="Volver" onClick={() => onView(project ? { id: 'accounts', page: 0 } : { id: 'new-project' })} />
       </form>
     </section>
   );
