@@ -2,6 +2,7 @@ import { a, defineData, type ClientSchema } from '@aws-amplify/backend';
 import { pey } from '../functions/pey/resource';
 import { peyWebhook } from '../functions/pey-webhook/resource';
 import { closeSignup } from '../functions/close-signup/resource';
+import { refreshAccounts } from '../functions/refresh-accounts/resource';
 import { register } from '../functions/register/resource';
 import { share } from '../functions/share/resource';
 
@@ -16,6 +17,8 @@ const schema = a
       peyId: a.string(), // Pey bank account id (ULID)
       codiStatus: a.enum(['PENDING', 'PROCESSING', 'ACTIVE', 'ERROR']),
       errorMessage: a.string(),
+      registeredAt: a.string(), // ISO time it was sent to Pey; the automatic checks count from here
+      lastCheckedAt: a.string(),
     }).authorization((allow) => [allow.owner()]),
     Person: a.model({
       name: a.string().required(),
@@ -128,7 +131,7 @@ const schema = a
       .authorization((allow) => [allow.authenticated()])
       .handler(a.handler.function(pey)),
   })
-  .authorization((allow) => [allow.resource(pey), allow.resource(peyWebhook), allow.resource(register), allow.resource(share), allow.resource(closeSignup)]);
+  .authorization((allow) => [allow.resource(pey), allow.resource(peyWebhook), allow.resource(register), allow.resource(share), allow.resource(closeSignup), allow.resource(refreshAccounts)]);
 
 export type Schema = ClientSchema<typeof schema>;
 

@@ -215,7 +215,7 @@ export function chargeWords(c: Chg): string {
 export function accountWords(a: Acc): { kind: Kind; text: string } {
   if (a.codiStatus === 'ACTIVE') return { kind: 'paid', text: 'Lista para cobrar' };
   if (a.codiStatus === 'ERROR') return { kind: 'bad', text: 'Con error' };
-  if (a.codiStatus === 'PROCESSING' || a.peyId) return { kind: 'wait', text: 'En espera, hasta 5 días hábiles' };
+  if (a.codiStatus === 'PROCESSING' || a.peyId) return { kind: 'wait', text: 'En revisión. Se actualiza sola' };
   return { kind: 'due', text: 'Por confirmar' };
 }
 
