@@ -6,10 +6,11 @@ import { chargeKind, money, pageOf, type Chg, type Per } from './model';
 import { emblemOf } from './emblems';
 import { EmblemMark } from './EmblemMark';
 import { destinations } from './comprobante';
-import { digits, fmtTel, helperGaps, helpersOf, payProblem } from './payers';
+import { digits, helperGaps, helpersOf, payProblem } from './payers';
 import { PayersFields, PictureStep, SendToChoice, usePayers, usePicture } from './pickers';
 import { keyState } from './keyring';
-import { Alert, Avatar, Choice, Field, IcoCheck, IcoPeople, IcoPhone, Status, Title, WhoLine } from './ui';
+import { Alert, Avatar, Choice, Field, IcoCheck, IcoPeople, IcoPhone, RevealNumbers, Status, Tel, Title, WhoLine } from './ui';
+import { maskTel, useNumbersShown } from './reveal';
 
 const busyLabel = 'Un momento…';
 
@@ -36,7 +37,7 @@ export function People({ people: all, page, onView }: StageProps & { page: numbe
           <button key={p.id} type="button" className="person" onClick={() => onView({ id: 'person-data', personId: p.id })}>
             <Avatar person={p} />
             <span className="person-name">{p.name}</span>
-            {gaps ? <Status kind="wait">Faltan datos</Status> : <span className="person-amt">{fmtTel(p.tel)}</span>}
+            {gaps ? <Status kind="wait">Faltan datos</Status> : <span className="person-amt"><Tel tel={p.tel} /></span>}
           </button>
         );
       })}
@@ -59,16 +60,17 @@ export function PersonData({ people, personId, busy, onView, onOpenPerson, onSea
       <WhoLine name={person.name} person={person} />
       <h1>Sus datos</h1>
       <div className="stat">
-        <p><strong>Su WhatsApp:</strong> {fmtTel(person.tel)}</p>
+        <p><strong>Su WhatsApp:</strong> <Tel tel={person.tel} /></p>
         <p><strong>Su imagen:</strong> {picture}</p>
         {keyState(person) !== 'none' ? <p className="hint">Su imagen ya no se cambia porque tiene llavero: el llavero impreso lleva esa imagen.</p> : null}
         <p><strong>Cómo paga:</strong> {helpers.length ? 'desde otro número con CoDi' : 'desde su WhatsApp'}</p>
       </div>
+      <RevealNumbers />
       {helpers.map((h, i) => {
         const gaps = helperGaps(h);
         return (
           <div key={h.tel + i} className="stat">
-            <p><strong>{h.name ? `${h.name}${h.rel ? ` (${h.rel})` : ''}` : 'Número con CoDi'}:</strong> {fmtTel(h.tel)}</p>
+            <p><strong>{h.name ? `${h.name}${h.rel ? ` (${h.rel})` : ''}` : 'Número con CoDi'}:</strong> <Tel tel={h.tel} /></p>
             {gaps.length ? <Status kind="wait">Falta: {gaps.join(' y ')}</Status> : null}
           </div>
         );
@@ -151,12 +153,14 @@ export function PersonEditPicture({ people, personId, busy, formError, onSavePic
 export function PersonEditOwn({ people, personId, busy, formError, onSaveOwn, onView }: StageProps & { personId: string }) {
   const person = people.find((x) => x.id === personId);
   const [error, setError] = useState('');
+  const shown = useNumbersShown();
   if (!person) return <Missing onHome={() => onView({ id: 'home' })} />;
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const name = String(data.get('name') || '').trim().replace(/\s+/g, ' ');
-    const tel = digits(String(data.get('tel') || ''));
+    // Hidden number left empty: it stays as it was.
+    const tel = digits(String(data.get('tel') || '')) || (shown ? '' : person.tel);
     if (name.length < 2) { setError('Escribe el nombre.'); return; }
     if (tel.length !== 10) { setError('El WhatsApp debe tener 10 números.'); return; }
     setError('');
@@ -169,7 +173,9 @@ export function PersonEditOwn({ people, personId, busy, formError, onSaveOwn, on
       {error || formError ? <Alert>{error || formError}</Alert> : null}
       <form className="stack" onSubmit={submit}>
         <Field label="Nombre completo"><input name="name" defaultValue={person.name} autoComplete="off" required /></Field>
-        <Field label="WhatsApp, 10 números"><input name="tel" defaultValue={person.tel} inputMode="numeric" autoComplete="off" required /></Field>
+        <Field label="WhatsApp, 10 números"><input name="tel" defaultValue={shown ? person.tel : ''} placeholder={shown ? undefined : maskTel(person.tel)} inputMode="numeric" autoComplete="off" required={shown} /></Field>
+        {shown ? null : <p className="hint">Déjalo vacío si el número no cambia, o muestra los números para verlo completo.</p>}
+        <RevealNumbers />
         <p className="hint">Los cobros que todavía no pagan se corrigen con el nombre y el número nuevos.</p>
         <Choice primary type="submit" icon={<IcoCheck />} label={busy ? busyLabel : 'Guardar'} />
       </form>
