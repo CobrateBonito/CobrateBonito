@@ -313,6 +313,20 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onV
       node: <Choice icon={<IcoCash />} label="Cobro extraordinario" hint="Por ejemplo, una cooperación" onClick={() => onView({ id: 'new-charge', personId })} />,
     },
     ...mine.filter((c) => chargeKind(c) === 'paid').map(chargeRow),
+    // What this person paid in earlier months: the receipt can still be sent.
+    ...charges
+      .filter((c) => c.personId === personId && c.month !== month && chargeKind(c) === 'paid')
+      .sort((a, b) => (b.month ?? '').localeCompare(a.month ?? ''))
+      .map((c): Row => ({
+        key: 'old-' + c.id,
+        node: (
+          <button type="button" className="person" onClick={() => onView({ id: 'paid', chargeId: c.id })}>
+            <span className="person-name">{c.concept} · {monthName(c.month)}</span>
+            <span className="person-amt">{money(c.amount)}</span>
+            <Status kind="paid">{chargeWords(c)}</Status>
+          </button>
+        ),
+      })),
   ];
   const slice = pageOf(rows, page);
   return (

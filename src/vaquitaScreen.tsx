@@ -343,6 +343,7 @@ export function VaquitaBoard(p: StageProps) {
           <div key={p.id} className="person">
             <span className="person-name">{p.name}{p.self ? ' (tú)' : ''}</span>
             <Status kind={paid ? 'paid' : 'wait'}>{paid ? 'Pagado' : 'Pendiente'}</Status>
+            {paid && rows.length ? <button type="button" className="link-btn" onClick={() => onView({ id: 'paid', chargeId: ([...rows].reverse().find((c) => c.status === 'PAID') ?? rows[0]).id })}>Ver comprobante</button> : null}
             {paid || !groupLink || p.self ? null : <a className="link-btn" href={whatsappUrl(p.tel, text)} target="_blank" rel="noopener noreferrer">Recordar por WhatsApp</a>}
             {p.self ? (() => {
               // Your own share is marked by hand: it never goes through CoDi.
