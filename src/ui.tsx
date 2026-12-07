@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { Kind } from './model';
 import { Wordmark } from './brand';
+import { emojiIconUrl, iconUrl } from './iconos';
 import { emblemOf } from './emblems';
 import { EmblemMark } from './EmblemMark';
 
@@ -44,6 +45,14 @@ export function Status({ kind, children }: { kind: Kind; children: ReactNode }) 
   return <span className={`st st-${kind}`}><Mark /><span>{children}</span></span>;
 }
 
+/** An emoji with a picture in the icon set shows the picture; a project icon passes its own picture. Hidden from screen readers. */
+export function Glyph({ g, img, className }: { g: string; img?: string; className?: string }) {
+  const url = img ? iconUrl(img) : emojiIconUrl(g);
+  return url
+    ? <img className={className ? `ico-img ${className}` : 'ico-img'} src={url} alt="" aria-hidden="true" width="40" height="40" loading="lazy" />
+    : <span className={className ? `ico-emoji ${className}` : 'ico-emoji'} aria-hidden="true">{g}</span>;
+}
+
 export function Choice({
   primary, danger, attention, icon, mark, label, hint, onClick, type = 'button',
 }: {
@@ -62,7 +71,7 @@ export function Choice({
   const cls = primary ? 'choice primary' : danger ? 'choice danger' : attention ? 'choice attention' : 'choice';
   return (
     <button type={type} className={cls} onClick={onClick}>
-      {mark ? <span className="ico-emoji" aria-hidden="true">{mark}</span> : icon}
+      {mark ? <Glyph g={mark} /> : icon}
       <span className="choice-text">
         <span className="choice-label">{label}</span>
         {hint ? <small>{hint}</small> : null}

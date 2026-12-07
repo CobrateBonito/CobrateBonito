@@ -4,7 +4,7 @@ import {
   accountWords, chargeKind, chargeWords, money, monthName, pageOf, parseAmount, personWords, ready, thisMonth, CASH_ONLY,
   type Acc, type Chg, type Helper, type NewPerson, type Per, type Proj, type View,
 } from './model';
-import { Alert, Avatar, WhoLine, Choice, Field, IcoBank, IcoCash, IcoClock, IcoOut, IcoPeople, IcoPhone, IcoQr, Result, Status, Title } from './ui';
+import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoClock, IcoOut, IcoPeople, IcoPhone, IcoQr, Result, Status, Title } from './ui';
 import ReceiptView from './Receipt';
 import { helpersOf } from './payers';
 import { destinations, folioOf, payCardSvg, payText, type Dest } from './comprobante';
@@ -209,7 +209,7 @@ function Home({ accounts, people, charges, project, onView }: StageProps) {
       {twice.length ? (
         <Choice attention icon={<span className="ico-emoji" aria-hidden="true">⚠️</span>} label={`Revisar pago doble (${twice.length})`} hint="Un cobro se pagó dos veces" onClick={() => onView({ id: 'paid', chargeId: twice[0].id })} />
       ) : null}
-      <Choice icon={<span className="ico-emoji" aria-hidden="true">🍕</span>} label="La vaquita" hint="Quién pagó, el enlace y los recordatorios" onClick={() => onView({ id: 'vaquita' })} />
+      <Choice mark="🍕" label="La vaquita" hint="Quién pagó, el enlace y los recordatorios" onClick={() => onView({ id: 'vaquita' })} />
       <Choice icon={<IcoBank />} label="Más opciones" hint="Personas, lugares, reporte y cuentas" onClick={() => onView({ id: 'more' })} />
     </section>
   );
@@ -232,10 +232,10 @@ function ProjectsView({ projects, totals, onPickProject, onView, signOut }: Stag
       <h1>Tus proyectos</h1>
       <p className="lead">Elige a cuál entrar.</p>
       {projects.map((x) => (
-        <Choice key={x.id} primary={projects.length === 1} icon={<span className="ico-emoji" aria-hidden="true">{projectIcon(x, projects).glyph}</span>} label={x.name || 'Sin nombre'} hint={`Cobrado en ${month}: ${money(totals?.[x.id] ?? 0)}`} onClick={() => onPickProject(x.id)} />
+        <Choice key={x.id} primary={projects.length === 1} icon={<Glyph g={projectIcon(x, projects).glyph} img={projectIcon(x, projects).img} />} label={x.name || 'Sin nombre'} hint={`Cobrado en ${month}: ${money(totals?.[x.id] ?? 0)}`} onClick={() => onPickProject(x.id)} />
       ))}
       <Choice icon={<IcoCash />} label="Crear nuevo proyecto" hint="Otra vaquita o cobro" onClick={() => onView({ id: 'new-project' })} />
-      {signOut ? <button type="button" className="quiet" onClick={signOut}>Salir</button> : null}
+      {signOut ? <Choice icon={<IcoOut />} label="Salir" onClick={signOut} /> : null}
     </section>
   );
 }

@@ -32,6 +32,9 @@ I18n.putVocabulariesForLanguage('es', {
   'Reset your password': 'Restablece tu contraseña',
   'Reset your Password': 'Restablece tu contraseña',
   'Please confirm your Password': 'Confirma tu contraseña',
+  'Sign In': 'Iniciar sesión',
+  'Sign in': 'Iniciar sesión',
+  'Create Account': 'Crear cuenta',
   'Show password': 'Mostrar contraseña',
   'Hide password': 'Ocultar contraseña',
 });

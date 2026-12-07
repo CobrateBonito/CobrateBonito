@@ -11,7 +11,7 @@ import {
   svgToSmallDataUrl,
   whatsappUrl,
 } from './comprobante';
-import { Alert, Choice, IcoPhone, Title } from './ui';
+import { Alert, Choice, Glyph, IcoPhone, Title } from './ui';
 
 type ShareLink = {
   kind: 'PAY' | 'RECEIPT';
@@ -90,7 +90,7 @@ export function PictureSend({
       {link && state === 'ready'
         ? dests.slice(0, 2).map((d, i) => (
           <a key={d.tel} className={i === 0 ? 'choice primary' : 'choice'} href={whatsappUrl(d.tel, text)} target="_blank" rel="noopener noreferrer">
-            {i === 0 ? <span className="ico-emoji" aria-hidden="true">💬</span> : <IcoPhone />}
+            {i === 0 ? <Glyph g="💬" /> : <IcoPhone />}
             <span className="choice-text">
               <span className="choice-label">WhatsApp a {d.label === 'Su celular' ? 'su celular' : d.label}</span>
               <small>{d.sub}</small>

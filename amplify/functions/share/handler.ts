@@ -5,6 +5,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/share';
 import type { Schema } from '../../data/resource';
 import { SHARE_MARK, isProbe, parseShareRequest } from '../../../src/links';
+import { characterSvg } from '../../../src/characters';
 import { listAll } from '../../../src/listAll';
 import { QR_EXPIRED_COPY, fullEquation, groupPageHtml, parseVaquita, scheduleLabel, payLinkState, pesos, signupState, whenLabel } from '../../../src/vaquita';
 import { isAllowed, isPeyId } from '../pey/allowed';
@@ -124,7 +125,7 @@ const MARK = `<meta name="${SHARE_MARK}" content="1">`;
 const gone = () =>
   html(
     404,
-    `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">${MARK}${FONT}<title>Enlace vencido</title><style>${STYLE}</style></head><body><main><h1>Este enlace ya no sirve</h1><p class="soft">Pídele a quien te lo mandó que te lo envíe otra vez.</p></main></body></html>`,
+    `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">${MARK}${FONT}<title>Enlace vencido</title><style>${STYLE}</style></head><body><main><section class="stage">${characterSvg('desaparecido')}</section><h1>Este enlace ya no sirve</h1><p class="soft">Pídele a quien te lo mandó que te lo envíe otra vez.</p><p><a class="pill wait" href="/">Ir al inicio</a></p></main></body></html>`,
   );
 
 /** The code to pay is a picture scanned from another screen; this says what to do when the link was opened on the same phone. */
