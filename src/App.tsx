@@ -828,12 +828,25 @@ export default function App({ signOut }: { signOut?: () => void }) {
             }
             try {
               // The code was right: delete in small groups so a long list does not flood the connection.
-              const jobs: (() => Promise<unknown>)[] = [];
-              for (const c of charges) jobs.push(() => client.models.Charge.delete({ id: c.id }));
-              for (const p of people) jobs.push(() => client.models.Person.delete({ id: p.id }));
+              // Everything of this account, not only the open project: charges, people, links and the projects (vaquitas).
+              // The bank accounts stay.
+              const [cs, ps, ss, js] = await Promise.all([
+                listAll<Charge>((o) => client.models.Charge.list(o)),
+                listAll<Person>((o) => client.models.Person.list(o)),
+                listAll<Schema['Share']['type']>((o) => client.models.Share.list(o)),
+                listAll<Project>((o) => client.models.Project.list(o)),
+              ]);
+              const jobs: (() => Promise<unknown>)[] = [
+                ...cs.map((c) => () => client.models.Charge.delete({ id: c.id })),
+                ...ps.map((p) => () => client.models.Person.delete({ id: p.id })),
+                ...ss.map((s) => () => client.models.Share.delete({ id: s.id })),
+              ];
               for (let i = 0; i < jobs.length; i += 10) await Promise.all(jobs.slice(i, i + 10).map((j) => j()));
+              // Projects last: if something above failed, the vaquitas are still there to try again.
+              for (let i = 0; i < js.length; i += 10) await Promise.all(js.slice(i, i + 10).map((j) => client.models.Project.delete({ id: j.id })));
+              setProjectId(null);
               await load();
-              land({ id: 'home' }, 'Listo. Se borraron las personas y los cobros.');
+              land({ id: 'projects' }, 'Listo. Se borraron las vaquitas, las personas y los cobros.');
               return '';
             } catch {
               await load();
