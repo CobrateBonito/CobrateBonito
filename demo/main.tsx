@@ -86,6 +86,7 @@ const empty = new URLSearchParams(location.search).has('empty');
 function start(): View {
   switch (first) {
     case 'danger': return { id: 'danger' };
+    case 'security': return { id: 'security' };
     case 'projects': return { id: 'projects' };
     case 'new-project': return { id: 'new-project' };
     case 'more': return { id: 'more' };
