@@ -2,12 +2,12 @@
 import { useState } from 'react';
 import type { Proj } from './model';
 import { iconChoices, projectIcon } from './projectIcons';
-import { Choice, IcoPeople } from './ui';
+import { Choice, Glyph, IcoPeople } from './ui';
 
 export function ProjectBar({ project, projects, open, onToggle }: { project: Proj; projects: Proj[]; open: boolean; onToggle: () => void }) {
   return (
     <div className="where">
-      <span className="where-ico" aria-hidden="true">{projectIcon(project, projects).glyph}</span>
+      <span className="where-ico" aria-hidden="true"><Glyph g={projectIcon(project, projects).glyph} img={projectIcon(project, projects).img} /></span>
       <span className="where-name">{project.name || 'Mi proyecto'}</span>
       <span className="sr-only">Cóbrate bonito</span>
       <button type="button" className="where-switch" aria-expanded={open} onClick={onToggle}>
@@ -29,7 +29,7 @@ export function ProjectMenu({ project, projects, onPick, onAll, onIcon }: {
   const [drawing, setDrawing] = useState(false);
   const [page, setPage] = useState(0);
   const mine = projectIcon(project, projects);
-  const emoji = (glyph: string) => <span className="ico-emoji" aria-hidden="true">{glyph}</span>;
+  const emoji = (i: { glyph: string; img?: string }) => <Glyph g={i.glyph} img={i.img} />;
 
   if (drawing) {
     return (
@@ -38,7 +38,7 @@ export function ProjectMenu({ project, projects, onPick, onAll, onIcon }: {
         <div className="emblems">
           {iconChoices(mine.id, page).map((i) => (
             <button key={i.id} type="button" className="emblem-btn" onClick={() => onIcon(i.id)}>
-              <span className="emblem-glyph" aria-hidden="true">{i.glyph}</span>
+              <span className="emblem-glyph" aria-hidden="true"><Glyph g={i.glyph} img={i.img} /></span>
               <span>{i.name}</span>
             </button>
           ))}
@@ -51,10 +51,10 @@ export function ProjectMenu({ project, projects, onPick, onAll, onIcon }: {
     <section className="stack">
       <h1>Cambiar de proyecto</h1>
       {projects.filter((x) => x.id !== project.id).slice(0, 2).map((x) => (
-        <Choice key={x.id} icon={emoji(projectIcon(x, projects).glyph)} label={x.name || 'Sin nombre'} onClick={() => onPick(x.id)} />
+        <Choice key={x.id} icon={emoji(projectIcon(x, projects))} label={x.name || 'Sin nombre'} onClick={() => onPick(x.id)} />
       ))}
       <Choice icon={<IcoPeople />} label="Todos o nuevo" onClick={onAll} />
-      <Choice icon={emoji(mine.glyph)} label="Cambiar el dibujo" onClick={() => setDrawing(true)} />
+      <Choice icon={emoji(mine)} label="Cambiar el dibujo" onClick={() => setDrawing(true)} />
     </section>
   );
 }

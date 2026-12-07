@@ -85,7 +85,7 @@ button { cursor: pointer; }
 h1, .who-line, .ask, .amount, .eq, .where-name, .wordmark-name { font-family: var(--font-title); }
 h1 { margin: 0; font-size: 1.75rem; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: break-word; }
 .screen-head { display: grid; gap: var(--space-1); }
-.overline { margin: 0; justify-self: start; padding: 2px 10px; border: 2px solid var(--dark); border-radius: var(--r-pill); background: var(--pink); font-weight: 800; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; transform: rotate(-2deg); }
+.overline { margin: 0; justify-self: start; padding: 2px 10px; border: 2px solid var(--dark); border-radius: var(--r-pill); background: var(--pink); font-weight: 800; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; transform: rotate(-2deg); }
 .lead, .hint { margin: 0; color: var(--soft); }
 .hint { font-size: 0.9rem; }
 .who-line { margin: 0; font-size: 1.15rem; font-weight: 600; }
@@ -120,7 +120,7 @@ button.stat { width: 100%; text-align: left; }
 .choice:has(small) { justify-content: flex-start; text-align: left; border-radius: var(--r-card); }
 .choice-text { display: grid; gap: 2px; min-width: 0; }
 .choice-label { overflow-wrap: break-word; }
-.choice small { font-size: 0.85rem; font-weight: 500; color: var(--soft); }
+.choice small { font-size: 0.875rem; font-weight: 500; color: var(--soft); }
 .choice.primary { min-height: 4rem; background: var(--dark); color: var(--white); box-shadow: 5px 5px 0 var(--pink); font-size: 1.15rem; }
 .choice.primary small { color: var(--white); }
 .choice.attention { background: var(--yellow); border-style: dashed; }
@@ -177,7 +177,7 @@ button.stat { width: 100%; text-align: left; }
 .seal .ico { width: 3.5rem; height: 3.5rem; }
 .seal.ok { background: var(--lime); }
 .seal.bad { background: var(--surface); color: var(--bad); border-color: var(--bad); }
-.tech { margin: 0; font-size: 0.85rem; color: var(--soft); overflow-wrap: break-word; }
+.tech { margin: 0; font-size: 0.875rem; color: var(--soft); overflow-wrap: break-word; }
 
 .field { display: grid; gap: var(--space-2); font-weight: 800; font-size: 0.95rem; }
 input, select { width: 100%; min-height: 3.25rem; padding: var(--space-2) var(--space-4); border: var(--border-w); border-radius: var(--r-sm); background: var(--surface); font-size: 1rem; font-weight: 700; }
@@ -248,7 +248,7 @@ input::placeholder { color: #6E6A75; opacity: 1; font-weight: 500; }
 .character-box { display: flex; justify-content: center; }
 .character { width: min(62%, 13rem); height: auto; overflow: visible; }
 
-[data-amplify-authenticator] { background: var(--yellow); color: var(--ink); font-family: var(--font); padding: var(--space-6) var(--space-4); }
+[data-amplify-authenticator] { background: var(--yellow); color: var(--ink); font-family: var(--font); padding: var(--space-6) var(--space-4); min-height: 100vh; }
 [data-amplify-authenticator] .top { justify-content: center; margin: 0 auto var(--space-4); }
 [data-amplify-authenticator] [data-amplify-router] { border: var(--border-w); border-radius: var(--r-card); box-shadow: var(--shadow-hard); overflow: hidden; }
 [data-amplify-authenticator] .amplify-button--primary { min-height: 3.25rem; border: var(--border-w); border-radius: var(--r-pill); font-weight: 800; }
@@ -271,3 +271,15 @@ input::placeholder { color: #6E6A75; opacity: 1; font-weight: 500; }
 /* Login: the show/hide password button in the same hard-edged style as the rest. */
 [data-amplify-authenticator] .amplify-field__show-password { min-width: 2.75rem; min-height: 2.75rem; border: var(--border-w); border-radius: var(--r-sm); background: var(--white); color: var(--ink); box-shadow: var(--shadow-hard-sm); }
 [data-amplify-authenticator] .amplify-field__show-password:active { transform: translate(3px, 3px); box-shadow: none; }
+
+/* Icon set (3D stickers): the same box as the emoji they replace. */
+.ico-img { width: 2rem; height: 2rem; flex: none; object-fit: contain; }
+.choice:has(small) .ico-img { width: 2.75rem; height: 2.75rem; padding: 4px; border: 2px solid var(--dark); border-radius: 50%; background: var(--lime); }
+.where-ico .ico-img { width: 2.3rem; height: 2.3rem; vertical-align: middle; }
+.emblem-glyph .ico-img { width: 3rem; height: 3rem; }
+
+/* Login: tabs as bordered buttons (the active one in yellow), black underlined links. */
+[data-amplify-authenticator] .amplify-tabs__list { gap: var(--space-2); padding: var(--space-3) var(--space-3) 0; border: 0; }
+[data-amplify-authenticator] .amplify-tabs__item { flex: 1; border: var(--border-w); border-radius: var(--r-pill); background: var(--white); color: var(--ink); font-weight: 800; }
+[data-amplify-authenticator] .amplify-tabs__item[data-state='active'] { background: var(--yellow); color: var(--ink); border: var(--border-w); }
+[data-amplify-authenticator] .amplify-button--link { color: var(--ink); font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; }

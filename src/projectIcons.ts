@@ -3,19 +3,35 @@
 
 export interface ProjectIcon {
   id: string;
+  /** An emoji, shown when there is no picture (and for projects saved with the first set). */
   glyph: string;
   name: string;
+  /** File name in public/iconos, without extension. */
+  img?: string;
 }
 
+/** What is offered today: the icon set. Ids that already existed keep their meaning (tanda, tienda, cocina, ejercicio). */
 export const PROJECT_ICONS: ProjectIcon[] = [
+  { id: 'viaje', glyph: '🧳', name: 'Viaje', img: 'maleta' },
+  { id: 'cocina', glyph: '🍔', name: 'Comida', img: 'plato' },
+  { id: 'pizza', glyph: '🍕', name: 'Pizza', img: 'pizza' },
+  { id: 'cafe', glyph: '☕', name: 'Café', img: 'cafe' },
+  { id: 'fiesta', glyph: '🎉', name: 'Fiesta', img: 'confeti' },
+  { id: 'regalo', glyph: '🎁', name: 'Regalo', img: 'regalo' },
+  { id: 'tanda', glyph: '🤝', name: 'Tanda', img: 'apreton' },
+  { id: 'ejercicio', glyph: '👟', name: 'Deporte', img: 'tenis-azul' },
+  { id: 'picnic', glyph: '🧺', name: 'Picnic', img: 'canasta' },
+  { id: 'bici', glyph: '🚲', name: 'Paseo en bici', img: 'bici' },
+  { id: 'foto', glyph: '📷', name: 'Fotos', img: 'camara' },
+  { id: 'tienda', glyph: '🛒', name: 'Compras', img: 'carrito' },
+];
+
+/** Saved by the first version: still shown as they were, no longer offered. */
+const OLD_ICONS: ProjectIcon[] = [
   { id: 'costura', glyph: '🧵', name: 'Costura' },
-  { id: 'tienda', glyph: '🏪', name: 'Tienda' },
-  { id: 'tanda', glyph: '🤝', name: 'Tanda' },
   { id: 'pintura', glyph: '🎨', name: 'Pintura' },
   { id: 'tejido', glyph: '🧶', name: 'Tejido' },
-  { id: 'cocina', glyph: '🍲', name: 'Cocina' },
   { id: 'baile', glyph: '💃', name: 'Baile' },
-  { id: 'ejercicio', glyph: '🤸', name: 'Ejercicio' },
   { id: 'musica', glyph: '🎵', name: 'Música' },
 ];
 
@@ -23,7 +39,7 @@ type Row = { id: string; icon?: string | null; createdAt?: string | null };
 
 /** The chosen drawing; while none was chosen, one by order of creation, so different projects look different. */
 export function projectIcon(project: Row, all: Row[]): ProjectIcon {
-  const chosen = PROJECT_ICONS.find((i) => i.id === project.icon);
+  const chosen = PROJECT_ICONS.find((i) => i.id === project.icon) ?? OLD_ICONS.find((i) => i.id === project.icon);
   if (chosen) return chosen;
   const order = [...all].sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || a.id.localeCompare(b.id));
   const n = Math.max(0, order.findIndex((x) => x.id === project.id));
