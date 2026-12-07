@@ -7,7 +7,7 @@ Cómo está hecha Cóbrate bonito: qué piezas tiene, cómo habla con Pey y CoDi
 | Pieza | Qué hace | Dónde |
 | --- | --- | --- |
 | Interfaz | Vite, React y TypeScript. Publicada con Amplify Hosting | `src/` |
-| Acceso | Amazon Cognito, correo y contraseña. Sin registro libre | `amplify/auth/` |
+| Acceso | Amazon Cognito, correo y contraseña. Registro abierto, con código por correo | `amplify/auth/` |
 | Datos | Amplify Data (DynamoDB). Cada registro es de quien lo creó | `amplify/data/resource.ts` |
 | `pey` | Función que llama a Pey: revisar la CLABE, registrar la cuenta, solicitud CoDi, código QR, revisar un pago | `amplify/functions/pey/` |
 | `pey-webhook` | Dirección pública que recibe el aviso de pago firmado | `amplify/functions/pey-webhook/` |
@@ -44,7 +44,7 @@ flowchart LR
 ## Reglas del dinero
 
 - La llave de Pey vive solo en los secretos de Amplify (`PEY_API_KEY`). Nunca llega al navegador ni al repositorio.
-- Solo las CLABEs autorizadas fuera de la app (`ALLOWED_CLABES`) se pueden registrar y cobrar. La función lo comprueba con Pey antes de cada cobro.
+- Qué CLABEs se pueden registrar lo decide `ALLOWED_CLABES`: una lista (solo esas) o `*` (cualquier CLABE válida, que su dueño registra con la llave de Pey). En ambos casos la función pregunta a Pey antes de cada cobro y exige que la cuenta de Pey tenga exactamente la CLABE guardada en el registro.
 - Cada cobro manda a Pey el `bankAccountId` de su cuenta.
 - No se pide dinero a una cuenta que Pey todavía no activa; solo se anota efectivo.
 - Un cobro puede ser «Solo efectivo»: no usa cuenta bancaria ni Pey.

@@ -47,13 +47,13 @@ Primero: Amplify → **Create new app** → GitHub → este repositorio → rama
 - **dev y qa:** un texto cualquiera, por ejemplo `sin-pey`. La app funciona entera menos pedir cobros por CoDi (muestra el error claro de siempre). Así **es imposible mover dinero** desde ahí. (Si el secreto no existiera para la rama, entonces sí falla el primer despliegue.)
 - **Pey no tiene entorno de pruebas aparte** (ver `docs/ARQUITECTURA.md`): cualquier llave real, aunque se use con la CLABE de prueba, sale de la **misma cuenta de Pey de producción** y mueve dinero real que CoDi no deshace. Por eso lo recomendado es dejar qa también sin Pey real.
 
-**Secreto `ALLOWED_CLABES` (en cada rama, ANTES de desplegar).** Lista de CLABEs autorizadas, separadas por coma. En `main`, la real; en `dev` y `qa`, la de prueba que publica Pey o un texto como `sin-cuentas`. Si falta, el despliegue falla.
+**Secreto `ALLOWED_CLABES` (en cada rama, ANTES de desplegar).** Qué CLABEs se pueden registrar: una lista separada por comas (solo esas), o `*` para registro abierto (cualquier CLABE válida, con su dígito verificador correcto, que su dueño dé de alta). En `dev` y `qa`, la de prueba que publica Pey o un texto como `sin-cuentas`. Si falta, el despliegue falla.
 
 **Paso 2 – Conectar la rama.** Amplify → la app → **Hosting → Branches → Add branch** (o *Connect branch*) → elegir `dev` → *Save and deploy*. Repetir con `qa`. Tardan ~10 minutos cada una. Al terminar, cada rama muestra su dirección.
 
 **Paso 3 – Protegerlas.** **Hosting → Access control**: poner usuario y contraseña a `dev` y `qa` (que no las vea cualquiera, y que Google no las indexe). Ojo: la página pública de inscripción por QR (`/?i=`) también pedirá esa contraseña a quien pruebe desde otro celular; las funciones públicas (webhook, enlaces de compartir) no se ven afectadas.
 
-**Paso 4 – Usuarios.** Cada ambiente empieza **vacío** y no hay registro libre: crear cada usuario en la consola de Cognito de ese ambiente (*Users → Create user*, correo como verificado y contraseña temporal); al entrar por primera vez se cambia la contraseña. Las cuentas de producción no existen ahí.
+**Paso 4 – Usuarios.** Cada ambiente empieza **vacío**. El registro es abierto: cada persona crea su cuenta con correo y contraseña y la confirma con un código que llega por correo (Cognito con su envío de correo predeterminado manda hasta 50 al día; si crece, conviene conectar Amazon SES). También se puede crear un usuario a mano en la consola de Cognito. Las cuentas de producción no existen en `dev` ni `qa`.
 
 **Paso 5 – Pey en qa (opcional, no recomendado todavía).** Antes de hacer nada, **confirma con Pey que una cuenta admite varios webhooks**: si solo admite una URL, registrar la de qa **reemplaza la de producción** y `main` deja de recibir los avisos de pago. Si admite varios, registra la URL de ese ambiente (sale en su `amplify_outputs.json` como `custom.peyWebhookUrl`), guarda el `whsec_…` nuevo en el secreto de la rama qa y haz *Redeploy this version*. Mientras no esté confirmado, deja qa con el valor de mentira.
 

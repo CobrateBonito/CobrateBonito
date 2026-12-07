@@ -11,6 +11,7 @@ import { planAddPerson, sentWarning, whyNotAdd, type AddPlan } from './addToVaqu
 import { pickEmblems } from './emblems';
 import { KEY_PARAM, codeFromAddress, newKeyCode, resolveTap } from './keyring';
 import { legacyPlan, parsePlans, serializePlans, onlyPending } from './plans';
+import { isValidClabe } from './clabe';
 import { buildOpenVaquita, buildVaquita, MAX_HEADS, parseVaquita, pesos } from './vaquita';
 import { closeSignup, type CloseStore } from './closeSignup';
 import { chargeKind, thisMonth, CASH_ONLY } from './model';
@@ -639,6 +640,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
             let newAccountId = '';
             const clabe = input.clabe.replace(/\D/g, '');
             if (clabe.length !== 18) { setFormError('La CLABE debe tener 18 números.'); return; }
+            if (!isValidClabe(clabe)) { setFormError('Revisa la CLABE: algún número no coincide. Cópiala otra vez de tu banco.'); return; }
             if (!input.alias.trim() || !input.legalName.trim()) { setFormError('Escribe el nombre corto y el nombre de quien es la cuenta.'); return; }
             void run(async () => {
               const ok = await client.mutations.peyAction({ action: 'checkClabe', id: clabe });

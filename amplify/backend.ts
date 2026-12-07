@@ -11,8 +11,7 @@ import { share } from './functions/share/resource';
 
 const backend = defineBackend({ auth, data, pey, peyWebhook, register, share, closeSignup, refreshAccounts });
 
-// No self sign-up: every user is created by whoever runs the app (Cognito console).
-backend.auth.resources.cfnResources.cfnUserPool.adminCreateUserConfig = { allowAdminCreateUserOnly: true };
+// Sign-up is open: anyone can create their account (email + password, confirmed with a code sent by email).
 
 // Pey needs a public URL to call. Security comes from the webhook signature check in the handler.
 const url = backend.peyWebhook.resources.lambda.addFunctionUrl({

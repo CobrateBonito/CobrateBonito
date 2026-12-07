@@ -60,7 +60,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     {signupToken ? (
       <Inscripcion token={signupToken} registerUrl={registerUrl} />
     ) : (
-      <Authenticator hideSignUp components={{ Header: AuthLogo }}>{({ signOut }) => <App signOut={signOut} />}</Authenticator>
+      <Authenticator components={{ Header: AuthLogo }}>{({ signOut }) => <App signOut={signOut} />}</Authenticator>
     )}
   </React.StrictMode>,
 );

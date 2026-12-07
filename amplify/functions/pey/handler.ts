@@ -72,10 +72,11 @@ export const handler: Handler = async (event) => {
 
   const refuse = (what: string, recordId: string): never => { console.error(what, recordId); throw new Error('Clabe not authorized'); };
   // The record's own CLABE and Pey id can be edited by its owner, so ask Pey which CLABE that id really is.
-  const loadAuthorizedPeyAccount = async (accountId: string, peyId: string) => {
+  const loadAuthorizedPeyAccount = async (accountId: string, peyId: string, ownClabe: string) => {
     if (!isPeyId(peyId)) refuse('bad pey id', accountId);
     const r = await peyCall(`/bank-account/${peyId}`, 'GET');
-    if (!isAllowed(r.clabe, env.ALLOWED_CLABES)) refuse('clabe not authorized', accountId);
+    // The Pey account must be the very CLABE saved in the record (also when registration is open to everyone).
+    if (r.clabe !== ownClabe || !isAllowed(r.clabe, env.ALLOWED_CLABES)) refuse('clabe not authorized', accountId);
     return r;
   };
 
@@ -96,7 +97,7 @@ export const handler: Handler = async (event) => {
   if (action === 'refreshAccount') {
     const acc = await loadAccount(id);
     if (!acc.peyId) throw new Error('Account not found');
-    const r = await loadAuthorizedPeyAccount(id, acc.peyId);
+    const r = await loadAuthorizedPeyAccount(id, acc.peyId, acc.clabe);
     await client.models.Account.update({ id, codiStatus: r.codiStatus, errorMessage: r.errorMessage ?? null, lastCheckedAt: new Date().toISOString() });
     return r.codiStatus;
   }
@@ -107,7 +108,7 @@ export const handler: Handler = async (event) => {
     const acc = await loadAccount(ch.accountId);
     // Never send a CoDi request to an account Pey has not activated yet.
     if (!acc.peyId || acc.codiStatus !== 'ACTIVE') throw new Error('Account not active yet');
-    await loadAuthorizedPeyAccount(ch.accountId, acc.peyId);
+    await loadAuthorizedPeyAccount(ch.accountId, acc.peyId, acc.clabe);
 
     // Who gets the request: the person's own number, or ONE of the numbers registered for them (a helper). Anything
     // else is refused here, so a changed request can never send a collection to a stranger's phone.
@@ -139,7 +140,7 @@ export const handler: Handler = async (event) => {
     if (ch.status === 'PAID') throw new Error('Already paid');
     const acc = await loadAccount(ch.accountId);
     if (!acc.peyId || acc.codiStatus !== 'ACTIVE') throw new Error('Account not active yet');
-    await loadAuthorizedPeyAccount(ch.accountId, acc.peyId);
+    await loadAuthorizedPeyAccount(ch.accountId, acc.peyId, acc.clabe);
     const numRef = newNumRef();
     // 24 hours. Pey keeps this QR payable until that expiration.
     const r = await peyCall('/codi/qr', 'POST', peyQrBody(ch, acc.peyId, numRef));
