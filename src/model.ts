@@ -177,9 +177,12 @@ export function money(n: number): string {
 }
 
 /** A comma followed by exactly 3 digits is a thousands mark. Any other comma is a decimal. */
+export const MAX_AMOUNT = 1_000_000;
+
 export function parseAmount(raw: string): number {
-  let s = raw.trim().replace(/[^0-9.,]/g, '');
-  if (!s) return Number.NaN;
+  // Only digits, dots and commas (with an optional leading $). A sign, an exponent or a space is not an amount.
+  let s = raw.trim().replace(/^\$\s*/, '');
+  if (!/^[0-9][0-9.,]*$/.test(s)) return Number.NaN;
   const comma = s.lastIndexOf(',');
   const dot = s.lastIndexOf('.');
   if (comma >= 0 && dot >= 0) {
@@ -189,7 +192,7 @@ export function parseAmount(raw: string): number {
     s = parts.length === 2 && parts[1].length === 3 ? s.replace(',', '') : s.replace(',', '.');
   }
   const n = Number(s);
-  return Number.isFinite(n) ? n : Number.NaN;
+  return Number.isFinite(n) && n <= MAX_AMOUNT ? n : Number.NaN;
 }
 
 /** In place of an account id: this charge is only ever collected in cash (no bank account, no code). */

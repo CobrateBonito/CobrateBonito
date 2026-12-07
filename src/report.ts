@@ -84,7 +84,11 @@ export function buildReport(
   };
 }
 
-const q = (s: string | number) => '"' + String(s).replace(/"/g, '""') + '"';
+// A cell that starts with = + - @ (or a tab/return) would run as a formula in Excel: a leading apostrophe makes it plain text.
+const q = (s: string | number) => {
+  const v = String(s);
+  return '"' + (/^[=+\-@\t\r]/.test(v) ? "'" + v : v).replace(/"/g, '""') + '"';
+};
 
 /** CSV that Excel opens with accents (BOM added by the caller). One line per charge. */
 export function reportCsv(r: Report): string {

@@ -553,3 +553,21 @@ test('an account without CoDi is explained in plain words, not with Pey\'s messa
   assert.equal(p.tech, undefined);
   assert.match(explainProblem('Pey 400: INVALID_CLABE: bad check digit', 'account').title, /no reconoce/);
 });
+
+test('parseAmount rejects signs, exponents, spaces inside and absurd amounts', () => {
+  for (const bad of ['-5', '-0.01', '+5', '(5)', '1e3', '5 5', 'abc', '', '99999999999', '1000001']) assert.ok(Number.isNaN(parseAmount(bad)), bad);
+  assert.equal(parseAmount('50'), 50);
+  assert.equal(parseAmount('$ 50'), 50);
+  assert.equal(parseAmount('10,50'), 10.5);
+  assert.equal(parseAmount('1,000'), 1000);
+  assert.equal(parseAmount('1.234,56'), 1234.56);
+  assert.equal(parseAmount('1000000'), 1000000);
+});
+
+test('CSV neutralises cells that would run as formulas', () => {
+  const r = { month: '2026-12', rows: [{ personId: 'p', name: '=HYPERLINK("x")', lines: [{ chargeId: 'c', concept: '+cmd', amount: 5, paid: false, via: null, account: '@a', paidAt: null, undone: '' }] }] } as unknown as Parameters<typeof reportCsv>[0];
+  const line = reportCsv(r).split('\r\n')[1];
+  assert.ok(line.includes('"\'=HYPERLINK(""x"")"'));
+  assert.ok(line.includes('"\'+cmd"') && line.includes('"\'@a"'));
+  assert.ok(line.includes('"5.00"'));
+});
