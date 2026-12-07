@@ -1,6 +1,20 @@
 /** What the person sees when something fails: plain words, plus the technical text (if any) for whoever helps with the app. */
 export type Problem = { title: string; detail: string; tech?: string };
 
+/** The account has no CoDi (Pey: "INVALID_CLABE: The bank does not have CoDi enabled"). */
+export const NO_CODI = /does not have codi|codi (is )?not (enabled|available)|sin codi/i;
+export const NO_CODI_TITLE = 'Esa cuenta no tiene CoDi';
+export const NO_CODI_DETAIL = 'Para cobrar con esta app, la cuenta donde recibirás el dinero debe tener CoDi habilitado. Actívalo en la app o en una sucursal de tu banco, o usa la CLABE de otra cuenta que sí lo tenga.';
+
+/** The reason Pey gave for an account in error, in words anyone understands. */
+export function accountErrorWords(message: string | null | undefined): string {
+  const m = (message ?? '').trim();
+  if (!m) return '';
+  if (NO_CODI.test(m)) return `${NO_CODI_TITLE}. ${NO_CODI_DETAIL}`;
+  if (/invalid.?clabe/i.test(m)) return 'Pey no reconoce esa CLABE. Revisa que sean los 18 números de tu banco.';
+  return m;
+}
+
 /** Which part of the app failed; changes the advice ("use the QR code" only makes sense for charges). */
 export type Topic = 'charge' | 'account';
 
@@ -33,6 +47,10 @@ export function explainProblem(raw: string, topic: Topic = 'charge'): Problem {
   if (/not signed in|not ?authorized|unauthorized/i.test(text)) {
     return { title: 'Tu sesión terminó', detail: 'Sal de la app y vuelve a entrar.' };
   }
+
+  // The account cannot be used for CoDi: say what to do, and keep Pey's own words out of sight.
+  if (NO_CODI.test(text)) return { title: NO_CODI_TITLE, detail: NO_CODI_DETAIL };
+  if (/INVALID_CLABE/i.test(text)) return { title: 'Pey no reconoce esa CLABE', detail: 'Revisa que sean los 18 números de tu banco y vuelve a intentarlo.', tech };
 
   // Pey's own answers come first: "Pey 404: ... Bank account not found" must not be taken for our own "Account not found".
   const pey = /Pey (\d{3})/.exec(text);
