@@ -321,7 +321,7 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onV
       <Title kicker="Su cuenta">Sus cobros de {monthName(month).toLowerCase()}</Title>
       {slice.rows.map((row) => <div key={row.key}>{row.node}</div>)}
       {slice.more ? <Choice label={slice.more.label} hint={slice.more.hint} onClick={() => onView({ id: 'person', personId, page: slice.more!.page })} /> : null}
-      <Choice icon={<IcoPeople />} label="Sus datos" hint="Corregir su nombre, WhatsApp o quién le ayuda" onClick={() => onView({ id: 'person-data', personId })} />
+      <Choice icon={<IcoPeople />} label="Sus datos" hint="Corregir su nombre, su WhatsApp o su otro número" onClick={() => onView({ id: 'person-data', personId })} />
     </section>
   );
 }

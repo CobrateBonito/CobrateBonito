@@ -182,7 +182,7 @@ export function destinations(personTel: string, helpers: Helper[] = [], sendTo?:
   for (const h of helpers) {
     if (!/^[0-9]{10}$/.test(h.tel) || seen.has(h.tel)) continue;
     seen.add(h.tel);
-    const who = h.name ? (h.rel ? `${h.name} (${h.rel})` : h.name) : 'Quien ayuda a pagar';
+    const who = h.name ? (h.rel ? `${h.name} (${h.rel})` : h.name) : 'Su otro número con CoDi';
     out.push({ tel: h.tel, label: who, sub: maskTel(h.tel), name: h.name.trim().split(/\s+/)[0] ?? '', chosen: h.tel === sendTo });
   }
   if (!seen.has(personTel)) out.push({ tel: personTel, label: 'Su celular', sub: maskTel(personTel), name: '', chosen: personTel === sendTo });

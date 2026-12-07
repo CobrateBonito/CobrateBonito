@@ -16,7 +16,6 @@ export function AddPerson({ people, busy, formError, suggestions, onAddMany, onA
   const [step, setStep] = useState(initial?.step ?? 1);
   const [name, setName] = useState(initial?.name ?? '');
   const [tel, setTel] = useState(initial?.tel ?? '');
-  const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   const [bulk, setBulk] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -61,7 +60,6 @@ export function AddPerson({ people, busy, formError, suggestions, onAddMany, onA
   };
 
   const save = () => {
-    if (pay.clean.length && !consent) { setError('Marca la casilla para poder guardar.'); return; }
     onAddPerson({
       name: name.trim().replace(/\s+/g, ' '),
       tel: own,
@@ -69,7 +67,7 @@ export function AddPerson({ people, busy, formError, suggestions, onAddMany, onA
       photo: picture.photo,
       helpers: pay.clean,
       sendTo: pay.sendTel(own),
-      consentShared: pay.clean.length > 0 && consent,
+      consentShared: pay.clean.length > 0, // their own other number: nobody else's data
     });
   };
 
@@ -128,21 +126,12 @@ export function AddPerson({ people, busy, formError, suggestions, onAddMany, onA
             <p><strong>Nombre:</strong> {name.trim()}</p>
             <p><strong>Su imagen:</strong> {picture.photo ? 'su foto' : `${emblemOf(picture.emblem)?.glyph ?? ''} ${emblemOf(picture.emblem)?.name ?? ''}`}</p>
             <p><strong>Su WhatsApp:</strong> {fmtTel(own)}</p>
-            <p><strong>Cómo paga:</strong> {pay.clean.length ? 'con ayuda' : 'desde su celular'}</p>
+            <p><strong>Cómo paga:</strong> {pay.clean.length ? 'desde otro número' : 'desde su WhatsApp'}</p>
             {pay.clean.map((h) => (
-              <p key={h.tel}><strong>{h.name} ({h.rel}):</strong> {fmtTel(h.tel)}</p>
+              <p key={h.tel}><strong>Número con CoDi:</strong> {fmtTel(h.tel)}</p>
             ))}
           </div>
           {pay.clean.length ? <SendToChoice p={pay} own={own} who="other" /> : null}
-          {pay.clean.length ? (
-            <div className="consent">
-              <h2 className="ask">Antes de guardar</h2>
-              <label className="check">
-                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                <span>La persona está de acuerdo en que guardemos los teléfonos de quien le ayuda.</span>
-              </label>
-            </div>
-          ) : null}
           <Choice primary icon={<IcoCheck />} label={busy ? 'Un momento…' : 'Guardar persona'} onClick={save} />
         </div>
       ) : null}
