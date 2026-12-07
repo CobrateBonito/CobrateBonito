@@ -7,7 +7,7 @@ import { EmblemMark } from './EmblemMark';
 
 export function Icon({ children }: { children: ReactNode }) {
   return (
-    <svg className="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+    <svg className="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
       {children}
     </svg>
   );

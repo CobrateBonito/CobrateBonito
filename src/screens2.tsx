@@ -19,7 +19,7 @@ export function More({ project, projects, onView, onReset, signOut }: StageProps
       {signOut ? <Choice icon={<IcoOut />} label="Salir" onClick={signOut} /> : null}
       <p className="hint">Versión de la app: {__BUILD__}{__ENV__ ? ` · ${__ENV__}` : ''}</p>
       {/* The danger entry is deliberately plain and last, so it is not tapped by mistake. */}
-      <button type="button" className="quiet" onClick={() => onView({ id: 'danger' })}>Zona de peligro (solo para quien configura)</button>
+      <Choice danger label="Zona de peligro" hint="Solo para quien configura la app" onClick={() => onView({ id: 'danger' })} />
     </section>
   );
 }
