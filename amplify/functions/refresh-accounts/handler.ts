@@ -32,7 +32,7 @@ export const handler: Handler = async () => {
       });
       const json: any = await res.json().catch(() => ({}));
       if (!res.ok) { console.error('pey check failed', acc.id, res.status); continue; }
-      if (!isAllowed(json.clabe, env.ALLOWED_CLABES)) { console.error('clabe not authorized', acc.id); continue; }
+      if (json.clabe !== acc.clabe || !isAllowed(json.clabe, env.ALLOWED_CLABES)) { console.error('clabe not authorized', acc.id); continue; }
       const { errors } = await client.models.Account.update({
         id: acc.id,
         codiStatus: json.codiStatus,
