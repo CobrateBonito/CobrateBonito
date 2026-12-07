@@ -37,6 +37,9 @@ I18n.putVocabulariesForLanguage('es', {
   'Create Account': 'Crear cuenta',
   'Show password': 'Mostrar contraseña',
   'Hide password': 'Ocultar contraseña',
+  'Confirm TOTP Code': 'Escribe el código de tu app de autenticación',
+  'Confirm': 'Confirmar',
+  'Back to Sign In': 'Volver a iniciar sesión',
 });
 I18n.setLanguage('es');
 // The browser's own "Please fill out this field." follows the browser language, not the page's: say it in Spanish.

@@ -10,6 +10,7 @@ import { helpersOf } from './payers';
 import { destinations, folioOf, payCardSvg, payText, type Dest } from './comprobante';
 import { PictureSend } from './Receipt';
 import { DangerZone, More, ReportView } from './screens2';
+import { Security } from './Security';
 import { PlacesHub, PlacesSettings, RegQr, SeatDetail, Seats } from './screens3';
 import { duePlans, type Plan } from './plans';
 import { projectIcon } from './projectIcons';
@@ -156,6 +157,7 @@ export function Stage(p: StageProps) {
   if (v.id === 'receipt') return <ReceiptStep {...p} charge={findCharge(p.charges, v.chargeId)} />;
   if (v.id === 'more') return <More {...p} />;
   if (v.id === 'danger') return <DangerZone {...p} />;
+  if (v.id === 'security') return <Security />;
   if (v.id === 'places') return <PlacesHub {...p} />;
   if (v.id === 'seats') return <Seats {...p} page={v.page} only={v.only} />;
   if (v.id === 'seat') return <SeatDetail {...p} personId={v.personId} />;

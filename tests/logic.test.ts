@@ -571,3 +571,9 @@ test('CSV neutralises cells that would run as formulas', () => {
   assert.ok(line.includes('"\'+cmd"') && line.includes('"\'@a"'));
   assert.ok(line.includes('"5.00"'));
 });
+
+test('the authenticator code drops spaces and dashes people copy along', async () => {
+  const { cleanCode } = await import('../src/totp.ts');
+  assert.equal(cleanCode('123 456'), '123456');
+  assert.equal(cleanCode('12-34-56'), '123456');
+});
