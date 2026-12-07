@@ -65,6 +65,8 @@ const schema = a
       icon: a.string(), // drawing shown on top of every screen (src/projectIcons.ts); empty = one by order of creation
       // Vaquita (shared expense). Empty on older projects: they keep working as a taller. See src/vaquita.ts.
       vaquitaJson: a.string(),
+      // The public signup page lists who already joined only when the organizer turns this on (empty = hidden).
+      showNames: a.boolean(),
     }).secondaryIndexes((i) => [i('token')]).authorization((allow) => [allow.owner()]),
     // A payment code or receipt (as a small picture) behind a link sent by WhatsApp. The long random token is the secret.
     Share: a.model({

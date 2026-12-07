@@ -158,7 +158,7 @@ export function SeatDetail({ project, people, charges, accounts, personId, busy,
   );
 }
 
-export function RegQr({ project, busy, onView, onToggleOpen, onRotateToken }: StageProps) {
+export function RegQr({ project, busy, onView, onToggleOpen, onToggleNames, onRotateToken }: StageProps) {
   const [img, setImg] = useState('');
   const [failed, setFailed] = useState(false);
   const [shared, setShared] = useState<{ ok: boolean; text: string } | null>(null);
@@ -219,6 +219,7 @@ export function RegQr({ project, busy, onView, onToggleOpen, onRotateToken }: St
 ${link}`), '_blank', 'noopener')} />
       <Choice icon={<IcoQr />} label="Compartir o copiar el enlace" hint="Mensajes, correo u otra app" onClick={() => { void share(); }} />
       {listClosed ? null : <Choice icon={<IcoPhone />} label={project.open ? 'Cerrar inscripciones' : 'Abrir inscripciones'} hint={project.open ? 'Nadie más podrá inscribirse' : 'Cualquiera con el enlace podrá inscribirse'} onClick={onToggleOpen} />}
+      <Choice icon={<IcoPeople />} label={project.showNames ? 'Ocultar los nombres' : 'Mostrar los nombres'} hint={project.showNames ? 'Quien abra el enlace ve quién ya se apuntó' : 'Quien abra el enlace solo ve cuántos se apuntaron'} onClick={onToggleNames} />
       <Choice icon={<IcoQr />} label={busy ? busyLabel : 'Hacer un código nuevo'} hint="El código y el enlace anteriores dejan de servir" onClick={onRotateToken} />
     </section>
   );

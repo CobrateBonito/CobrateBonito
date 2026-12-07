@@ -16,7 +16,7 @@ import { Alert, Choice, Field, IcoCheck, IcoClock, IcoPeople, IcoPhone, IcoAlert
 /** What the project charges, as the signup page receives it. */
 type PublicPlan = { concept: string; amount: number; kind: 'ONCE' | 'MONTHLY'; months: number | null; start: string | null };
 
-type Info = { status: 'open' | 'closed' | 'limit' | 'error'; name?: string; joined?: string[]; full?: boolean; detail?: string; taken?: string[]; plans?: PublicPlan[]; vaquita?: { name: string; each: number; equation: string; schedule: string; mode: string; total?: number | null; until?: string | null; untilLabel?: string | null } | null };
+type Info = { status: 'open' | 'closed' | 'limit' | 'error'; name?: string; joined?: string[]; joinedCount?: number; full?: boolean; detail?: string; taken?: string[]; plans?: PublicPlan[]; vaquita?: { name: string; each: number; equation: string; schedule: string; mode: string; total?: number | null; until?: string | null; untilLabel?: string | null } | null };
 type Done = 'registered' | 'waitlist' | 'already' | 'closed' | 'limit' | 'invalid' | 'error';
 
 /** The costs, one line each, before asking how the person will pay. */
@@ -218,7 +218,8 @@ export default function Inscripcion({ token, registerUrl, initial }: {
               <p><strong>Ya están apuntados ({info.joined.length}):</strong></p>
               <ul className="joined">{info.joined.map((n, i) => <li key={`${i}-${n}`}>{n}</li>)}</ul>
             </div>
-          ) : <p className="hint">Todavía no hay nadie apuntado. Serás la primera persona.</p>}
+          ) : info.joinedCount ? <p className="hint">Ya se {info.joinedCount === 1 ? 'apuntó 1 persona' : `apuntaron ${info.joinedCount} personas`}.</p>
+          : <p className="hint">Todavía no hay nadie apuntado. Serás la primera persona.</p>}
           {error ? <Alert>{error}</Alert> : null}
           <Field label="Tu nombre"><input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required /></Field>
           <h2 className="ask">Elige tu personaje</h2>
