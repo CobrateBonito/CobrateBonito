@@ -62,25 +62,24 @@ export function PersonData({ people, personId, busy, onView, onOpenPerson, onSea
         <p><strong>Su WhatsApp:</strong> {fmtTel(person.tel)}</p>
         <p><strong>Su imagen:</strong> {picture}</p>
         {keyState(person) !== 'none' ? <p className="hint">Su imagen ya no se cambia porque tiene llavero: el llavero impreso lleva esa imagen.</p> : null}
-        <p><strong>Cómo paga:</strong> {helpers.length ? 'con ayuda de un familiar' : 'desde su celular'}</p>
+        <p><strong>Cómo paga:</strong> {helpers.length ? 'desde otro número con CoDi' : 'desde su WhatsApp'}</p>
       </div>
       {helpers.map((h, i) => {
         const gaps = helperGaps(h);
         return (
           <div key={h.tel + i} className="stat">
-            <p><strong>Persona {i + 1}:</strong> {h.name || 'sin nombre'}{h.rel ? ` (${h.rel})` : ''}</p>
-            <p><strong>WhatsApp:</strong> {fmtTel(h.tel)}</p>
+            <p><strong>{h.name ? `${h.name}${h.rel ? ` (${h.rel})` : ''}` : 'Número con CoDi'}:</strong> {fmtTel(h.tel)}</p>
             {gaps.length ? <Status kind="wait">Falta: {gaps.join(' y ')}</Status> : null}
           </div>
         );
       })}
       {helpers.length ? (
-        <p className="hint">Sus códigos y comprobantes se mandan a: {gets?.label ?? 'su celular'}. {person.consentShared ? 'Está de acuerdo en que se guarden esos teléfonos.' : 'Falta su permiso para guardar esos teléfonos.'}</p>
+        <p className="hint">Sus códigos y comprobantes se mandan a: {gets?.label ?? 'su celular'}.</p>
       ) : null}
       <Choice primary mark="💰" label="Cobrarle" onClick={() => onOpenPerson(person.id)} />
       <Choice icon={<IcoPeople />} label="Corregir su nombre o WhatsApp" onClick={() => onView({ id: 'person-edit', personId, part: 'own' })} />
       {keyState(person) === 'none' ? <Choice icon={<IcoPeople />} label="Cambiar su imagen" hint="Otro dibujo u otra foto" onClick={() => onView({ id: 'person-edit', personId, part: 'picture' })} /> : null}
-      <Choice icon={<IcoPeople />} label={helpers.length ? 'Corregir quién le ayuda' : 'Agregar quién le ayuda'} hint={helpers.length ? 'Cambiar, completar o quitar' : 'Hasta 3 personas'} onClick={() => onView({ id: 'person-edit', personId, part: 'helpers' })} />
+      <Choice icon={<IcoPeople />} label={helpers.length ? 'Corregir su otro número' : 'Agregar otro número para pagar'} hint={helpers.length ? 'Cambiar o quitar' : 'Si paga desde otro celular con CoDi'} onClick={() => onView({ id: 'person-edit', personId, part: 'helpers' })} />
       <Choice danger label="Dar de baja" hint="Queda libre su lugar" onClick={() => setLeaving(true)} />
       {leaving ? (
         <div className="stack">
@@ -183,18 +182,15 @@ export function PersonEditHelpers({ people, personId, busy, formError, onSaveHel
   const person = people.find((x) => x.id === personId);
   const saved = person ? helpersOf(person) : [];
   const pay = usePayers({ mode: saved.length ? 'helper' : '', helpers: saved.length ? saved : undefined, sendTo: person?.sendTo ?? '' });
-  const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   if (!person) return <Missing onHome={() => onView({ id: 'home' })} />;
 
-  const needsConsent = pay.clean.length > 0 && !person.consentShared;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const problem = payProblem(pay.mode, pay.helpers, 'other');
     if (problem) { setError(problem); return; }
-    if (needsConsent && !consent) { setError('Marca la casilla para poder guardar.'); return; }
     setError('');
-    onSaveHelpers(person.id, { helpers: pay.clean, sendTo: pay.sendTel(person.tel), consentShared: pay.clean.length > 0 && (!!person.consentShared || consent) });
+    onSaveHelpers(person.id, { helpers: pay.clean, sendTo: pay.sendTel(person.tel), consentShared: pay.clean.length > 0 });
   };
 
   return (
@@ -203,15 +199,6 @@ export function PersonEditHelpers({ people, personId, busy, formError, onSaveHel
       {error || formError ? <Alert>{error || formError}</Alert> : null}
       <PayersFields p={pay} who="other" title />
       {pay.clean.length ? <SendToChoice p={pay} own={person.tel} who="other" /> : null}
-      {needsConsent ? (
-        <div className="consent">
-          <h2 className="ask">Antes de guardar</h2>
-          <label className="check">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>La persona está de acuerdo en que guardemos los teléfonos de quien le ayuda.</span>
-          </label>
-        </div>
-      ) : null}
       <Choice primary type="submit" icon={<IcoCheck />} label={busy ? busyLabel : 'Guardar'} />
     </form>
   );

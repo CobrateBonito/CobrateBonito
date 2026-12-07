@@ -5,7 +5,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { pickEmblems, type Emblem } from './emblems';
 import { EmblemMark } from './EmblemMark';
 import type { Helper } from './model';
-import { MAX_HELPERS, chooseSendTo, cleanHelpers, emptyHelper, type PayMode, type Who } from './payers';
+import { chooseSendTo, cleanHelpers, emptyHelper, fmtTel, type PayMode, type Who } from './payers';
 import { Choice, Field, IcoCheck, IcoClock, IcoDice, IcoPeople, IcoPhone } from './ui';
 
 export function Steps({ n }: { n: number }) {
@@ -177,17 +177,17 @@ export type Payers = ReturnType<typeof usePayers>;
 const PAY = {
   self: {
     ask: '¿Cómo vas a pagar?',
-    alone: 'Yo, desde mi celular',
-    help: 'Me ayuda un familiar',
-    who: '¿Quién te ayuda a pagar?',
-    rel: '¿Qué es tuyo? (mi hija, mi vecino…)',
+    alone: 'Desde mi WhatsApp',
+    help: 'Desde otro número con CoDi',
+    who: '¿Desde qué número vas a pagar?',
+    tel: 'Número con CoDi (10 números)',
   },
   other: {
     ask: '¿Cómo va a pagar?',
-    alone: 'Desde su celular',
-    help: 'Le ayuda un familiar',
-    who: '¿Quién le ayuda a pagar?',
-    rel: '¿Qué es de la persona? (su hija, su vecino…)',
+    alone: 'Desde su WhatsApp',
+    help: 'Desde otro número con CoDi',
+    who: '¿Desde qué número va a pagar?',
+    tel: 'Número con CoDi (10 números)',
   },
 } as const;
 
@@ -213,18 +213,14 @@ export function PayersFields({ p, who, title, children }: { p: Payers; who: Who;
       {p.mode === 'helper' ? (
         <div className="stack">
           <h2 className="ask">{t.who}</h2>
+          {/* One number. Rows saved earlier with more than one keep theirs (and the names they were saved with). */}
           {p.helpers.map((h, i) => (
-            <div key={i} className="stack plan">
-              <p className="who-line">{i === 0 ? 'Persona 1' : `Persona ${i + 1} (opcional)`}</p>
-              <Field label="Su nombre"><input value={h.name} onChange={(e) => set(i, { name: e.target.value })} autoComplete="off" /></Field>
-              <Field label={t.rel}><input value={h.rel} onChange={(e) => set(i, { rel: e.target.value })} autoComplete="off" /></Field>
-              <Field label="Su WhatsApp (10 números)"><input value={h.tel} onChange={(e) => set(i, { tel: e.target.value })} inputMode="numeric" autoComplete="off" /></Field>
-              {i > 0 ? <Choice icon={<IcoClock />} label="Quitar a esta persona" onClick={() => p.setHelpers(p.helpers.filter((_, j) => j !== i))} /> : null}
+            <div key={i} className="stack">
+              <Field label={h.name ? `${t.tel} · ${h.name}` : t.tel}><input value={h.tel} onChange={(e) => set(i, { tel: e.target.value })} inputMode="numeric" autoComplete="off" /></Field>
+              {i > 0 ? <Choice icon={<IcoClock />} label="Quitar este número" onClick={() => p.setHelpers(p.helpers.filter((_, j) => j !== i))} /> : null}
             </div>
           ))}
-          {p.helpers.length < MAX_HELPERS ? (
-            <Choice icon={<IcoPeople />} label="Agregar a otra persona" hint="Es opcional" onClick={() => p.setHelpers([...p.helpers, emptyHelper()])} />
-          ) : null}
+          <p className="hint">Los códigos y las solicitudes de pago podrán ir a ese número. Debe ser del mismo dueño, con CoDi.</p>
         </div>
       ) : null}
     </>
@@ -234,7 +230,7 @@ export function PayersFields({ p, who, title, children }: { p: Payers; who: Who;
 /** "Where do we send the payment code and the receipt?", among the helpers and the person's own number. */
 export function SendToChoice({ p, own, who }: { p: Payers; own: string; who: Who }) {
   const chosen = p.sendTel(own);
-  const options = [...p.clean.map((h) => ({ tel: h.tel, text: `${h.name} (${h.rel})` })), { tel: own, text: who === 'self' ? 'A mí, a mi WhatsApp' : 'A su WhatsApp' }];
+  const options = [...p.clean.map((h) => ({ tel: h.tel, text: h.name ? `${h.name}${h.rel ? ` (${h.rel})` : ''}` : `Al número con CoDi ${fmtTel(h.tel)}` })), { tel: own, text: who === 'self' ? 'A mí, a mi WhatsApp' : 'A su WhatsApp' }];
   return (
     <fieldset className="stack choose">
       <legend className="ask">{who === 'self' ? '¿A quién le mandamos tu código de pago y tu comprobante?' : '¿A quién le mandamos su código de pago y su comprobante?'}</legend>

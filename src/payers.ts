@@ -1,6 +1,6 @@
-// Who helps a person pay, shared by the public signup and the collector's "add person" flow.
-// Rule: if a relative helps, PERSON 1 is required (name, relation, 10-digit WhatsApp); persons 2 and 3 are optional.
-// An optional block left empty is ignored; one filled halfway asks to be completed or removed.
+// The number a person pays from when it is not their WhatsApp (their other phone, with a CoDi account), shared by the
+// public signup and the collector's "add person" flow. It is saved as one entry of `helpers` with only the number;
+// older rows may still carry a name and relation of someone who helped, and they keep working.
 import type { Helper } from './model';
 
 /** Who is typing: the person themselves ("tu") or the collector adding someone ("su"). */
@@ -35,7 +35,7 @@ export function helpersOf(p: { helperInfo?: Helper[] | null; helpers?: string[] 
 
 /** What a saved helper still lacks, in words ("su nombre", "qué es de la persona"); empty when complete. */
 export function helperGaps(h: Helper): string[] {
-  return [h.name.trim().length < 2 ? 'su nombre' : '', h.rel.trim().length < 2 ? 'qué es de la persona' : '', h.tel.length !== 10 ? 'su WhatsApp' : ''].filter(Boolean);
+  return [h.tel.length !== 10 ? 'su número' : ''].filter(Boolean);
 }
 
 /** Where codes and receipts go: the chosen number if it is still one of the known ones, else the first helper, else the person. */
@@ -46,21 +46,17 @@ export function chooseSendTo(clean: Helper[], sendTo: string, own: string): stri
 const TEXT = {
   self: {
     mode: 'Elige cómo vas a pagar.',
-    first: 'Escribe quién te ayuda a pagar.',
-    name: 'Escribe el nombre de quien te ayuda.',
-    rel: 'Escribe qué es tuyo, por ejemplo: mi hija.',
-    tel: 'Cada WhatsApp debe tener 10 números.',
+    first: 'Escribe el número desde el que vas a pagar.',
+    tel: 'El número debe tener 10 números.',
   },
   other: {
     mode: 'Elige cómo va a pagar.',
-    first: 'Escribe quién le ayuda a pagar.',
-    name: 'Escribe el nombre de quien le ayuda.',
-    rel: 'Escribe qué es de la persona, por ejemplo: su hija.',
-    tel: 'Cada WhatsApp debe tener 10 números.',
+    first: 'Escribe el número desde el que va a pagar.',
+    tel: 'El número debe tener 10 números.',
   },
 } as const;
 
-const OPTIONAL_HALF = 'Completa los datos de la otra persona, o quítala.';
+const OPTIONAL_HALF = 'Completa el otro número, o quítalo.';
 
 /** Empty string when everything is fine; otherwise the sentence to show. */
 export function payProblem(mode: PayMode, helpers: Helper[], who: Who): string {
@@ -73,8 +69,6 @@ export function payProblem(mode: PayMode, helpers: Helper[], who: Who): string {
       if (i === 0) return t.first; // person 1 is required, the rest may stay empty
       continue;
     }
-    if (h.name.length < 2) return i === 0 ? t.name : OPTIONAL_HALF;
-    if (h.rel.length < 2) return i === 0 ? t.rel : OPTIONAL_HALF;
     if (h.tel.length !== 10) return i === 0 ? t.tel : OPTIONAL_HALF;
   }
   return '';

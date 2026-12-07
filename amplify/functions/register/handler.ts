@@ -127,7 +127,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     if (
       !joining && (
         name.length < 2 || name.length > 60 || !TEL10.test(tel) || helperList.length > 3 ||
-        !helperList.every((h) => TEL10.test(h.tel) && h.name.length >= 2 && h.rel.length >= 2) ||
+        !helperList.every((h) => TEL10.test(h.tel)) ||
         (sendTo !== '' && sendTo !== tel && !helpers.includes(sendTo)) || body.consent !== true
       )
     ) {

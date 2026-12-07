@@ -282,9 +282,9 @@ export default function Inscripcion({ token, registerUrl, initial }: {
               <p><strong>Nombre:</strong> {name.trim()}</p>
               <p><strong>Tu imagen:</strong> {picture.photo ? 'tu foto' : `${emblemOf(picture.emblem)?.glyph ?? ''} ${emblemOf(picture.emblem)?.name ?? ''}`}</p>
               <p><strong>Tu WhatsApp:</strong> {fmtTel(digits(tel))}</p>
-              <p><strong>Cómo pagas:</strong> {pay.clean.length ? 'con ayuda' : 'tú, desde tu celular'}</p>
+              <p><strong>Cómo pagas:</strong> {pay.clean.length ? 'desde otro número' : 'desde mi WhatsApp'}</p>
               {pay.clean.map((h) => (
-                <p key={h.tel}><strong>{h.name} ({h.rel}):</strong> {fmtTel(h.tel)}</p>
+                <p key={h.tel}><strong>Número con CoDi:</strong> {fmtTel(h.tel)}</p>
               ))}
             </div>
             {pay.clean.length ? <SendToChoice p={pay} own={digits(tel)} who="self" /> : null}

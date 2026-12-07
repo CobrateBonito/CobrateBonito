@@ -310,30 +310,25 @@ test('signup message and WhatsApp link without a number', () => {
 const marta = { name: 'Marta Ruiz', rel: 'su hija', tel: '55 0000 0011' };
 const blank = { name: '', rel: '', tel: '' };
 
-test('paying with help: person 1 is required, persons 2 and 3 are optional', () => {
+test('paying from another number: it is required once chosen, and no name or relation is asked', () => {
   // nobody chose yet
   assert.match(payProblem('', [blank], 'self'), /Elige cómo vas a pagar/);
   assert.match(payProblem('', [blank], 'other'), /Elige cómo va a pagar/);
-  // paying alone needs no helper at all
+  // paying from the WhatsApp itself needs nothing else
   assert.equal(payProblem('self', [blank], 'self'), '');
-  // with help, an empty person 1 is refused even if person 2 is filled
-  assert.match(payProblem('helper', [blank], 'self'), /quién te ayuda/);
-  assert.match(payProblem('helper', [blank, marta], 'other'), /quién le ayuda/);
-  // person 1 filled, persons 2 and 3 left empty: fine
+  // another number chosen but empty
+  assert.match(payProblem('helper', [blank], 'self'), /número desde el que vas a pagar/);
+  assert.match(payProblem('helper', [blank, marta], 'other'), /número desde el que va a pagar/);
+  // only the number: fine, with no name and no relation
+  assert.equal(payProblem('helper', [{ name: '', rel: '', tel: '5500000011' }], 'self'), '');
+  // saved earlier with a name: still fine
   assert.equal(payProblem('helper', [marta, blank, blank], 'self'), '');
 });
 
-test('paying with help: an optional person filled halfway asks to be completed or removed', () => {
-  assert.match(payProblem('helper', [marta, { name: 'Luis', rel: '', tel: '' }], 'self'), /otra persona, o quítala/);
-  assert.match(payProblem('helper', [marta, { name: 'Luis', rel: 'su hijo', tel: '123' }], 'other'), /otra persona, o quítala/);
-  assert.equal(payProblem('helper', [marta, { name: 'Luis', rel: 'su hijo', tel: '5500000012' }], 'other'), '');
-});
-
-test('paying with help: person 1 needs name, relation and ten digits', () => {
-  assert.match(payProblem('helper', [{ ...marta, name: '' }], 'self'), /nombre/);
-  assert.match(payProblem('helper', [{ ...marta, rel: '' }], 'self'), /qué es tuyo/);
-  assert.match(payProblem('helper', [{ ...marta, rel: '' }], 'other'), /qué es de la persona/);
+test('paying from another number: a wrong number is refused, an extra one filled halfway asks to be completed or removed', () => {
   assert.match(payProblem('helper', [{ ...marta, tel: '123' }], 'self'), /10 números/);
+  assert.match(payProblem('helper', [marta, { name: 'Luis', rel: 'su hijo', tel: '123' }], 'other'), /otro número, o quítalo/);
+  assert.equal(payProblem('helper', [marta, { name: '', rel: '', tel: '5500000012' }], 'other'), '');
 });
 
 test('the helpers saved: none when paying alone, empty optional blocks dropped, repeated numbers merged', () => {
@@ -472,8 +467,8 @@ test('the helpers of a person: with names when saved, only numbers in older rows
 
 test('what a saved helper still lacks is said in words', () => {
   assert.deepEqual(helperGaps({ tel: '5500000011', name: 'Marta', rel: 'su hija' }), []);
-  assert.deepEqual(helperGaps({ tel: '5500000011', name: '', rel: '' }), ['su nombre', 'qué es de la persona']);
-  assert.deepEqual(helperGaps({ tel: '55000', name: 'Marta', rel: 'su hija' }), ['su WhatsApp']);
+  assert.deepEqual(helperGaps({ tel: '5500000011', name: '', rel: '' }), []); // only the number is needed now
+  assert.deepEqual(helperGaps({ tel: '55000', name: 'Marta', rel: 'su hija' }), ['su número']);
 });
 
 test('the CoDi request can go to the person or to any of up to 3 helpers, the preferred one first', () => {

@@ -111,7 +111,7 @@ export function SeatDetail({ project, people, charges, accounts, personId, busy,
         <p><strong>Su WhatsApp:</strong> {fmtTel(person.tel)}</p>
         {person.helperInfo?.length
           ? person.helperInfo.map((h) => (
-            <p key={h.tel}><strong>{h.name ? `${h.name}${h.rel ? ` (${h.rel})` : ''}` : 'Quien le ayuda'}:</strong> {fmtTel(h.tel)}{person.sendTo === h.tel ? ' · le mandas sus códigos' : ''}</p>
+            <p key={h.tel}><strong>{h.name ? `${h.name}${h.rel ? ` (${h.rel})` : ''}` : 'Su otro número'}:</strong> {fmtTel(h.tel)}{person.sendTo === h.tel ? ' · le mandas sus códigos' : ''}</p>
           ))
           : null}
       </div>
