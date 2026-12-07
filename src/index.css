@@ -267,3 +267,7 @@ input::placeholder { color: #6E6A75; opacity: 1; font-weight: 500; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Login: the show/hide password button in the same hard-edged style as the rest. */
+[data-amplify-authenticator] .amplify-field__show-password { min-width: 2.75rem; min-height: 2.75rem; border: var(--border-w); border-radius: var(--r-sm); background: var(--white); color: var(--ink); box-shadow: var(--shadow-hard-sm); }
+[data-amplify-authenticator] .amplify-field__show-password:active { transform: translate(3px, 3px); box-shadow: none; }
