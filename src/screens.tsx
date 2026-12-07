@@ -13,7 +13,7 @@ import { DangerZone, More, ReportView } from './screens2';
 import { PlacesHub, PlacesSettings, RegQr, SeatDetail, Seats } from './screens3';
 import { duePlans, type Plan } from './plans';
 import { projectIcon } from './projectIcons';
-import type { Problem } from './problems';
+import { accountErrorWords, type Problem } from './problems';
 import { AddPerson, type AddPersonInitial } from './AddPerson';
 import { KeyTap, KeyringDetail, KeyringHelp, KeyringHub, Keyrings, KeyringWrite, type KeyAction } from './screensKeys';
 import { ChargeTo, People, PersonData, PersonEditHelpers, PersonEditOwn, PersonEditPicture } from './screensPeople';
@@ -638,7 +638,7 @@ function AccountStep({ account, busy, project, people: crew, checks, onRegister,
       <p className="lead">{account.legalName}</p>
       <p className="lead">CLABE que termina en {account.clabe.slice(-4)}</p>
       <Status kind={words.kind}>{words.text}</Status>
-      {account.errorMessage ? <Alert>{account.errorMessage}</Alert> : null}
+      {account.errorMessage ? <Alert>{accountErrorWords(account.errorMessage)}</Alert> : null}
       {account.peyId && !active && (checks[account.id] ?? 0) >= MANUAL_CHECKS_BEFORE_NOTICE ? <Alert>Casi siempre tarda unos minutos, pero Pey puede tardar hasta 5 días hábiles en activarla. Seguimos revisando por ti.</Alert> : null}
       {!account.peyId ? (
         <Choice primary icon={<IcoBank />} label={busy ? busyLabel : 'Registrar para cobrar'} hint="La revisa el banco" onClick={() => onRegister(account.id)} />
@@ -678,6 +678,7 @@ function AddAccount({ busy, formError, onAddAccount, onView, project }: StagePro
   return (
     <section className="stack">
       <h1>Nueva cuenta</h1>
+      <p className="lead">Para cobrar por CoDi, la cuenta donde recibirás el dinero debe tener CoDi habilitado en tu banco.</p>
       <form className="stack" onSubmit={submit}>
         {formError ? <Alert>{formError}</Alert> : null}
         <Field label="Nombre corto"><input name="alias" required autoComplete="off" /></Field>

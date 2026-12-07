@@ -545,3 +545,11 @@ test('the payment code card keeps the concept between the amount box and the QR 
   assert.ok(Number(concept[1]) - 40 >= boxBottom, 'the concept starts below the amount box');
   assert.ok(Number(concept[1]) + 12 <= Number(qr[1]), 'the concept ends above the QR frame');
 });
+
+test('an account without CoDi is explained in plain words, not with Pey\'s message', () => {
+  const p = explainProblem('Pey 400: INVALID_CLABE: The bank does not have CoDi enabled', 'account');
+  assert.match(p.title, /no tiene CoDi/);
+  assert.match(p.detail, /CoDi habilitado/);
+  assert.equal(p.tech, undefined);
+  assert.match(explainProblem('Pey 400: INVALID_CLABE: bad check digit', 'account').title, /no reconoce/);
+});
