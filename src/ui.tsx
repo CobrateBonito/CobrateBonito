@@ -5,6 +5,8 @@ import { Wordmark } from './brand';
 import { emojiIconUrl, iconUrl } from './iconos';
 import { emblemOf } from './emblems';
 import { EmblemMark } from './EmblemMark';
+import { fmtTel } from './payers';
+import { hideNumbers, maskTel, showNumbers, useNumbersShown } from './reveal';
 
 export function Icon({ children }: { children: ReactNode }) {
   return (
@@ -91,6 +93,22 @@ export function Title({ kicker, children, className }: { kicker: string; childre
       <p className="overline">{kicker}</p>
       <h1 className={className}>{children}</h1>
     </div>
+  );
+}
+
+/** A phone number: only its last 4 digits until the organizer taps «Mostrar los números». */
+export function Tel({ tel }: { tel: string }) {
+  const shown = useNumbersShown();
+  return <>{shown ? fmtTel(tel) : maskTel(tel)}</>;
+}
+
+/** Shows the numbers for 30 seconds, or hides them right away. */
+export function RevealNumbers() {
+  const shown = useNumbersShown();
+  return (
+    <button type="button" className="link-btn" onClick={() => (shown ? hideNumbers() : showNumbers())}>
+      {shown ? 'Ocultar los números' : 'Mostrar los números (30 segundos)'}
+    </button>
   );
 }
 
