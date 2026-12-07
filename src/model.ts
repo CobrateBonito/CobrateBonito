@@ -61,6 +61,8 @@ export type Proj = {
   /** Drawing of the project (src/projectIcons.ts). */
   icon?: string | null;
   open: boolean;
+  /** Show who already joined on the public signup page. */
+  showNames?: boolean | null;
   token: string;
   capacity: number;
   holdDays: number;

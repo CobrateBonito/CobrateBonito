@@ -577,3 +577,18 @@ test('the authenticator code drops spaces and dashes people copy along', async (
   assert.equal(cleanCode('123 456'), '123456');
   assert.equal(cleanCode('12-34-56'), '123456');
 });
+
+
+test('phone numbers stay hidden except the last 4 digits, and show for 30 seconds only', async () => {
+  const { maskTel, showNumbers, hideNumbers, numbersShown, REVEAL_MS } = await import('../src/reveal.ts');
+  assert.equal(maskTel('5567837958'), '•••• 7958');
+  assert.equal(maskTel('55 6783 7958'), '•••• 7958');
+  assert.equal(maskTel('12'), '••••');
+  assert.equal(numbersShown(), false);
+  const t0 = Date.now();
+  showNumbers(t0);
+  assert.equal(numbersShown(t0 + REVEAL_MS - 1), true);
+  assert.equal(numbersShown(t0 + REVEAL_MS), false);
+  hideNumbers();
+  assert.equal(numbersShown(t0 + 1), false);
+});

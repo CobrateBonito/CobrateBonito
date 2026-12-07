@@ -4,10 +4,9 @@ import QRCode from 'qrcode';
 import type { StageProps } from './screens';
 import { CASH_ENABLED } from './features';
 import { money, monthName, pageOf, parseAmount, shiftMonth, thisMonth, ready, type Kind, type Per, CASH_ONLY } from './model';
-import { fmtTel } from './payers';
 import { emblemOf } from './emblems';
 import { MAX_PLANS, cycleEnd, cycleStart, duePlans, type Plan } from './plans';
-import { Alert, Avatar, WhoLine, Choice, Field, IcoCash, IcoCheck, IcoPeople, IcoPhone, IcoQr, IcoClock, Status } from './ui';
+import { Alert, Avatar, WhoLine, Choice, Field, IcoCash, IcoCheck, IcoPeople, IcoPhone, IcoQr, IcoClock, RevealNumbers, Status, Tel } from './ui';
 import { signupState } from './vaquita';
 import { signupLink, signupMessage, whatsappShareUrl } from './links';
 import {
@@ -108,13 +107,14 @@ export function SeatDetail({ project, people, charges, accounts, personId, busy,
       {emblemOf(person.emblem) && !person.photo ? <p className="hint">Su imagen: {emblemOf(person.emblem)!.name}</p> : null}
       <Status kind={words.kind}>{words.text}</Status>
       <div className="stat">
-        <p><strong>Su WhatsApp:</strong> {fmtTel(person.tel)}</p>
+        <p><strong>Su WhatsApp:</strong> <Tel tel={person.tel} /></p>
         {person.helperInfo?.length
           ? person.helperInfo.map((h) => (
-            <p key={h.tel}><strong>{h.name ? `${h.name}${h.rel ? ` (${h.rel})` : ''}` : 'Su otro número'}:</strong> {fmtTel(h.tel)}{person.sendTo === h.tel ? ' · le mandas sus códigos' : ''}</p>
+            <p key={h.tel}><strong>{h.name ? `${h.name}${h.rel ? ` (${h.rel})` : ''}` : 'Su otro número'}:</strong> <Tel tel={h.tel} />{person.sendTo === h.tel ? ' · le mandas sus códigos' : ''}</p>
           ))
           : null}
       </div>
+      <RevealNumbers />
       {due.map((d, i) => (
         <Choice
           key={d.plan.id}
@@ -158,7 +158,7 @@ export function SeatDetail({ project, people, charges, accounts, personId, busy,
   );
 }
 
-export function RegQr({ project, busy, onView, onToggleOpen, onRotateToken }: StageProps) {
+export function RegQr({ project, busy, onView, onToggleOpen, onToggleNames, onRotateToken }: StageProps) {
   const [img, setImg] = useState('');
   const [failed, setFailed] = useState(false);
   const [shared, setShared] = useState<{ ok: boolean; text: string } | null>(null);
@@ -219,6 +219,7 @@ export function RegQr({ project, busy, onView, onToggleOpen, onRotateToken }: St
 ${link}`), '_blank', 'noopener')} />
       <Choice icon={<IcoQr />} label="Compartir o copiar el enlace" hint="Mensajes, correo u otra app" onClick={() => { void share(); }} />
       {listClosed ? null : <Choice icon={<IcoPhone />} label={project.open ? 'Cerrar inscripciones' : 'Abrir inscripciones'} hint={project.open ? 'Nadie más podrá inscribirse' : 'Cualquiera con el enlace podrá inscribirse'} onClick={onToggleOpen} />}
+      <Choice icon={<IcoPeople />} label={project.showNames ? 'Ocultar los nombres' : 'Mostrar los nombres'} hint={project.showNames ? 'Quien abra el enlace ve quién ya se apuntó' : 'Quien abra el enlace solo ve cuántos se apuntaron'} onClick={onToggleNames} />
       <Choice icon={<IcoQr />} label={busy ? busyLabel : 'Hacer un código nuevo'} hint="El código y el enlace anteriores dejan de servir" onClick={onRotateToken} />
     </section>
   );

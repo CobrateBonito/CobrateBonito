@@ -67,6 +67,8 @@ export type StageProps = {
   /** The public link of this vaquita (made once, then reused). */
   onGroupLink: () => Promise<string>;
   onToggleOpen: () => void;
+  /** Show or hide the names of those already joined on the public signup page. */
+  onToggleNames: () => void;
   /** Sends a code to the collector's email. Returns an error message, or '' when it went out. */
   onSendCode: () => Promise<string>;
   /** Checks the emailed code and, only if right, deletes all people and charges. Returns an error message or ''. */
