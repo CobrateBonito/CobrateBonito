@@ -209,6 +209,7 @@ function Demo() {
         onShareLink={async ({ image }) => { console.log('SHARE_SIZE', image.length); return 'https://demo.invalid/?t=demo-demo-demo-demo-demo-demo'; }}
         onGroupLink={async () => 'https://demo.invalid/?t=demo-demo-demo-demo-demo-demo'}
         onToggleOpen={noop}
+        onToggleNames={noop}
         onSendCode={async () => ''}
         onWipe={async () => ''}
         onRotateToken={noop}

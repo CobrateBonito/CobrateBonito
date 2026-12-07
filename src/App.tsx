@@ -37,7 +37,7 @@ function mapProject(p: Project): Proj | null {
   if (!p.id || !p.token || p.open == null || p.capacity == null || p.holdDays == null) return null;
   const saved = parsePlans(p.plansJson);
   const plans = saved.length ? saved : legacyPlan(p.monthlyAmount, p.monthlyConcept, p.accountId, new Date());
-  return { id: p.id, name: p.name, icon: p.icon, open: p.open, token: p.token, capacity: p.capacity, holdDays: p.holdDays, monthlyConcept: p.monthlyConcept, monthlyAmount: p.monthlyAmount, accountId: p.accountId, plans, vaquita: parseVaquita(p.vaquitaJson), createdAt: p.createdAt };
+  return { id: p.id, name: p.name, icon: p.icon, open: p.open, showNames: p.showNames, token: p.token, capacity: p.capacity, holdDays: p.holdDays, monthlyConcept: p.monthlyConcept, monthlyAmount: p.monthlyAmount, accountId: p.accountId, plans, vaquita: parseVaquita(p.vaquitaJson), createdAt: p.createdAt };
 }
 
 /** Random token, base64url. 24 bytes for a project; 16 bytes (22 characters, still 128 bits) for the short link of a picture. */
@@ -439,6 +439,11 @@ export default function App({ signOut }: { signOut?: () => void }) {
     return planAddPerson(project?.vaquita ?? null, charges, Date.now(), people.filter((x) => x.projectId === project?.id && takesPlaceByStatus(x.status)).length, { force });
   }
 
+  /** The account that receives a vaquita's charges: the project's own, or the active one for projects made before it was saved. */
+  function chargeAccountId(): string {
+    return accounts.find((x) => x.codiStatus === 'ACTIVE')?.id ?? '';
+  }
+
   /** Saves one person and, in a vaquita with a total, recalculates it. Gives back why it was refused, or the summary. */
   async function addOne(input: NewPerson, taken: string[], first: AddPlan): Promise<{ refused: string; summary: string }> {
     const tel = input.tel.replace(/\D/g, '');
@@ -456,6 +461,10 @@ export default function App({ signOut }: { signOut?: () => void }) {
         inList = (await listAll<Schema['Person']['type']>((o) => client.models.Person.list(o))).filter((x) => x.projectId === project.id && takesPlaceByStatus(x.status)).length;
         plan = planAddPerson(parseVaquita(fresh.data.vaquitaJson), rows, Date.now(), inList, { force: input.force });
         if (!plan.ok) return { refused: whyNotAdd(plan, untilWords), summary: '' };
+        // Older projects may have no account saved: use the active one, and never say "to each one $X" without making the charge.
+        if (plan.vaquita && plan.rows.length && !(projectRow.accountId || chargeAccountId())) {
+          return { refused: 'Tu cuenta todavía no está activa en Pey. Revísala antes de agregar personas.', summary: '' };
+        }
       }
       // A photo is only kept with permission (asked in the form); otherwise a drawing nobody else in the project has.
       const emblem = input.photo
@@ -482,10 +491,11 @@ export default function App({ signOut }: { signOut?: () => void }) {
         const made: string[] = [];
         try {
           // New person's charges first, then the new amounts of the others, and the vaquita itself last.
-          if (projectRow.accountId) {
+          const chargeAccount = projectRow.accountId || chargeAccountId();
+          if (chargeAccount) {
             for (const row of plan.rows) {
               const c = await client.models.Charge.create({
-                ...row, personId: r.data.id, personName: input.name.trim(), tel, accountId: projectRow.accountId, status: 'PENDING', projectId: projectRow.id,
+                ...row, personId: r.data.id, personName: input.name.trim(), tel, accountId: chargeAccount, status: 'PENDING', projectId: projectRow.id,
               });
               if (c.errors?.length || !c.data?.id) throw new Error('charge');
               made.push(c.data.id);
@@ -497,7 +507,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
             if (u.errors?.length) throw new Error('charge');
           }
           const grew = plan.vaquita.signupUntil && !plan.vaquita.closedAt ? {} : { capacity: Math.max(plan.vaquita.heads, projectRow.capacity) };
-          const p = await client.models.Project.update({ id: projectRow.id, vaquitaJson: JSON.stringify(plan.vaquita), ...grew });
+          const p = await client.models.Project.update({ id: projectRow.id, vaquitaJson: JSON.stringify(plan.vaquita), ...grew, ...(projectRow.accountId ? {} : { accountId: chargeAccount }) });
           if (p.errors?.length) throw new Error('project');
           summary = plan.vaquita.signupUntil && !plan.vaquita.closedAt
             ? ''
@@ -968,6 +978,14 @@ export default function App({ signOut }: { signOut?: () => void }) {
               if (r.errors?.length) throw new Error('project');
               await load();
             }, () => setNote(project.open ? 'Inscripciones cerradas.' : 'Inscripciones abiertas.'));
+          }}
+          onToggleNames={() => {
+            if (!project) return;
+            void run(async () => {
+              const r = await client.models.Project.update({ id: project.id, showNames: !project.showNames });
+              if (r.errors?.length) throw new Error('project');
+              await load();
+            }, () => setNote(project.showNames ? 'Ya no se muestran los nombres en la página para apuntarse.' : 'Ahora se muestran los nombres en la página para apuntarse.'));
           }}
           onRotateToken={() => {
             if (!project) return;

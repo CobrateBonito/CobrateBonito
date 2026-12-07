@@ -101,11 +101,12 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
       untilLabel: signup === 'open' && vaquita.signupUntil ? whenLabel(vaquita.signupUntil) : null,
     } : null;
     const listed = project.open && signup !== 'due' && signup !== 'closed';
-    // Names only (never phones), so whoever opens the link sees who is already in. Oldest first.
-    const joined = vaquita
+    // Names only (never phones), and only when the organizer chose to show them; otherwise just how many. Oldest first.
+    const showNames = project.showNames === true;
+    const joined = vaquita && showNames
       ? [...taking].sort((a, b) => (a.regAt ?? '').localeCompare(b.regAt ?? '') || a.name.localeCompare(b.name, 'es')).map((p) => p.name).slice(0, 100)
       : [];
-    if (method === 'GET') return json(200, { status: listed ? 'open' : 'closed', name: project.name ?? '', full, taken, plans, vaquita: offer, joined });
+    if (method === 'GET') return json(200, { status: listed ? 'open' : 'closed', name: project.name ?? '', full, taken, plans, vaquita: offer, joined, joinedCount: vaquita ? taking.length : 0 });
     if (!listed) return json(200, { status: 'closed' });
 
     if (!(await allow(client, `tok:${token.slice(0, 16)}:${hour}`, PER_TOKEN_PER_HOUR))) return json(200, { status: 'limit' });
