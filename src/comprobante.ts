@@ -125,12 +125,13 @@ export function payCardSvg(d: PayCardData): string {
   const payLabel = money(d.amount);
   s += `<rect x="${540 - Math.min(460, payLabel.length * paySize * 0.32)}" y="${540 - paySize + 20}" width="${Math.min(920, payLabel.length * paySize * 0.64)}" height="${paySize + 16}" rx="28" fill="${YELLOW}" stroke="#000" stroke-width="8"/>`;
   s += text(540, 540, paySize, payLabel, { w: 900, fill: INK, anchor: 'middle' });
-  s += text(540, 600, 48, clip(d.concept, 30), { fill: SOFT, anchor: 'middle' });
-  s += `<rect x="270" y="632" width="540" height="540" rx="28" fill="#fff" stroke="${INK}" stroke-width="10"/>`;
-  s += `<image x="290" y="652" width="500" height="500" style="image-rendering:pixelated" href="data:image/png;base64,${d.qrPng}"/>`;
+  // Below the amount box (it ends at 576) and above the QR frame, with room for letters that hang.
+  s += text(540, 620, 40, clip(d.concept, 34), { fill: SOFT, anchor: 'middle' });
+  s += `<rect x="270" y="644" width="540" height="540" rx="28" fill="#fff" stroke="${INK}" stroke-width="10"/>`;
+  s += `<image x="290" y="664" width="500" height="500" style="image-rendering:pixelated" href="data:image/png;base64,${d.qrPng}"/>`;
   const steps = ['Abre la app de tu banco', 'Elige CoDi y escanea el código', 'Confirma el pago'];
   steps.forEach((t, i) => {
-    const yy = 1224 + i * 52;
+    const yy = 1236 + i * 46;
     s += `<circle cx="150" cy="${yy - 14}" r="22" fill="${INK}"/>` + text(150, yy - 2, 30, String(i + 1), { w: 800, fill: '#fff', anchor: 'middle' });
     s += text(194, yy, 40, t, { w: 700 });
   });

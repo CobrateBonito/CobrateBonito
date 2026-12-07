@@ -323,10 +323,14 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onV
   );
 }
 
-function ChargeStep({ charge, accounts, people, busy, onShowQr, onView }: StageProps & { charge: Chg | undefined }) {
+function ChargeStep({ charge, accounts, people, busy, onShowQr, onRequest, onView }: StageProps & { charge: Chg | undefined }) {
   if (!charge) return <Missing onHome={() => onView({ id: 'home' })} />;
-  const canCell = ready(findAccount(accounts, charge.accountId));
-  const name = findPerson(people, charge.personId)?.name || charge.personName;
+  const account = findAccount(accounts, charge.accountId);
+  const canCell = ready(account);
+  const who = findPerson(people, charge.personId);
+  const name = who?.name || charge.personName;
+  // With registered helpers the collector chooses who gets the request today; with none it goes to the person.
+  const several = !!who && helpersOf(who).length > 0;
   return (
     <section className="stack">
       <WhoLine name={name} person={findPerson(people, charge.personId)} />
@@ -337,19 +341,25 @@ function ChargeStep({ charge, accounts, people, busy, onShowQr, onView }: StageP
       <CashHistory charge={charge} />
       {charge.accountId === CASH_ONLY ? <p className="lead">Solo efectivo.</p> : !canCell ? <Alert>Su cuenta aún no está lista.</Alert> : null}
       {canCell ? <Choice primary icon={<IcoQr />} label={busy ? busyLabel : 'Código QR'} onClick={() => onShowQr(charge.id)} /> : null}
+      {canCell ? (
+        <Choice
+          icon={<IcoPhone />}
+          label={busy ? busyLabel : several ? 'Pedir el pago por CoDi' : 'Pedir el pago a su celular'}
+          hint="A su app del banco. No llega a todos los bancos"
+          onClick={() => (several ? onView({ id: 'charge-to', chargeId: charge.id }) : onRequest(charge.id))}
+        />
+      ) : null}
       {CASH_ENABLED ? <Choice primary={!canCell} mark={!canCell ? '💵' : undefined} icon={<IcoCash />} label="Efectivo" onClick={() => onView({ id: 'cash', chargeId: charge.id })} /> : null}
       <Choice icon={<span className="ico-emoji" aria-hidden="true">⋯</span>} label="Otras opciones" onClick={() => onView({ id: 'charge-more', chargeId: charge.id })} />
     </section>
   );
 }
 
-/** What is used less often on a charge: ask on the phone, correct it, another charge, the person's data. */
-function ChargeMore({ charge, charges, accounts, people, busy, onRequest, onView }: StageProps & { charge: Chg | undefined }) {
+/** What is used less often on a charge: correct it, another charge, the person's data. */
+function ChargeMore({ charge, charges, accounts, people, onView }: StageProps & { charge: Chg | undefined }) {
   if (!charge) return <Missing onHome={() => onView({ id: 'home' })} />;
   const account = findAccount(accounts, charge.accountId);
   const who = findPerson(people, charge.personId);
-  // With registered helpers the collector chooses who gets the request today; with none it goes to the person.
-  const several = !!who && helpersOf(who).length > 0;
   const lock = chargeLock(charge);
   // A name tap can skip the person's page: when something was already paid this month, offer the way back to it
   // (receipt, undo cash). That page also has the extraordinary charge and the person's data.
@@ -361,14 +371,6 @@ function ChargeMore({ charge, charges, accounts, people, busy, onRequest, onView
       <p className="lead">{money(charge.amount)} · {charge.concept}. {account ? `Llega a ${account.alias}.` : charge.accountId === CASH_ONLY ? 'Solo efectivo.' : 'No encuentro la cuenta.'}</p>
       {lock.kind === 'sent' ? <p className="note" role="status"><IcoClock /><span>Ya se mandó. Se corrige después de {untilWords(lock.until)}.</span></p> : null}
       {lock.kind === 'expired' ? <p className="note" role="status"><IcoClock /><span>El código que se mandó ya caducó.</span></p> : null}
-      {ready(account) ? (
-        <Choice
-          icon={<IcoPhone />}
-          label={busy ? busyLabel : several ? 'Pedir el pago por CoDi' : 'Pedir el pago a su celular'}
-          hint="No llega a todos los bancos"
-          onClick={() => (several ? onView({ id: 'charge-to', chargeId: charge.id }) : onRequest(charge.id))}
-        />
-      ) : null}
       {canEditCharge(lock) ? <Choice icon={<IcoCash />} label="Corregir este cobro" onClick={() => onView({ id: 'charge-edit', chargeId: charge.id })} /> : null}
       {paidToo ? (
         <Choice icon={<IcoPeople />} label="Sus otros cobros" onClick={() => onView({ id: 'person', personId: charge.personId, page: 0 })} />

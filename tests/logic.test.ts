@@ -538,3 +538,15 @@ test('the code message to the payer\'s own phone says it is their turn to pay, n
   assert.match(own, /^Hola, Lili\. Te toca pagar \$25/);
   assert.doesNotMatch(own, /ayudando/);
 });
+
+test('the payment code card keeps the concept between the amount box and the QR frame', async () => {
+  const { payCardSvg } = await import('../src/comprobante.ts');
+  const svg = payCardSvg({ projectName: 'Cena', payerName: 'Lili', concept: 'Cooperación', amount: 1250, qrPng: 'AAAA' });
+  const box = /<rect x="[\d.]+" y="(\d+)" width="[\d.]+" height="(\d+)" rx="28" fill="#F7F04A|<rect x="[\d.]+" y="(\d+)" width="[\d.]+" height="(\d+)" rx="28" fill="[^"]*" stroke="#000" stroke-width="8"/.exec(svg);
+  const qr = /<rect x="270" y="(\d+)" width="540" height="540"/.exec(svg);
+  const concept = /<text[^>]*y="(\d+)"[^>]*>Cooperación</.exec(svg);
+  assert.ok(box && qr && concept);
+  const boxBottom = Number(box[1] ?? box[3]) + Number(box[2] ?? box[4]);
+  assert.ok(Number(concept[1]) - 40 >= boxBottom, 'the concept starts below the amount box');
+  assert.ok(Number(concept[1]) + 12 <= Number(qr[1]), 'the concept ends above the QR frame');
+});
