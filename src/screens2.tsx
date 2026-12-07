@@ -91,7 +91,7 @@ export function ReportView({ month, people, charges, accounts, onView }: StagePr
 const WORD = 'BORRAR';
 
 /** Wipes test data. Three deliberate steps: read the warning, type a word, type the code sent to the email. */
-export function DangerZone({ people, charges, onSendCode, onWipe, onView }: StageProps) {
+export function DangerZone({ onSendCode, onWipe, onView }: StageProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [word, setWord] = useState('');
   const [code, setCode] = useState('');
@@ -121,8 +121,8 @@ export function DangerZone({ people, charges, onSendCode, onWipe, onView }: Stag
   return (
     <section className="stack danger-zone">
       <h1>Zona de peligro</h1>
-      <Alert>Esto borra a TODAS las personas ({people.length}) y TODOS los cobros ({charges.length}). No se puede deshacer. Úsalo solo con quien te ayuda a configurar la app.</Alert>
-      <p className="hint">No se borran las cuentas que reciben ni los ajustes de lugares. Los cobros que ya se mandaron a Pey no se cancelan allá.</p>
+      <Alert>Esto borra TODAS las vaquitas, TODAS las personas y TODOS los cobros de tu cuenta, no solo los de la vaquita abierta. No se puede deshacer. Úsalo solo con quien te ayuda a configurar la app.</Alert>
+      <p className="hint">No se borran las cuentas que reciben. Los cobros que ya se mandaron a Pey no se cancelan allá.</p>
       {step === 1 ? (
         <Choice label="Entiendo, continuar" hint="Pide una confirmación más" onClick={() => setStep(2)} />
       ) : null}
@@ -138,7 +138,7 @@ export function DangerZone({ people, charges, onSendCode, onWipe, onView }: Stag
           <p className="lead">Te mandamos un código al correo. Escríbelo aquí.</p>
           {error ? <Alert>{error}</Alert> : null}
           <Field label="Código del correo"><input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" /></Field>
-          <Choice danger type="submit" label={busy ? 'Borrando…' : 'Borrar personas y cobros'} />
+          <Choice danger type="submit" label={busy ? 'Borrando…' : 'Borrar vaquitas, personas y cobros'} />
         </form>
       ) : null}
       <Choice primary label="No borrar nada, volver" onClick={() => onView({ id: 'more' })} />

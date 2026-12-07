@@ -184,10 +184,12 @@ function Home({ accounts, people, charges, project, onView }: StageProps) {
   const twice = charges.filter((c) => c.extraAmount != null && !c.extraSettledAt);
 
   let primary: ReactNode;
+  let extra: ReactNode = null;
   if (!hasAccount) {
     primary = <Choice primary mark="🏦" label="Agregar cuenta" hint="Ahí llega el dinero" onClick={() => onView({ id: 'add-account' })} />;
   } else if (!hasPeople) {
     primary = <Choice primary mark="👤" label="Agregar persona" hint="Nombre y WhatsApp" onClick={() => onView({ id: 'add-person' })} />;
+    extra = <Choice mark="🐮" label="Crear otra vaquita" hint="Con otro monto o otro grupo" onClick={() => onView({ id: 'new-project' })} />;
   } else {
     primary = <Choice primary mark="💰" label="Cobrar" hint="Elegir a quién" onClick={() => onView({ id: 'who', page: 0 })} />;
   }
@@ -203,6 +205,7 @@ function Home({ accounts, people, charges, project, onView }: StageProps) {
         <p className="hint">Ver el reporte del mes</p>
       </button>
       {primary}
+      {extra}
       {twice.length ? (
         <Choice attention icon={<span className="ico-emoji" aria-hidden="true">⚠️</span>} label={`Revisar pago doble (${twice.length})`} hint="Un cobro se pagó dos veces" onClick={() => onView({ id: 'paid', chargeId: twice[0].id })} />
       ) : null}
@@ -595,12 +598,13 @@ function Accounts({ accounts, page, onView }: StageProps & { page: number }) {
   );
 }
 
-function AccountStep({ account, busy, project, checks, onRegister, onRefresh, onDeleteAccount, onView }: StageProps & { account: Acc | undefined }) {
+function AccountStep({ account, busy, project, people: crew, checks, onRegister, onRefresh, onDeleteAccount, onView }: StageProps & { account: Acc | undefined }) {
   const [asking, setAsking] = useState(false);
   const [again, setAgain] = useState(false);
   if (!account) return <Missing onHome={() => onView({ id: 'home' })} />;
   const words = accountWords(account);
   const active = account.codiStatus === 'ACTIVE';
+  const hasPeople = crew.length > 0;
 
   // The Pey key was changed: Pey does not know the account registered with the old key, so it is sent again.
   if (again) {
@@ -628,8 +632,10 @@ function AccountStep({ account, busy, project, checks, onRegister, onRefresh, on
       {account.peyId && !active ? (
         <Choice primary icon={<IcoClock />} label={busy ? busyLabel : 'Revisar si ya está lista'} onClick={() => onRefresh(account.id)} />
       ) : null}
-      {active && !project ? <Choice primary mark="🐮" label="Crear mi primera vaquita" hint="Tu cuenta ya está lista" onClick={() => onView({ id: 'new-project' })} /> : null}
-      {active && project ? <Choice primary mark="💰" label="Cobrar" onClick={() => onView({ id: 'who', page: 0 })} /> : null}
+      {/* A ready account opens both ways: start a vaquita, or work on the one that exists (add people, charge). */}
+      {active ? <Choice primary mark="🐮" label={project ? 'Crear una vaquita nueva' : 'Crear mi primera vaquita'} hint="Tu cuenta ya está lista" onClick={() => onView({ id: 'new-project' })} /> : null}
+      {active && project && !hasPeople ? <Choice mark="👤" label="Agregar persona" hint={`A ${project.name || 'tu vaquita'}`} onClick={() => onView({ id: 'add-person' })} /> : null}
+      {active && project && hasPeople ? <Choice mark="💰" label="Cobrar" onClick={() => onView({ id: 'who', page: 0 })} /> : null}
       {account.peyId && !asking ? <Choice icon={<IcoBank />} label="Registrarla otra vez en Pey" hint="Solo si cambiaste la llave de Pey" onClick={() => setAgain(true)} /> : null}
       {!asking ? (
         <Choice danger label="Eliminar cuenta" hint={account.codiStatus === 'ERROR' ? 'Tiene un error' : 'Ya no la necesito'} onClick={() => setAsking(true)} />
