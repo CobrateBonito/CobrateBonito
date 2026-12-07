@@ -74,9 +74,12 @@ export function ReportView({ month, people, charges, accounts, onView }: StagePr
             {row.pending > 0 ? `Falta ${money(row.pending)}` : 'Pagado'}
           </Status>
           {row.lines.filter((l) => l.paid).map((l) => (
-            <small key={l.chargeId} className="hint">
-              {l.concept}: {l.via === 'CASH' ? 'efectivo' : 'por celular'}{l.account ? ` · recibe ${l.account}` : ''}
-            </small>
+            <div key={l.chargeId}>
+              <small className="hint">
+                {l.concept}: {l.via === 'CASH' ? 'efectivo' : 'por celular'}{l.account ? ` · recibe ${l.account}` : ''}
+              </small>{' '}
+              <button type="button" className="link-btn" onClick={() => onView({ id: 'paid', chargeId: l.chargeId })}>Ver comprobante</button>
+            </div>
           ))}
         </div>
       ))}
