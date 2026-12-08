@@ -72,7 +72,8 @@ export function Security() {
   }
 
   return (
-    <section className="stack">
+    // data-noguard: a 6-digit code is not worth a "leave without saving?" warning.
+    <section className="stack" data-noguard>
       <Title kicker="Tu cuenta">Seguridad</Title>
       {error ? <Alert>{error}</Alert> : null}
       {note ? <p className="note" role="status"><IcoCheck /><span>{note}</span></p> : null}

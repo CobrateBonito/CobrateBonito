@@ -103,7 +103,12 @@ export function AddPerson({ people, busy, formError, suggestions, onAddMany, onA
       {step === 1 ? (
         <form className="stack" onSubmit={next}>
           <h1>Nueva persona</h1>
-          {suggestions.length ? <Choice icon={<IcoPeople />} label="Sumar a varias personas" hint={`${suggestions.length} ya se ${suggestions.length === 1 ? 'apuntó' : 'apuntaron'} en otra vaquita`} onClick={() => setBulk(true)} /> : null}
+          {suggestions.length ? (
+            <>
+              <Choice attention icon={<IcoPeople />} label="Traer personas de otras vaquitas" hint={`${suggestions.length === 1 ? 'Hay 1 persona' : `Hay ${suggestions.length} personas`} de tus otras vaquitas. Súmalas aquí sin volver a escribir sus datos.`} onClick={() => setBulk(true)} />
+              <p className="hint">O escribe a una persona nueva:</p>
+            </>
+          ) : null}
           <Field label="Nombre completo"><input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" required /></Field>
           <Field label="WhatsApp, 10 números"><input value={tel} onChange={(e) => setTel(e.target.value)} inputMode="numeric" autoComplete="off" required /></Field>
           <Choice primary type="submit" icon={<IcoPeople />} label="Siguiente" />

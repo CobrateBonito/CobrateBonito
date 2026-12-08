@@ -231,7 +231,7 @@ function Demo() {
         onRefresh={noop}
         checks={{}}
         onAddMany={noop}
-        suggestions={[]}
+        suggestions={first === 'add-person' ? people.slice(0, 2) : []}
         onRetry={noop}
         onDismiss={noop}
         problem={first === 'problem' ? explainProblem('Pey 500: INTERNAL_SERVER_ERROR: Error creating CoDi push notification') : null}
