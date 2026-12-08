@@ -23,6 +23,12 @@ const PINK = '#FF70B8';
 
 export { money };
 
+/** The account that receives, as the receipt shows it: all asterisks except the last 4 digits. The holder's name is not shown: it is not the payer's. */
+export const maskClabe = (clabe: string) => {
+  const d = clabe.replace(/\D/g, '');
+  return d.length < 4 ? '' : 'CLABE ' + '*'.repeat(Math.max(d.length - 4, 0)) + d.slice(-4);
+};
+
 export const viaName = (v: ReceiptData['via']) => (v === 'CASH' ? 'Efectivo' : 'Por celular');
 
 export const folioOf = (chargeId: string) => 'VQ-' + chargeId.replace(/-/g, '').slice(0, 6).toUpperCase();

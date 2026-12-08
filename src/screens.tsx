@@ -7,7 +7,7 @@ import {
 import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoClock, IcoKey, IcoOut, IcoPeople, IcoPhone, IcoQr, Result, Status, Title } from './ui';
 import ReceiptView from './Receipt';
 import { helpersOf } from './payers';
-import { destinations, dateTimeLabel, folioOf, payCardSvg, payText, type Dest } from './comprobante';
+import { destinations, dateTimeLabel, folioOf, maskClabe, payCardSvg, payText, type Dest } from './comprobante';
 import { PictureSend } from './Receipt';
 import { DangerZone, EndProject, More, ReportView } from './screens2';
 import { Security } from './Security';
@@ -591,7 +591,8 @@ function ReceiptStep({ charge, accounts, people, project, onShareLink, onView }:
         concept: charge.concept,
         amount: charge.amount,
         via: charge.via === 'CASH' ? 'CASH' : 'CODI',
-        recipient: account?.alias ?? (charge.accountId === CASH_ONLY ? project?.name || 'Cóbrate bonito' : ''),
+        // Cash goes to the collector's hand: the vaquita's name. A CoDi payment shows the account as asterisks plus its last 4 digits.
+        recipient: charge.via === 'CASH' || !account ? project?.name || 'Cóbrate bonito' : maskClabe(account.clabe),
         paidAt: charge.paidAt ?? new Date().toISOString(),
       }}
     />

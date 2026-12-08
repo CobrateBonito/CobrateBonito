@@ -6,6 +6,7 @@ import {
   canCharge, confirmedCount, freeSpots, hasConfirmed, holdExpired, isFull, occupied, overflowIds, placeState, placesOn, toApprove, waitlisted,
 } from '../src/places.ts';
 import { buildReport, reportCsv } from '../src/report.ts';
+import { maskClabe } from '../src/comprobante.ts';
 import { parseAmount, shiftMonth } from '../src/model.ts';
 import { explainProblem } from '../src/problems.ts';
 import { chooseSendTo, cleanHelpers, helperGaps, helpersOf, payProblem } from '../src/payers.ts';
@@ -598,4 +599,10 @@ test('internal English markers reach the user in Spanish', () => {
     const p = explainProblem(marker);
     assert.ok(!/keyring|charge locked/i.test(`${p.title} ${p.detail}`), marker);
   }
+});
+
+test('the receipt shows the account as asterisks and the last 4 digits, never the holder name', () => {
+  assert.equal(maskClabe('012180001234567891'), 'CLABE **************7891');
+  assert.equal(maskClabe('0121 8000 1234 567891'), 'CLABE **************7891');
+  assert.equal(maskClabe(''), '');
 });
