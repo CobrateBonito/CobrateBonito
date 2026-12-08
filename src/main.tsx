@@ -53,6 +53,11 @@ I18n.putVocabulariesForLanguage('es', {
   // see amplify/backend.ts), in "tú", and with the limit explained instead of a technical message.
   'Attempt limit exceeded, please try after some time.': 'Espera unos minutos antes de pedir otro código.',
   'Username/client id combination not found.': 'No pudimos completar la solicitud. Revisa tu correo e inténtalo de nuevo.',
+  // The code screen at sign-in (authenticator app) and other Cognito messages that arrive in English.
+  'Invalid code received for user': 'El código no es válido. Revisa tu app de autenticación e inténtalo de nuevo.',
+  'Invalid session for the user, session is expired.': 'Tu acceso venció. Vuelve a iniciar sesión.',
+  'Password attempts exceeded': 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.',
+  'User does not exist.': 'Correo o contraseña incorrectos.',
   'Incorrect username or password.': 'Correo o contraseña incorrectos.',
   'Invalid verification code provided, please try again.': 'Ese código no es correcto o ya venció. Si hace falta, pide uno nuevo.',
   'Invalid code provided, please request a code again.': 'Ese código no es correcto o ya venció. Pide uno nuevo.',
