@@ -67,14 +67,7 @@ Notas sobre los valores elegidos:
 
 - El modelo `Share` tiene `revokedAt` (ISO). Si está puesto, el enlace está muerto
   aunque no haya vencido: la página responde como enlace vencido.
-- Falta la UI para revocar: hasta que exista, quien organiza la vaquita puede poner
-  `revokedAt` desde el cliente de datos o la consola de AppSync. La UI queda fuera de
-  este sprint (no se tocó `src/`).
-- Ojo al reutilizar enlaces (hallazgo, fuera de alcance): `existingGroupLink` en
-  `src/groupLink.ts` no conoce `revokedAt`, así que la app podría volver a entregar un
-  enlace revocado al crear el enlace de grupo. Al abrirlo seguiría muerto (el handler
-  lo rechaza), pero conviene que esa función también filtre `revokedAt` cuando se haga
-  la UI de revocación.
+- La pantalla «Más opciones → Enlaces enviados» pone `revokedAt`; `existingGroupLink` ya ignora los enlaces revocados, así que se crea uno nuevo.
 - La página GROUP sigue mostrando lo mismo por diseño (nombre + pagado/no pagado de
   cada participante a cualquiera con el enlace); ese alcance no cambió en este sprint y
   está pendiente de confirmar con el equipo. Ver `tests/group-page.test.ts`.
