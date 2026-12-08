@@ -1,5 +1,5 @@
 // Organizer screens for a vaquita: the split, the group link, who has paid, and WhatsApp reminders.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import type { StageProps } from './screens';
 import { canCharge } from './places';
@@ -362,7 +362,13 @@ export function VaquitaBoard(p: StageProps) {
   }, [state, joinLink]);
   // The time is up: whoever has the board open closes the list (the schedule does it too, within a few minutes).
   const closeSignup = p.onCloseSignup;
-  useEffect(() => { if (state === 'due') closeSignup(false); }, [state, closeSignup]);
+  // Without an account to receive the money the list cannot be split: say so and offer the way out, instead of failing silently.
+  const noAccount = !project?.accountId && !p.accounts.some((a) => a.codiStatus === 'ACTIVE');
+  // Once per visit: the function changes on every render, and a close that fails must not be retried in a loop.
+  const tried = useRef(false);
+  useEffect(() => {
+    if (state === 'due' && !noAccount && !tried.current) { tried.current = true; closeSignup(false); }
+  }, [state, noAccount, closeSignup]);
   const allText = remindAll(v?.name || project?.name || 'la vaquita', owing.map((o) => ({ name: o.person.name, amount: o.amount })), groupLink);
 
   if (v && (state === 'open' || state === 'due')) {
@@ -380,9 +386,15 @@ export function VaquitaBoard(p: StageProps) {
             <p className="amount">{timeLeft(v.signupUntil ?? '', now)}</p>
             <p className="hint">{whenLabel(v.signupUntil ?? '')}</p>
           </div>
-        ) : (
+        ) : noAccount ? null : (
           <p className="note" role="status"><span>La lista ya cerró. Estamos repartiendo la cuenta y creando los cobros; en un momento aparece aquí.</span></p>
         )}
+        {noAccount ? (
+          <>
+            <Alert>Esta vaquita no tiene una cuenta activa que reciba el dinero, así que todavía no se puede repartir ni crear los cobros. Agrega o activa una cuenta y se repartirá.</Alert>
+            <Choice primary icon={<IcoBank />} label="Ver mis cuentas" hint="Agregar o revisar la cuenta que recibe" onClick={() => onView({ id: 'accounts', page: 0 })} />
+          </>
+        ) : null}
         <p className="progress-line"><strong>Se apuntaron: {enrolled.length}</strong><span>{guess ? `Hoy tocaría ${pesos(guess)} a cada quien` : 'Todavía nadie'}</span></p>
         {enrolled.map((x) => (
           <div key={x.id} className="person">

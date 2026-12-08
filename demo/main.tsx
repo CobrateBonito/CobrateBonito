@@ -130,7 +130,7 @@ function start(): View {
     case 'key-tap-unknown': return { id: 'key-tap', kind: 'unknown' };
     case 'places-settings': return { id: 'places-settings' };
     case 'vaquita': return { id: 'vaquita' };
-    case 'vaquita-open': return { id: 'vaquita' };
+    case 'vaquita-open': case 'vaquita-sin-cuenta': return { id: 'vaquita' };
     case 'join-self': return { id: 'join-self' };
     case 'group': return { id: 'group' };
     default: return { id: 'home' };
@@ -185,10 +185,10 @@ function Demo() {
         view={view}
         busy={false}
         formError=""
-        accounts={empty ? [] : accounts}
+        accounts={empty || first === 'vaquita-sin-cuenta' ? [] : accounts}
         people={empty ? [] : people}
         charges={empty ? [] : charges}
-        project={empty ? null : first === 'vaquita-open' ? openProject : project}
+        project={empty ? null : first === 'vaquita-open' || first === 'vaquita-sin-cuenta' ? { ...openProject, accountId: first === 'vaquita-sin-cuenta' ? null : openProject.accountId } : project}
         projects={empty ? [] : projects}
         totals={empty ? {} : totals}
         onPickProject={noop}
