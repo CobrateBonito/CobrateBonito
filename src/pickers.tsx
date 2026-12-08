@@ -8,15 +8,26 @@ import type { Helper } from './model';
 import { chooseSendTo, cleanHelpers, emptyHelper, fmtTel, type PayMode, type Who } from './payers';
 import { Choice, Field, IcoCheck, IcoClock, IcoDice, IcoPeople, IcoPhone } from './ui';
 
-export function Steps({ n }: { n: number }) {
+/** Step circles. Four steps by default (add-person, signup); pass `total` and `labels` for a shorter flow.
+ * Completed steps are buttons when `onStep` is given, so the organizer can go back and revise them. */
+export function Steps({ n, total = 4, labels, onStep }: { n: number; total?: number; labels?: string[]; onStep?: (step: number) => void }) {
   return (
-    <div className="steps" role="group" aria-label={`Paso ${n} de 4`}>
-      {[1, 2, 3, 4].map((i) => (
-        <span key={i} className={i === n ? 'step now' : i < n ? 'step past' : 'step'} aria-current={i === n ? 'step' : undefined}>
-          {i < n ? <IcoCheck /> : i}
-        </span>
-      ))}
-      <span className="steps-text">Paso {n} de 4</span>
+    <div className="steps" role="group" aria-label={`Paso ${n} de ${total}`}>
+      {Array.from({ length: total }, (_, k) => k + 1).map((i) => {
+        const cls = i === n ? 'step now' : i < n ? 'step past' : 'step';
+        const inner = i < n ? <IcoCheck /> : i;
+        const label = labels?.[i - 1];
+        return onStep && i < n ? (
+          <button key={i} type="button" className={cls} onClick={() => onStep(i)} aria-label={`Volver al paso ${i}${label ? `: ${label}` : ''}`}>
+            {inner}
+          </button>
+        ) : (
+          <span key={i} className={cls} aria-current={i === n ? 'step' : undefined}>
+            {inner}
+          </span>
+        );
+      })}
+      <span className="steps-text">Paso {n} de {total}{labels?.[n - 1] ? `: ${labels[n - 1]}` : ''}</span>
     </div>
   );
 }

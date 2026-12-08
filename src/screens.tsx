@@ -4,7 +4,7 @@ import {
   accountWords, chargeKind, chargeWords, money, monthName, pageOf, parseAmount, personWords, ready, thisMonth, CASH_ONLY,
   type Acc, type Chg, type Helper, type NewPerson, type Per, type Proj, type View,
 } from './model';
-import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoClock, IcoKey, IcoOut, IcoPeople, IcoPhone, IcoQr, Result, Status, Title } from './ui';
+import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoClock, IcoKey, IcoPeople, IcoPhone, IcoQr, Result, SignOut, Status, Title } from './ui';
 import ReceiptView from './Receipt';
 import { helpersOf } from './payers';
 import { destinations, dateTimeLabel, folioOf, maskClabe, payCardSvg, payText, type Dest } from './comprobante';
@@ -57,6 +57,10 @@ export type StageProps = {
   totals?: Record<string, number>;
   onPickProject: (id: string) => void;
   onCreateProject: (input: { name: string; heads: number; mode: 'ONCE' | 'TANDA'; total?: number; each?: number; cadence?: 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY'; periods?: number; start?: string; signupHours?: number }) => void;
+  /** A vaquita creation whose result could not be confirmed (timeout or unclear failure): the review card offers to check. */
+  createPending?: boolean;
+  /** Checks whether the pending vaquita was actually created. */
+  onCheckCreate?: () => void;
   /** Closes an open signup: splits the total between whoever signed up and creates their charges. `force` closes before the time limit. */
   onCloseSignup: (force: boolean) => void;
   /** The organizer marks (or unmarks) their own share as paid, without CoDi. */
@@ -121,7 +125,7 @@ export function Stage(p: StageProps) {
         <h1>Un momento…</h1>
         <p className="lead">Estamos leyendo tus cobros.</p>
         <Status kind="wait">Cargando</Status>
-        {p.signOut ? <Choice icon={<IcoOut />} label="Salir" onClick={p.signOut} /> : null}
+        {p.signOut ? <SignOut signOut={p.signOut} /> : null}
       </section>
     );
   }
@@ -220,7 +224,7 @@ function Home({ accounts, people, charges, project, onView, signOut }: StageProp
       ) : null}
       <Choice mark="🍕" label="La vaquita" hint="Quién pagó, el enlace y los recordatorios" onClick={() => onView({ id: 'vaquita' })} />
       <Choice icon={<IcoBank />} label="Más opciones" hint="Personas, lugares, reporte y cuentas" onClick={() => onView({ id: 'more' })} />
-      {signOut ? <Choice icon={<IcoOut />} label="Salir" onClick={signOut} /> : null}
+      {signOut ? <SignOut signOut={signOut} /> : null}
     </section>
   );
 }
@@ -233,7 +237,7 @@ function ProjectsView({ projects, totals, onPickProject, onView, signOut }: Stag
         <h1>Te damos la bienvenida</h1>
         <p className="lead">Empieza creando tu primera vaquita o proyecto de cobro.</p>
         <Choice primary icon={<IcoPeople />} label="Crear nuevo proyecto" onClick={() => onView({ id: 'new-project' })} />
-        {signOut ? <Choice icon={<IcoOut />} label="Salir" onClick={signOut} /> : null}
+        {signOut ? <SignOut signOut={signOut} /> : null}
       </section>
     );
   }
@@ -250,7 +254,7 @@ function ProjectsView({ projects, totals, onPickProject, onView, signOut }: Stag
         <Choice key={x.id} icon={<Glyph g={projectIcon(x, projects).glyph} img={projectIcon(x, projects).img} />} label={x.name || 'Sin nombre'} hint="Archivado: entra para reactivarlo o borrarlo" onClick={() => onPickProject(x.id)} />
       ))}
       <Choice icon={<IcoKey />} label="Seguridad" hint="Verificación en dos pasos (opcional)" onClick={() => onView({ id: 'security' })} />
-      {signOut ? <Choice icon={<IcoOut />} label="Salir" onClick={signOut} /> : null}
+      {signOut ? <SignOut signOut={signOut} /> : null}
     </section>
   );
 }
@@ -274,7 +278,10 @@ function Who({ people, charges, busy, onOpenPerson, onView, page }: StageProps &
   return (
     <section className="stack">
       <Title kicker="Cobrar">¿Quién paga?</Title>
-      <p className="lead" role="status">{busy ? busyLabel : 'Toca el nombre.'}</p>
+      <p className="lead" role="status">{busy ? busyLabel : ranked.length ? 'Toca el nombre.' : 'Todavía nadie puede pagar.'}</p>
+      {ranked.length ? null : (
+        <p className="lead">{people.length ? 'Nadie en la lista puede pagar ahora. Revisa quién tiene lugar o agrega a alguien más.' : 'Agrega a la primera persona para empezar.'}</p>
+      )}
       {slice.rows.map(({ person, words }) => (
         <button key={person.id} type="button" className="person" onClick={() => onOpenPerson(person.id)}>
           <Avatar person={person} />
@@ -628,13 +635,21 @@ function Accounts({ accounts, page, onView }: StageProps & { page: number }) {
   );
 }
 
-function AccountStep({ account, busy, project, people: crew, checks, onRegister, onRefresh, onDeleteAccount, onView }: StageProps & { account: Acc | undefined }) {
+function AccountStep({ account, busy, project, projects, people: crew, charges, checks, onRegister, onRefresh, onDeleteAccount, onView }: StageProps & { account: Acc | undefined }) {
   const [asking, setAsking] = useState(false);
   const [again, setAgain] = useState(false);
   if (!account) return <Missing onHome={() => onView({ id: 'home' })} />;
   const words = accountWords(account);
   const active = account.codiStatus === 'ACTIVE';
   const hasPeople = crew.length > 0;
+  // Vaquitas that collect into this account (§7.5): deleting it leaves them with no receiving account,
+  // and an open signup cannot close and split until the vaquita has an account again (see closeSignup.ts).
+  const using = projects.filter((x) => x.accountId === account.id);
+  const usingWords = using.length === 0
+    ? 'Ninguna vaquita cobra a esta cuenta.'
+    : `${using.length === 1 ? 'Una vaquita cobra' : `${using.length} vaquitas cobran`} a esta cuenta: al quitarla se quedan sin cuenta para recibir el dinero. Si tienes otra cuenta activa, las personas nuevas que se sumen cobrarán a esa, pero una inscripción abierta no se podrá cerrar y repartir hasta que la vaquita tenga cuenta otra vez.`;
+  // A charge already sent to Pey and still unpaid is paid into this account: deleting it now would lose track of it.
+  const waiting = charges.some((c) => c.accountId === account.id && c.status !== 'PAID' && c.transactionId);
 
   // The Pey key was changed: Pey does not know the account registered with the old key, so it is sent again.
   if (again) {
@@ -672,7 +687,7 @@ function AccountStep({ account, busy, project, people: crew, checks, onRegister,
         <Choice danger label="Eliminar cuenta" hint={account.codiStatus === 'ERROR' ? 'Tiene un error' : 'Ya no la necesito'} onClick={() => setAsking(true)} />
       ) : (
         <div className="stack">
-          <Alert>Se quita de esta app. Los cobros que ya hiciste se conservan, pero sin el nombre de la cuenta. En Pey la cuenta sigue registrada.</Alert>
+          <Alert>Se quita de esta app. {usingWords} Los cobros que ya hiciste se conservan, pero sin el nombre de la cuenta. En Pey la cuenta sigue registrada.{waiting ? ' Hay cobros esperando pago a esta cuenta: espera a que paguen antes de eliminarla.' : ''}</Alert>
           <Choice danger label={busy ? busyLabel : 'Sí, eliminar'} onClick={() => onDeleteAccount(account.id)} />
           <Choice label="No" onClick={() => setAsking(false)} />
         </div>

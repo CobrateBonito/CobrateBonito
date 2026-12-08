@@ -56,7 +56,7 @@ export function Glyph({ g, img, className }: { g: string; img?: string; classNam
 }
 
 export function Choice({
-  primary, danger, attention, icon, mark, label, hint, onClick, type = 'button',
+  primary, danger, attention, icon, mark, label, hint, onClick, type = 'button', disabled,
 }: {
   primary?: boolean;
   danger?: boolean;
@@ -69,10 +69,12 @@ export function Choice({
   hint?: string;
   onClick?: () => void;
   type?: 'button' | 'submit';
+  /** Greyed out and unpressable until the form is complete (see `.choice:disabled`). */
+  disabled?: boolean;
 }) {
   const cls = primary ? 'choice primary' : danger ? 'choice danger' : attention ? 'choice attention' : 'choice';
   return (
-    <button type={type} className={cls} onClick={onClick}>
+    <button type={type} className={cls} onClick={onClick} disabled={disabled}>
       {mark ? <Glyph g={mark} /> : icon}
       <span className="choice-text">
         <span className="choice-label">{label}</span>
@@ -114,6 +116,21 @@ export function RevealNumbers() {
 
 export function Alert({ children }: { children: ReactNode }) {
   return <div className="alert" role="alert"><IcoAlert /><span>{children}</span></div>;
+}
+
+/** "Salir" always asks first: signing out by accident locks the person out until they sign back in. */
+export function SignOut({ signOut }: { signOut: () => void }) {
+  const [asking, setAsking] = useState(false);
+  if (asking) {
+    return (
+      <div className="stack">
+        <Alert>Sales de tu cuenta. Tus vaquitas, personas y cobros quedan guardados; para entrar otra vez necesitarás tu correo y tu contraseña.</Alert>
+        <Choice danger icon={<IcoOut />} label="Sí, salir" onClick={signOut} />
+        <Choice label="No, quedarme" onClick={() => setAsking(false)} />
+      </div>
+    );
+  }
+  return <Choice icon={<IcoOut />} label="Salir" onClick={() => setAsking(true)} />;
 }
 
 export function Shell({ canBack, onBack, onHome, onCharge, note, bar, children }: {

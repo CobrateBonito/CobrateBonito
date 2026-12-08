@@ -42,7 +42,8 @@ export function planAddPerson(
   if (state === 'open' || state === 'due') return { ok: true, vaquita: v, changes: [], rows: [], resetCodes: [] };
 
   // A vaquita made for N people with places still free: the new person takes one, and nobody's amount changes.
-  if (enrolled < v.heads) return { ok: true, vaquita: v, changes: [], rows: chargeRows(v, todayMx(now)), resetCodes: [] };
+  // Their place in the list decides their share: the last free place carries the leftover cents.
+  if (enrolled < v.heads) return { ok: true, vaquita: v, changes: [], rows: chargeRows(v, todayMx(now), enrolled), resetCodes: [] };
 
   const heads = v.heads + 1;
   if (heads > MAX_HEADS) return { ok: false, reason: 'full' };
@@ -66,7 +67,7 @@ export function planAddPerson(
 
   const built = buildVaquita({
     name: v.name, heads, mode: v.mode, total: v.total, each: v.each, cadence: v.cadence, periods: v.periods, start: v.start,
-  });
+  }, todayMx(now), { allowPastStart: true });
   if (!built.ok) return { ok: false, reason: 'cannot' };
   const next: Vaquita = { ...built.vaquita, signupUntil: v.signupUntil, closedAt: v.closedAt };
 
@@ -77,7 +78,8 @@ export function planAddPerson(
       .filter((c) => Math.abs(c.amount - c.was) > 0.004)
       .map(({ id, amount }) => ({ id, amount }))
     : [];
-  return { ok: true, vaquita: next, changes, rows: chargeRows(next, todayMx(now)), resetCodes: changes.filter((c) => liveIds.has(c.id)).map((c) => c.id) };
+  // The new person takes the last place, so their rows carry the leftover cents.
+  return { ok: true, vaquita: next, changes, rows: chargeRows(next, todayMx(now), enrolled), resetCodes: changes.filter((c) => liveIds.has(c.id)).map((c) => c.id) };
 }
 
 /** What to tell the organizer when adding is not possible. */

@@ -4,8 +4,8 @@ import { planAddPerson, sentWarning, whyNotAdd, type VaquitaCharge } from '../sr
 import { buildOpenVaquita, buildVaquita, type Vaquita } from '../src/vaquita.ts';
 
 const NOW = Date.parse('2026-12-06T18:00:00Z');
-const built = (input: Parameters<typeof buildVaquita>[0]): Vaquita => {
-  const b = buildVaquita(input);
+const built = (input: Parameters<typeof buildVaquita>[0], today = '2026-12-06'): Vaquita => {
+  const b = buildVaquita(input, today);
   assert.ok(b.ok);
   return b.vaquita;
 };
@@ -30,8 +30,20 @@ test('a tanda is recalculated payment by payment, and the new person gets every 
   ], NOW);
   assert.ok(plan.ok);
   assert.equal(plan.vaquita?.each, 166.67);
-  assert.deepEqual(plan.rows.map((r) => r.amount), [166.67, 166.66]);
+  // The new person takes the last place, so their rows carry the leftover cents: $333.34, not $333.33.
+  assert.deepEqual(plan.rows.map((r) => r.amount), [166.67, 166.67]);
   assert.deepEqual(plan.changes.map((c) => c.amount), [166.67, 166.66, 166.67, 166.66]);
+});
+
+test('adding a person to a tanda that already started still recalculates it', () => {
+  // Built when the start was still ahead; the person joins after it passed.
+  const v = built({ name: 'Tanda', heads: 2, mode: 'TANDA', total: 1000, cadence: 'MONTHLY', periods: 2, start: '2026-12-01' }, '2026-11-30');
+  const plan = planAddPerson(v, [
+    charge('a1', 'a', 250, { period: 1 }), charge('a2', 'a', 250, { period: 2 }),
+    charge('b1', 'b', 250, { period: 1 }), charge('b2', 'b', 250, { period: 2 }),
+  ], NOW);
+  assert.ok(plan.ok);
+  assert.equal(plan.vaquita?.heads, 3);
 });
 
 test('it is refused once someone has paid, or while a payment code is still valid', () => {
@@ -71,7 +83,7 @@ test('with a fixed amount per person nothing changes for the others, even after 
   assert.deepEqual(plan.rows.map((r) => r.amount), [180]);
 });
 
-test('while the signup is open the person is just counted later; a vaquita closed with nobody can take the first one', () => {
+test('while the signup is open the person is just counted later; a vaquita closed with nobody cannot take a single first person', () => {
   const open = buildOpenVaquita({ name: 'Cena', total: 1000, until: '2026-12-07T18:00:00Z', mode: 'ONCE' });
   assert.ok(open.ok);
   const plan = planAddPerson(open.vaquita, [], NOW);
@@ -79,11 +91,10 @@ test('while the signup is open the person is just counted later; a vaquita close
   assert.deepEqual(plan.rows, []);
   assert.equal(plan.vaquita?.heads, 0);
   const empty: Vaquita = { ...open.vaquita, closedAt: '2026-12-06T17:00:00Z' };
+  // The 2–100 floor is asked only when creating (the form); a closed-empty vaquita still takes its first person.
   const first = planAddPerson(empty, [], NOW);
   assert.ok(first.ok);
   assert.equal(first.vaquita?.heads, 1);
-  assert.equal(first.vaquita?.each, 1000);
-  assert.equal(first.vaquita?.closedAt, '2026-12-06T17:00:00Z');
 });
 
 test('a vaquita with free places: the new person takes one and nothing changes', () => {

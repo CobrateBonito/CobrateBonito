@@ -143,7 +143,7 @@ export function KeyringDetail(p: StageProps & { personId: string }) {
   const [blob, setBlob] = useState<Blob | null>(null);
   const [preview, setPreview] = useState('');
   const [failed, setFailed] = useState(false);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<'new' | 'off' | null>(null);
   const [copied, setCopied] = useState<'' | 'ok' | 'fail'>('');
 
   const glyph = emblemOf(person?.emblem)?.glyph;
@@ -179,10 +179,21 @@ export function KeyringDetail(p: StageProps & { personId: string }) {
     return (
       <section className="stack">
         <WhoLine name={person.name} person={person} />
-        <h1>¿Hacer un código nuevo?</h1>
-        <Alert>El llavero que tiene ahora dejará de funcionar para siempre. Hazlo solo si se perdió o vas a cambiarlo.</Alert>
-        <Choice danger icon={<IcoAlert />} label={busy ? 'Un momento…' : 'Sí, hacer un código nuevo'} onClick={() => { setAsking(false); onKey(person.id, 'new'); }} />
-        <Choice label="No, dejarlo como está" onClick={() => setAsking(false)} />
+        {asking === 'new' ? (
+          <>
+            <h1>¿Hacer un código nuevo?</h1>
+            <Alert>El llavero que tiene ahora dejará de funcionar para siempre. Hazlo solo si se perdió o vas a cambiarlo.</Alert>
+            <Choice danger icon={<IcoAlert />} label={busy ? 'Un momento…' : 'Sí, hacer un código nuevo'} onClick={() => { setAsking(null); onKey(person.id, 'new'); }} />
+            <Choice label="No, dejarlo como está" onClick={() => setAsking(null)} />
+          </>
+        ) : (
+          <>
+            <h1>¿Desactivar el llavero?</h1>
+            <Alert>Deja de funcionar al momento: con él ya no se puede cobrar. Si lo encuentras, puedes activarlo de nuevo aquí.</Alert>
+            <Choice danger icon={<IcoAlert />} label={busy ? 'Un momento…' : 'Sí, desactivar'} onClick={() => { setAsking(null); onKey(person.id, 'off'); }} />
+            <Choice label="No, dejarlo activo" onClick={() => setAsking(null)} />
+          </>
+        )}
       </section>
     );
   }
@@ -232,14 +243,14 @@ export function KeyringDetail(p: StageProps & { personId: string }) {
         <>
           {nfcSupported() ? <Choice primary icon={<IcoKey />} label="Escribir en el chip" hint="Acerca el llavero al celular" onClick={() => onView({ id: 'keyring-write', personId: person.id, mode: 'write' })} /> : null}
           <Choice icon={<IcoKey />} label="Copiar la dirección" hint="Para escribirla con otra aplicación" onClick={() => { void copy(); }} />
-          <Choice icon={<IcoAlert />} label={busy ? 'Un momento…' : 'Desactivar: se perdió'} hint="Deja de funcionar al momento" onClick={() => onKey(person.id, 'off')} />
-          <Choice label="Hacer un código nuevo" hint="Para un llavero de reemplazo" onClick={() => setAsking(true)} />
+          <Choice icon={<IcoAlert />} label={busy ? 'Un momento…' : 'Desactivar: se perdió'} hint="Deja de funcionar al momento" onClick={() => setAsking('off')} />
+          <Choice label="Hacer un código nuevo" hint="Para un llavero de reemplazo" onClick={() => setAsking('new')} />
         </>
       ) : null}
       {state === 'off' ? (
         <>
           <Choice icon={<IcoKey />} label={busy ? 'Un momento…' : 'Activar de nuevo'} hint="Si ya lo encontraste" onClick={() => onKey(person.id, 'on')} />
-          <Choice label="Hacer un código nuevo" hint="Para un llavero de reemplazo" onClick={() => setAsking(true)} />
+          <Choice label="Hacer un código nuevo" hint="Para un llavero de reemplazo" onClick={() => setAsking('new')} />
         </>
       ) : null}
       {nfcSupported() ? <Choice icon={<IcoAlert />} label="Borrar un chip" hint="Lo deja vacío para usarlo de nuevo" onClick={() => onView({ id: 'keyring-write', personId: person.id, mode: 'erase' })} /> : <p className="hint">Para escribir o borrar chips desde la app hace falta Chrome en un Android. En iPhone, usa la guía con otra aplicación.</p>}

@@ -50,10 +50,13 @@ export async function closeSignup(
   if (members.length) {
     if (!project.accountId) return 'failed';
     const done = await store.charged(project.id);
-    const rows = chargeRows(final, todayMx(now));
-    for (const m of members) {
+    // Each member's rows come from their place in the list, so the last one carries the leftover cents
+    // and all the charges together add up to the total. The place is positional, so a retry that skips
+    // the members already charged still gives everyone the same amounts.
+    const today = todayMx(now);
+    for (const [i, m] of members.entries()) {
       if (done.has(m.id)) continue;
-      for (const r of rows) await store.addCharge({ ...r, personId: m.id, personName: m.name, tel: m.tel, accountId: project.accountId });
+      for (const r of chargeRows(final, today, i)) await store.addCharge({ ...r, personId: m.id, personName: m.name, tel: m.tel, accountId: project.accountId });
     }
   }
   await store.save(project.id, JSON.stringify(final));
