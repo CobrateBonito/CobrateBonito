@@ -4,12 +4,12 @@ import {
   accountWords, chargeKind, chargeWords, money, monthName, pageOf, parseAmount, personWords, ready, thisMonth, CASH_ONLY,
   type Acc, type Chg, type Helper, type NewPerson, type Per, type Proj, type View,
 } from './model';
-import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoClock, IcoOut, IcoPeople, IcoPhone, IcoQr, Result, Status, Title } from './ui';
+import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoClock, IcoKey, IcoOut, IcoPeople, IcoPhone, IcoQr, Result, Status, Title } from './ui';
 import ReceiptView from './Receipt';
 import { helpersOf } from './payers';
 import { destinations, dateTimeLabel, folioOf, payCardSvg, payText, type Dest } from './comprobante';
 import { PictureSend } from './Receipt';
-import { DangerZone, More, ReportView } from './screens2';
+import { DangerZone, EndProject, More, ReportView } from './screens2';
 import { Security } from './Security';
 import { PlacesHub, PlacesSettings, RegQr, SeatDetail, Seats } from './screens3';
 import { duePlans, type Plan } from './plans';
@@ -69,6 +69,10 @@ export type StageProps = {
   onToggleOpen: () => void;
   /** Show or hide the names of those already joined on the public signup page. */
   onToggleNames: () => void;
+  /** Hides the project from the main list (and closes its signup), or brings it back. */
+  onArchive: (archive: boolean) => void;
+  /** Deletes the open project with its people, charges and links. */
+  onDeleteProject: () => void;
   /** Sends a code to the collector's email. Returns an error message, or '' when it went out. */
   onSendCode: () => Promise<string>;
   /** Checks the emailed code and, only if right, deletes all people and charges. Returns an error message or ''. */
@@ -159,6 +163,7 @@ export function Stage(p: StageProps) {
   if (v.id === 'receipt') return <ReceiptStep {...p} charge={findCharge(p.charges, v.chargeId)} />;
   if (v.id === 'more') return <More {...p} />;
   if (v.id === 'danger') return <DangerZone {...p} />;
+  if (v.id === 'end-project') return <EndProject {...p} />;
   if (v.id === 'security') return <Security />;
   if (v.id === 'places') return <PlacesHub {...p} />;
   if (v.id === 'seats') return <Seats {...p} page={v.page} only={v.only} />;
@@ -179,7 +184,7 @@ export function Stage(p: StageProps) {
   return <NewCharge {...p} personId={v.personId} />;
 }
 
-function Home({ accounts, people, charges, project, onView }: StageProps) {
+function Home({ accounts, people, charges, project, onView, signOut }: StageProps) {
   const month = thisMonth();
   const collected = charges.filter((c) => c.month === month && c.status === 'PAID').reduce((n, c) => n + c.amount, 0);
   // A project that charges only in cash does not need a bank account.
@@ -215,6 +220,7 @@ function Home({ accounts, people, charges, project, onView }: StageProps) {
       ) : null}
       <Choice mark="🍕" label="La vaquita" hint="Quién pagó, el enlace y los recordatorios" onClick={() => onView({ id: 'vaquita' })} />
       <Choice icon={<IcoBank />} label="Más opciones" hint="Personas, lugares, reporte y cuentas" onClick={() => onView({ id: 'more' })} />
+      {signOut ? <Choice icon={<IcoOut />} label="Salir" onClick={signOut} /> : null}
     </section>
   );
 }
@@ -235,10 +241,15 @@ function ProjectsView({ projects, totals, onPickProject, onView, signOut }: Stag
     <section className="stack">
       <h1>Tus proyectos</h1>
       <p className="lead">Elige a cuál entrar.</p>
-      {projects.map((x) => (
-        <Choice key={x.id} primary={projects.length === 1} icon={<Glyph g={projectIcon(x, projects).glyph} img={projectIcon(x, projects).img} />} label={x.name || 'Sin nombre'} hint={`Cobrado en ${month}: ${money(totals?.[x.id] ?? 0)}`} onClick={() => onPickProject(x.id)} />
+      {projects.filter((x) => !x.archived).map((x) => (
+        <Choice key={x.id} primary={projects.filter((y) => !y.archived).length === 1} icon={<Glyph g={projectIcon(x, projects).glyph} img={projectIcon(x, projects).img} />} label={x.name || 'Sin nombre'} hint={`Cobrado en ${month}: ${money(totals?.[x.id] ?? 0)}`} onClick={() => onPickProject(x.id)} />
       ))}
       <Choice icon={<IcoCash />} label="Crear nuevo proyecto" hint="Otra vaquita o cobro" onClick={() => onView({ id: 'new-project' })} />
+      {projects.some((x) => x.archived) ? <p className="overline">Archivados</p> : null}
+      {projects.filter((x) => x.archived).map((x) => (
+        <Choice key={x.id} icon={<Glyph g={projectIcon(x, projects).glyph} img={projectIcon(x, projects).img} />} label={x.name || 'Sin nombre'} hint="Archivado: entra para reactivarlo o borrarlo" onClick={() => onPickProject(x.id)} />
+      ))}
+      <Choice icon={<IcoKey />} label="Seguridad" hint="Verificación en dos pasos (opcional)" onClick={() => onView({ id: 'security' })} />
       {signOut ? <Choice icon={<IcoOut />} label="Salir" onClick={signOut} /> : null}
     </section>
   );

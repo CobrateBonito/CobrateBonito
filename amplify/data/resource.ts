@@ -67,6 +67,8 @@ const schema = a
       vaquitaJson: a.string(),
       // The public signup page lists who already joined only when the organizer turns this on (empty = hidden).
       showNames: a.boolean(),
+      // Archived projects leave the main list (and their signup closes); nothing is deleted.
+      archived: a.boolean(),
     }).secondaryIndexes((i) => [i('token')]).authorization((allow) => [allow.owner()]),
     // A payment code or receipt (as a small picture) behind a link sent by WhatsApp. The long random token is the secret.
     Share: a.model({
