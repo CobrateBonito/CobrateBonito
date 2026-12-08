@@ -1,0 +1,46 @@
+# customHttp.yml — cabeceras HTTP de seguridad (Amplify Hosting)
+#
+# Mecanismo: Amplify Hosting aplica las cabeceras de este archivo (raíz del repo)
+# en cada despliegue. Es el mecanismo que la documentación oficial de Amplify
+# Hosting recomienda para cabeceras personalizadas, junto con la consola
+# (Hosting > Custom headers); este archivo prevalece sobre lo configurado en
+# consola. Fuente: "Setting custom headers", AWS Amplify Hosting User Guide
+# (https://docs.aws.amazon.com/amplify/latest/userguide/setting-custom-headers.html
+# en su versión clásica; la guía nueva de "Amplify" reescribió esa página el
+# 2026-12-02 para el hosting nuevo basado en framework, que NO es el de este
+# repo: aquí se usa Amplify Hosting clásico con amplify.yml + backend Gen 2).
+#
+# Por qué NO van en amplify.yml: poner customHeaders dentro de amplify.yml es el
+# mecanismo antiguo; la propia AWS dice "We highly recommend migrating custom
+# headers specified in this way out of the buildspec and the amplify.yml file"
+# (misma guía, "Setting custom headers for an Amplify app"). Por eso amplify.yml
+# queda intacto y las cabeceras viven aquí.
+#
+# Cabeceras (mínimo del §12 "Cabeceras" del documento de producto):
+# - Strict-Transport-Security, X-Content-Type-Options, Referrer-Policy y
+#   Permissions-Policy, con los valores exactos del documento.
+# - Deliberadamente SIN cabecera Content-Security-Policy de bloqueo: en este
+#   sprint la CSP solo existe en modo Report-Only (meta en index.html) y el
+#   documento exige validarla con Report-Only antes de bloquear. Cuando se
+#   promueva, se añadirá aquí la cabecera Content-Security-Policy con la misma
+#   política del meta y se retirará el meta.
+# - Deliberadamente SIN X-Frame-Options: el documento pide frame-ancestors 'none'
+#   (CSP), que es el mecanismo moderno; añadir X-Frame-Options duplicaría la
+#   protección con semántica distinta. La protección de framing real llegará con
+#   la cabecera CSP de bloqueo; el meta actual no puede aplicarla (los
+#   navegadores ignoran frame-ancestors en un <meta>).
+#
+# Aplicación: basta commitear este archivo y redesplegar (main). Para comprobar
+# tras el despliegue: curl -I https://<dominio>/ y revisar las cuatro cabeceras.
+
+customHeaders:
+  - pattern: '**'
+    headers:
+      - key: 'Strict-Transport-Security'
+        value: 'max-age=31536000; includeSubDomains'
+      - key: 'X-Content-Type-Options'
+        value: 'nosniff'
+      - key: 'Referrer-Policy'
+        value: 'strict-origin-when-cross-origin'
+      - key: 'Permissions-Policy'
+        value: 'camera=(), microphone=(), geolocation=()'

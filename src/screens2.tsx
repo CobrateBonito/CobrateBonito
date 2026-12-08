@@ -16,7 +16,6 @@ export function More({ project, projects, onView, onReset, signOut }: StageProps
       <Choice icon={<IcoKey />} label="Imágenes y llaveros" hint="Imágenes, escribir y activar llaveros" onClick={() => onView({ id: 'keyring-hub' })} />
       <Choice icon={<IcoBank />} label="Cuenta que recibe" hint="A dónde llega el dinero" onClick={() => onView({ id: 'accounts', page: 0 })} />
       {projects.length > 1 || !project ? <Choice icon={<IcoPeople />} label="Cambiar de proyecto" hint="Otra vaquita o cobro" onClick={() => onReset({ id: 'projects' })} /> : <Choice icon={<IcoPeople />} label="Nuevo proyecto" hint="Otra vaquita o cobro" onClick={() => onView({ id: 'new-project' })} />}
-      <Choice icon={<IcoKey />} label="Seguridad" hint="Verificación en dos pasos (opcional)" onClick={() => onView({ id: 'security' })} />
       {signOut ? <Choice icon={<IcoOut />} label="Salir" onClick={signOut} /> : null}
       <p className="hint">Versión de la app: {__BUILD__}{__ENV__ ? ` · ${__ENV__}` : ''}</p>
       {/* The danger entry is deliberately plain and last, so it is not tapped by mistake. */}
@@ -84,7 +83,7 @@ export function ReportView({ month, people, charges, accounts, onView }: StagePr
           ))}
         </div>
       ))}
-      {problem ? <p className="alert" role="alert">{problem}</p> : null}
+      {problem ? <Alert>{problem}</Alert> : null}
       {r.rows.length ? <Choice primary label="Guardar como hoja de cálculo" hint="Se abre en Excel" onClick={save} /> : null}
       <Choice label="Mes anterior" hint={monthName(shiftMonth(month, -1))} onClick={() => onView({ id: 'report', month: shiftMonth(month, -1) })} />
       {!isNow ? <Choice label="Mes siguiente" hint={monthName(shiftMonth(month, 1))} onClick={() => onView({ id: 'report', month: shiftMonth(month, 1) })} /> : null}

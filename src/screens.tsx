@@ -7,7 +7,7 @@ import {
 import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoClock, IcoOut, IcoPeople, IcoPhone, IcoQr, Result, Status, Title } from './ui';
 import ReceiptView from './Receipt';
 import { helpersOf } from './payers';
-import { destinations, folioOf, payCardSvg, payText, type Dest } from './comprobante';
+import { destinations, dateTimeLabel, folioOf, payCardSvg, payText, type Dest } from './comprobante';
 import { PictureSend } from './Receipt';
 import { DangerZone, More, ReportView } from './screens2';
 import { Security } from './Security';
@@ -643,6 +643,7 @@ function AccountStep({ account, busy, project, people: crew, checks, onRegister,
       <p className="lead">CLABE que termina en {account.clabe.slice(-4)}</p>
       <Status kind={words.kind}>{words.text}</Status>
       {account.errorMessage ? <Alert>{accountErrorWords(account.errorMessage)}</Alert> : null}
+      {account.peyId && !active && (account.lastCheckedAt ?? account.registeredAt) ? <p className="lead">Última revisión: {dateTimeLabel((account.lastCheckedAt ?? account.registeredAt)!)}.</p> : null}
       {account.peyId && !active && (checks[account.id] ?? 0) >= MANUAL_CHECKS_BEFORE_NOTICE ? <Alert>Casi siempre tarda unos minutos, pero Pey puede tardar hasta 5 días hábiles en activarla. Seguimos revisando por ti.</Alert> : null}
       {!account.peyId ? (
         <Choice primary icon={<IcoBank />} label={busy ? busyLabel : 'Registrar para cobrar'} hint="La revisa el banco" onClick={() => onRegister(account.id)} />
@@ -683,12 +684,15 @@ function AddAccount({ busy, formError, onAddAccount, onView, project }: StagePro
     <section className="stack">
       <h1>Nueva cuenta</h1>
       <p className="lead">Para cobrar por CoDi, la cuenta donde recibirás el dinero debe tener CoDi habilitado en tu banco.</p>
+      <a className="link-btn" href="https://www.banxico.org.mx/sistemas-de-pago/codi-cobro-digital-banco-me.html" target="_blank" rel="noopener noreferrer">¿Qué es CoDi?</a>
       <form className="stack" onSubmit={submit}>
         {formError ? <Alert>{formError}</Alert> : null}
-        <Field label="Nombre corto"><input name="alias" required autoComplete="off" /></Field>
+        <Field label="Nombre corto"><input name="alias" required autoComplete="off" placeholder="Ej. Cuenta personal" /></Field>
         <p className="hint">Así la vas a reconocer.</p>
         <Field label="Nombre de quien es la cuenta"><input name="legal" required autoComplete="name" /></Field>
+        <p className="hint">Escríbelo tal como aparece en tu banco.</p>
         <Field label="CLABE, 18 números"><input name="clabe" required inputMode="numeric" autoComplete="off" /></Field>
+        <p className="hint">Sin espacios. En la app solo se muestran los últimos 4 números.</p>
         <Field label="¿De quién es la cuenta?">
           <select name="entity" defaultValue="PERSON">
             <option value="PERSON">Persona</option>

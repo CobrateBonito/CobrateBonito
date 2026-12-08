@@ -592,3 +592,10 @@ test('phone numbers stay hidden except the last 4 digits, and show for 30 second
   hideNumbers();
   assert.equal(numbersShown(t0 + 1), false);
 });
+
+test('internal English markers reach the user in Spanish', () => {
+  for (const marker of ['keyring exists', 'charge locked']) {
+    const p = explainProblem(marker);
+    assert.ok(!/keyring|charge locked/i.test(`${p.title} ${p.detail}`), marker);
+  }
+});
