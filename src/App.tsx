@@ -1001,6 +1001,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
           onCloseSignup={(force) => {
             if (!project) return;
             const id = project.id;
+            let failed = false;
             void run(async () => {
               const fresh = await client.models.Project.get({ id });
               if (fresh.errors?.length || !fresh.data) throw new Error('project');
@@ -1020,9 +1021,16 @@ export default function App({ signOut }: { signOut?: () => void }) {
                   if (u.errors?.length) throw new Error('project');
                 },
               };
-              await closeSignup(fresh.data, store, Date.now(), { force });
+              // A vaquita without its own account (older ones, or one whose account was deleted) charges to the active one.
+              const accountId = fresh.data.accountId || chargeAccountId();
+              const result = await closeSignup({ ...fresh.data, accountId }, store, Date.now(), { force });
+              if (result === 'failed') { failed = true; return; }
+              if (accountId && !fresh.data.accountId) await client.models.Project.update({ id, accountId });
               await load();
-            }, () => { if (force) setNote('Listo. Ya se repartió entre quienes se apuntaron.'); });
+            }, () => {
+              if (failed) setNote('No se pudo repartir todavía. Revisa que tengas una cuenta activa que reciba el dinero e inténtalo de nuevo.');
+              else if (force) setNote('Listo. Ya se repartió entre quienes se apuntaron.');
+            });
           }}
           onDeleteAccount={(id) => {
             // A charge already sent to Pey and still unpaid could be paid into this account: do not lose track of it.
