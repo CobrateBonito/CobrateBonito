@@ -137,9 +137,9 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
         <Title kicker="Nueva vaquita">Se apuntan con un link</Title>
         <p className="lead">Pones el total y cuánto tiempo hay para apuntarse. Al terminar, el total se divide entre quienes se apuntaron y a cada quien le llega su cobro.</p>
         <form className="stack" onSubmit={submit}>
-          {formError ? <p className="alert" role="alert">{formError}</p> : null}
-          <Field label="Nombre"><input name="name" required placeholder="Pizzas del viernes" autoComplete="off" /></Field>
-          <Field label="Total a repartir"><input inputMode="decimal" value={total} onChange={(ev) => setTotal(ev.target.value)} placeholder="1080" /></Field>
+          {formError ? <Alert>{formError}</Alert> : null}
+          <Field label="Nombre"><input name="name" required placeholder="Ej.: Pizzas del viernes" autoComplete="off" /></Field>
+          <Field label="Total a repartir"><input inputMode="decimal" value={total} onChange={(ev) => setTotal(ev.target.value)} placeholder="Ej.: 1080" /></Field>
           <Field label="Tiempo para apuntarse">
             <select value={hours} onChange={(ev) => setHours(ev.target.value)}>
               {HOURS.map((h) => <option key={h.v} value={h.v}>{h.label}</option>)}
@@ -157,18 +157,18 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
     <section className="stack">
       <Title kicker="Nueva vaquita">Ya tengo los datos</Title>
       <form className="stack" onSubmit={submit}>
-        {formError ? <p className="alert" role="alert">{formError}</p> : null}
-        <Field label="Nombre"><input name="name" required placeholder="Pizzas del viernes" autoComplete="off" /></Field>
+        {formError ? <Alert>{formError}</Alert> : null}
+        <Field label="Nombre"><input name="name" required placeholder="Ej.: Pizzas del viernes" autoComplete="off" /></Field>
         <div className="dock-row">
           <button type="button" className={byTotal ? 'choice primary' : 'choice'} onClick={() => setByTotal(true)}>Dividir un total</button>
           <button type="button" className={byTotal ? 'choice' : 'choice primary'} onClick={() => setByTotal(false)}>Cuota por persona</button>
         </div>
         {byTotal ? (
-          <Field label="Total"><input inputMode="decimal" value={total} onChange={(ev) => setTotal(ev.target.value)} placeholder="1080" /></Field>
+          <Field label="Total"><input inputMode="decimal" value={total} onChange={(ev) => setTotal(ev.target.value)} placeholder="Ej.: 1080" /></Field>
         ) : (
-          <Field label={mode === 'TANDA' ? 'Cuánto paga cada persona en cada pago' : 'Cuánto paga cada persona'}><input inputMode="decimal" value={each} onChange={(ev) => setEach(ev.target.value)} placeholder="180" /></Field>
+          <Field label={mode === 'TANDA' ? 'Cuánto paga cada persona en cada pago' : 'Cuánto paga cada persona'}><input inputMode="decimal" value={each} onChange={(ev) => setEach(ev.target.value)} placeholder="Ej.: 180" /></Field>
         )}
-        <Field label="Número de personas"><input inputMode="numeric" value={heads} onChange={(ev) => setHeads(ev.target.value)} placeholder="6" /></Field>
+        <Field label="Número de personas"><input inputMode="numeric" value={heads} onChange={(ev) => setHeads(ev.target.value)} placeholder="Ej.: 6" /></Field>
         {preview ? <p className="eq">{preview}</p> : null}
         {payments}
         <Choice primary type="submit" label={busy ? 'Un momento…' : 'Crear la vaquita'} />
@@ -197,7 +197,7 @@ export function JoinSelf({ busy, formError, onAddPerson, onView }: StageProps) {
       <p className="lead">Si tú también aportas, tu parte cuenta en el reparto. Cuando pongas tu parte, márcala como pagada aquí. No se cobra por CoDi, porque el dinero ya es tuyo.</p>
       <p className="hint">Si solo juntas el dinero y no aportas, no hace falta que te sumes.</p>
       <form className="stack" onSubmit={submit}>
-        {formError ? <p className="alert" role="alert">{formError}</p> : null}
+        {formError ? <Alert>{formError}</Alert> : null}
         <Field label="Tu nombre"><input value={name} onChange={(ev) => setName(ev.target.value)} autoComplete="name" required /></Field>
         <Field label="Tu WhatsApp (10 números)"><input value={tel} onChange={(ev) => setTel(ev.target.value)} inputMode="numeric" autoComplete="tel" required /></Field>
         <Choice primary type="submit" label={busy ? 'Un momento…' : 'Sumarme a la vaquita'} />

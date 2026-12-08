@@ -47,6 +47,14 @@ export function explainProblem(raw: string, topic: Topic = 'charge'): Problem {
   if (/not signed in|not ?authorized|unauthorized/i.test(text)) {
     return { title: 'Tu sesión terminó', detail: 'Sal de la app y vuelve a entrar.' };
   }
+  // Internal markers with more than one word would otherwise reach the user in the "Detalle para
+  // quien te ayuda" line, so they get their own Spanish wording instead of the generic fallback.
+  if (/keyring exists/i.test(text)) {
+    return { title: 'Ya tiene un llavero', detail: 'Su imagen ya no se cambia porque ya tiene un llavero activo.' };
+  }
+  if (/charge locked/i.test(text)) {
+    return { title: 'Este cobro ya no se corrige', detail: 'Ya se mandó a pagar y el código todavía no caduca. Cuando caduque podrás corregirlo.' };
+  }
 
   // The account cannot be used for CoDi: say what to do, and keep Pey's own words out of sight.
   if (NO_CODI.test(text)) return { title: NO_CODI_TITLE, detail: NO_CODI_DETAIL };

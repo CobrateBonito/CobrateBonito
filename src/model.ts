@@ -10,6 +10,10 @@ export type Acc = {
   peyId?: string | null;
   codiStatus?: 'PENDING' | 'PROCESSING' | 'ACTIVE' | 'ERROR' | null;
   errorMessage?: string | null;
+  /** ISO time the account was sent to Pey for review. */
+  registeredAt?: string | null;
+  /** ISO time of the last status check with Pey (manual or automatic). */
+  lastCheckedAt?: string | null;
 };
 
 export type PersonStatus = 'PENDING' | 'ENROLLED' | 'WAITLIST' | 'RELEASED';

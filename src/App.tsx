@@ -57,6 +57,8 @@ function mapAccount(a: Account): Acc | null {
     peyId: a.peyId,
     codiStatus: a.codiStatus,
     errorMessage: a.errorMessage,
+    registeredAt: a.registeredAt,
+    lastCheckedAt: a.lastCheckedAt,
   };
 }
 
