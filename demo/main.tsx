@@ -86,6 +86,7 @@ const empty = new URLSearchParams(location.search).has('empty');
 function start(): View {
   switch (first) {
     case 'danger': return { id: 'danger' };
+    case 'end': return { id: 'end-project' };
     case 'security': return { id: 'security' };
     case 'projects': return { id: 'projects' };
     case 'new-project': return { id: 'new-project' };
@@ -211,6 +212,8 @@ function Demo() {
         onGroupLink={async () => 'https://demo.invalid/?t=demo-demo-demo-demo-demo-demo'}
         onToggleOpen={noop}
         onToggleNames={noop}
+        onArchive={noop}
+        onDeleteProject={noop}
         onSendCode={async () => ''}
         onWipe={async () => ''}
         onRotateToken={noop}

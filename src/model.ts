@@ -67,6 +67,8 @@ export type Proj = {
   open: boolean;
   /** Show who already joined on the public signup page. */
   showNames?: boolean | null;
+  /** Hidden from the main list; the signup is closed. Everything is kept. */
+  archived?: boolean | null;
   token: string;
   capacity: number;
   holdDays: number;
@@ -141,6 +143,7 @@ export type View =
   | { id: 'add-account' }
   | { id: 'more'; page?: number }
   | { id: 'danger' }
+  | { id: 'end-project' }
   | { id: 'security' }
   | { id: 'send-qr'; chargeId: string; img: string }
   | { id: 'places' }

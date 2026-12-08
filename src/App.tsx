@@ -37,7 +37,7 @@ function mapProject(p: Project): Proj | null {
   if (!p.id || !p.token || p.open == null || p.capacity == null || p.holdDays == null) return null;
   const saved = parsePlans(p.plansJson);
   const plans = saved.length ? saved : legacyPlan(p.monthlyAmount, p.monthlyConcept, p.accountId, new Date());
-  return { id: p.id, name: p.name, icon: p.icon, open: p.open, showNames: p.showNames, token: p.token, capacity: p.capacity, holdDays: p.holdDays, monthlyConcept: p.monthlyConcept, monthlyAmount: p.monthlyAmount, accountId: p.accountId, plans, vaquita: parseVaquita(p.vaquitaJson), createdAt: p.createdAt };
+  return { id: p.id, name: p.name, icon: p.icon, open: p.open, showNames: p.showNames, archived: p.archived, token: p.token, capacity: p.capacity, holdDays: p.holdDays, monthlyConcept: p.monthlyConcept, monthlyAmount: p.monthlyAmount, accountId: p.accountId, plans, vaquita: parseVaquita(p.vaquitaJson), createdAt: p.createdAt };
 }
 
 /** Random token, base64url. 24 bytes for a project; 16 bytes (22 characters, still 128 bits) for the short link of a picture. */
@@ -189,11 +189,12 @@ export default function App({ signOut }: { signOut?: () => void }) {
     projectsRef.current = list;
     setProjects(list);
     // With a single project there is nothing to choose: go straight in.
-    setProjectId((cur) => (cur && list.some((x) => x.id === cur) ? cur : list.length === 1 ? list[0].id : null));
+    const live = list.filter((x) => !x.archived);
+    setProjectId((cur) => (cur && list.some((x) => x.id === cur) ? cur : live.length === 1 ? live[0].id : null));
     return { people: everyone, projects: list };
   }, []);
 
-  const firstView = (): View => (projectsRef.current.length === 1 ? { id: 'home' } : { id: 'projects' });
+  const firstView = (): View => (projectsRef.current.filter((x) => !x.archived).length === 1 ? { id: 'home' } : { id: 'projects' });
 
   // The NFC keychain opens the app on /?l=<code>. It is read once, here, and resolved with the people just loaded.
   const tapCode = useRef<string | null>(codeFromAddress(location.pathname, location.search));
@@ -980,6 +981,39 @@ export default function App({ signOut }: { signOut?: () => void }) {
               if (r.errors?.length) throw new Error('project');
               await load();
             }, () => setNote(project.open ? 'Inscripciones cerradas.' : 'Inscripciones abiertas.'));
+          }}
+          onArchive={(archive) => {
+            if (!project) return;
+            void run(async () => {
+              const r = await client.models.Project.update({ id: project.id, archived: archive, ...(archive ? { open: false } : {}) });
+              if (r.errors?.length) throw new Error('project');
+              await load();
+              if (archive) { setProjectId(null); setHist([]); setView({ id: 'projects' }); }
+            }, () => setNote(archive ? 'Proyecto archivado. Lo encuentras al final de la lista.' : 'Proyecto reactivado.'));
+          }}
+          onDeleteProject={() => {
+            if (!project) return;
+            const id = project.id;
+            void run(async () => {
+              // Rows saved before projects existed belong to the oldest project.
+              const own = (pid?: string | null) => (pid ? pid === id : id === legacyId);
+              const [cs, ps, ss] = await Promise.all([
+                listAll<Charge>((o) => client.models.Charge.list(o)),
+                listAll<Person>((o) => client.models.Person.list(o)),
+                listAll<Schema['Share']['type']>((o) => client.models.Share.list(o)),
+              ]);
+              const jobs: (() => Promise<unknown>)[] = [
+                ...cs.filter((c) => own(c.projectId)).map((c) => () => client.models.Charge.delete({ id: c.id })),
+                ...ps.filter((p) => own(p.projectId)).map((p) => () => client.models.Person.delete({ id: p.id })),
+                ...ss.filter((s) => s.projectId === id).map((s) => () => client.models.Share.delete({ id: s.id })),
+              ];
+              for (let i = 0; i < jobs.length; i += 10) await Promise.all(jobs.slice(i, i + 10).map((j) => j()));
+              // The project goes last: if something above failed, it is still there to try again.
+              const r = await client.models.Project.delete({ id });
+              if (r.errors?.length) throw new Error('project');
+              await load();
+              setProjectId(null); setHist([]); setView({ id: 'projects' });
+            }, () => setNote('Proyecto borrado, con sus personas y cobros.'));
           }}
           onToggleNames={() => {
             if (!project) return;

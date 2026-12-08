@@ -16,6 +16,8 @@ export function More({ project, projects, onView, onReset, signOut }: StageProps
       <Choice icon={<IcoKey />} label="Imágenes y llaveros" hint="Imágenes, escribir y activar llaveros" onClick={() => onView({ id: 'keyring-hub' })} />
       <Choice icon={<IcoBank />} label="Cuenta que recibe" hint="A dónde llega el dinero" onClick={() => onView({ id: 'accounts', page: 0 })} />
       {projects.length > 1 || !project ? <Choice icon={<IcoPeople />} label="Cambiar de proyecto" hint="Otra vaquita o cobro" onClick={() => onReset({ id: 'projects' })} /> : <Choice icon={<IcoPeople />} label="Nuevo proyecto" hint="Otra vaquita o cobro" onClick={() => onView({ id: 'new-project' })} />}
+      <Choice icon={<IcoKey />} label={project?.archived ? 'Reactivar o borrar el proyecto' : 'Archivar o borrar el proyecto'} hint="Ya no lo necesito" onClick={() => onView({ id: 'end-project' })} />
+      <Choice icon={<IcoKey />} label="Seguridad" hint="Verificación en dos pasos (opcional)" onClick={() => onView({ id: 'security' })} />
       {signOut ? <Choice icon={<IcoOut />} label="Salir" onClick={signOut} /> : null}
       <p className="hint">Versión de la app: {__BUILD__}{__ENV__ ? ` · ${__ENV__}` : ''}</p>
       {/* The danger entry is deliberately plain and last, so it is not tapped by mistake. */}
@@ -145,6 +147,40 @@ export function DangerZone({ onSendCode, onWipe, onView }: StageProps) {
         </form>
       ) : null}
       <Choice primary label="No borrar nada, volver" onClick={() => onView({ id: 'more' })} />
+    </section>
+  );
+}
+
+/** Archive (hide, keep everything) or delete one project. Deleting asks for a typed word. */
+export function EndProject({ project, onArchive, onDeleteProject, onView }: StageProps) {
+  const [asking, setAsking] = useState(false);
+  const [word, setWord] = useState('');
+  const [error, setError] = useState('');
+  const name = project?.name || 'este proyecto';
+  function remove(e: FormEvent) {
+    e.preventDefault();
+    if (word.trim().toUpperCase() !== WORD) { setError(`Escribe la palabra ${WORD} tal como aparece.`); return; }
+    onDeleteProject();
+  }
+  return (
+    <section className="stack">
+      <Title kicker={name}>Archivar o borrar</Title>
+      {project?.archived ? (
+        <Choice primary icon={<IcoKey />} label="Reactivar el proyecto" hint="Vuelve a la lista principal" onClick={() => onArchive(false)} />
+      ) : (
+        <Choice primary icon={<IcoKey />} label="Archivar el proyecto" hint="Sale de la lista y se cierran las inscripciones; nada se borra" onClick={() => onArchive(true)} />
+      )}
+      {!asking ? (
+        <Choice danger label="Borrar el proyecto" hint="Con sus personas, cobros y enlaces" onClick={() => setAsking(true)} />
+      ) : (
+        <form className="stack" onSubmit={remove}>
+          <Alert>Se borran {name}, sus personas, sus cobros y sus enlaces. No se puede deshacer. Las cuentas que reciben no se tocan y los cobros ya enviados a Pey no se cancelan allá.</Alert>
+          {error ? <Alert>{error}</Alert> : null}
+          <Field label={`Para seguir, escribe ${WORD}`}><input value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" autoCapitalize="characters" /></Field>
+          <Choice danger type="submit" label="Sí, borrar el proyecto" />
+        </form>
+      )}
+      <Choice label="Volver" onClick={() => onView({ id: 'more' })} />
     </section>
   );
 }
