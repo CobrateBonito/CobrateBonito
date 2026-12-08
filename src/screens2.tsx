@@ -1,6 +1,7 @@
 // Screens added after the first MVP: "more options" and the monthly report.
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { StageProps } from './screens';
+
 import { money, monthName, shiftMonth, thisMonth } from './model';
 import { Alert, Choice, Field, IcoBank, IcoCash, IcoKey, IcoPeople, IcoQr, SignOut, Status, Title } from './ui';
 import { canCharge } from './places';
@@ -19,6 +20,8 @@ export function More({ project, projects, onView, onReset, signOut }: StageProps
       <Choice icon={<IcoKey />} label={project?.archived ? 'Reactivar o borrar el proyecto' : 'Archivar o borrar el proyecto'} hint="Ya no lo necesito" onClick={() => onView({ id: 'end-project' })} />
       <Choice icon={<IcoQr />} label="Enlaces enviados" hint="Ver lo que mandaste y cancelarlo" onClick={() => onView({ id: 'links' })} />
       <Choice icon={<IcoKey />} label="Seguridad" hint="Verificación en dos pasos (opcional)" onClick={() => onView({ id: 'security' })} />
+      <Choice mark="❓" label="Ayuda" hint="Qué es CoDi y qué revisa Pey" onClick={() => onView({ id: 'help' })} />
+      <Choice icon={<IcoKey />} label="Aviso de privacidad" hint="Qué datos tratamos y qué puedes pedir" onClick={() => onView({ id: 'privacy' })} />
       {signOut ? <SignOut signOut={signOut} /> : null}
       <p className="hint">Versión de la app: {__BUILD__}{__ENV__ ? ` · ${__ENV__}` : ''}</p>
       {/* The danger entry is deliberately plain and last, so it is not tapped by mistake. */}
@@ -134,16 +137,14 @@ export function DangerZone({ onSendCode, onWipe, onView }: StageProps) {
       ) : null}
       {step === 2 ? (
         <form className="stack" onSubmit={sendCode}>
-          {error ? <Alert>{error}</Alert> : null}
-          <Field label={`Para seguir, escribe ${WORD}`}><input value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" autoCapitalize="characters" /></Field>
+          <Field label={`Para seguir, escribe ${WORD}`} error={error || undefined}><input value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" autoCapitalize="characters" /></Field>
           <Choice type="submit" label={busy ? 'Un momento…' : 'Mandar código a mi correo'} hint="Llega al correo con el que entras" />
         </form>
       ) : null}
       {step === 3 ? (
         <form className="stack" onSubmit={wipe}>
           <p className="lead">Te mandamos un código al correo. Escríbelo aquí.</p>
-          {error ? <Alert>{error}</Alert> : null}
-          <Field label="Código del correo"><input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" /></Field>
+          <Field label="Código del correo" error={error || undefined}><input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" /></Field>
           <Choice danger type="submit" label={busy ? 'Borrando…' : 'Borrar vaquitas, personas y cobros'} />
         </form>
       ) : null}
@@ -159,11 +160,34 @@ export function EndProject({ project, onArchive, onDeleteProject, onView }: Stag
   const [word, setWord] = useState('');
   const [error, setError] = useState('');
   const name = project?.name || 'este proyecto';
+  const modalRef = useRef<HTMLDivElement>(null);
   function remove(e: FormEvent) {
     e.preventDefault();
     if (word.trim().toUpperCase() !== WORD) { setError(`Escribe la palabra ${WORD} tal como aparece.`); return; }
     setError('');
     setSure(true);
+  }
+
+  // The last-chance dialog: focus goes to its first button when it opens and back to whatever
+  // opened it when it closes; Tab stays inside it, Esc closes it, and tapping the backdrop
+  // outside it closes it too.
+  useEffect(() => {
+    if (!sure) return;
+    const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    modalRef.current?.querySelector('button')?.focus();
+    return () => { prev?.focus(); };
+  }, [sure]);
+
+  function onModalKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Escape') { e.stopPropagation(); setSure(false); return; }
+    if (e.key !== 'Tab') return;
+    const focusable = [...(modalRef.current?.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])') ?? [])]
+      .filter((el) => !(el as HTMLElement).hasAttribute('disabled')) as HTMLElement[];
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
   return (
     <section className="stack">
@@ -178,14 +202,14 @@ export function EndProject({ project, onArchive, onDeleteProject, onView }: Stag
       ) : (
         <form className="stack" onSubmit={remove}>
           <Alert>Se borran {name}, sus personas, sus cobros y sus enlaces. No se puede deshacer. Las cuentas que reciben no se tocan y los cobros ya enviados a Pey no se cancelan allá.</Alert>
-          {error ? <Alert>{error}</Alert> : null}
-          <Field label={`Para seguir, escribe ${WORD}`}><input value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" autoCapitalize="characters" /></Field>
+          <Field label={`Para seguir, escribe ${WORD}`} error={error || undefined}><input value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" autoCapitalize="characters" /></Field>
           <Choice danger type="submit" label="Sí, borrar el proyecto" />
         </form>
       )}
       {sure ? (
-        <div className="modal-back" role="presentation">
-          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="sure-title" aria-describedby="sure-text">
+        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions, jsx-a11y/no-noninteractive-element-interactions -- the backdrop is not a control: it only closes the dialog on a pointer tap, and keyboard users close it with Esc.
+        <div className="modal-back" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) setSure(false); }} onKeyDown={onModalKeyDown}>
+          <div className="modal" ref={modalRef} role="alertdialog" aria-modal="true" aria-labelledby="sure-title" aria-describedby="sure-text">
             <img src="/sellos/endeudado.webp" alt="" width="160" height="160" />
             <h2 id="sure-title">¿De veritas, de veritas?</h2>
             <p id="sure-text">Este borrado no podrá deshacerse de ninguna manera.</p>

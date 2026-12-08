@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, useEffect, useId, useRef, useState } from 'react';
 import type { Kind } from './model';
 import { Wordmark } from './brand';
 import { emojiIconUrl, iconUrl } from './iconos';
@@ -84,8 +84,48 @@ export function Choice({
   );
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="field"><span>{label}</span>{children}</label>;
+/**
+ * One labelled field. The label is linked to the control with `for`/`id`, and the hint and the
+ * error are linked with `aria-describedby`; an error also marks the control `aria-invalid`.
+ * `after` is shown beside the control (a show/hide password button, for example). Only a real
+ * control (input, select, textarea) gets the id and the aria attributes; anything else renders
+ * as it is, with a plain label above it.
+ */
+export function Field({ label, hint, error, describedBy, after, children }: {
+  label: string;
+  hint?: string;
+  error?: string;
+  /** Ids of other text that describes the field (a requirements list, for example). */
+  describedBy?: string;
+  /** Shown beside the control. */
+  after?: ReactNode;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const first = Children.toArray(children).find(isValidElement) as ReactElement<{ id?: string }> | undefined;
+  const controlId = first?.props.id ?? id;
+  const isControl = first !== undefined && (first.type === 'input' || first.type === 'select' || first.type === 'textarea');
+  const hintId = hint ? `${controlId}-hint` : undefined;
+  const errorId = error ? `${controlId}-error` : undefined;
+  const described = [hintId, errorId, describedBy].filter(Boolean).join(' ') || undefined;
+  const control = Children.map(children, (child) => {
+    if (!isValidElement(child) || !isControl) return child;
+    const props = child.props as { 'aria-describedby'?: string; 'aria-invalid'?: boolean };
+    return cloneElement(child as ReactElement<{ id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }>, {
+      id: controlId,
+      'aria-describedby': [props['aria-describedby'], described].filter(Boolean).join(' ') || undefined,
+      'aria-invalid': error ? true : props['aria-invalid'],
+    });
+  });
+  const row = after ? <div className="field-row">{control}{after}</div> : control;
+  return (
+    <div className="field">
+      {isControl ? <label htmlFor={controlId}>{label}</label> : <span>{label}</span>}
+      {row}
+      {hint ? <p className="hint" id={hintId}>{hint}</p> : null}
+      {error ? <p className="field-error" id={errorId} role="alert">{error}</p> : null}
+    </div>
+  );
 }
 
 /** Small uppercase label above a screen title. The heading text itself stays the same. */
@@ -115,7 +155,9 @@ export function RevealNumbers() {
 }
 
 export function Alert({ children }: { children: ReactNode }) {
-  return <div className="alert" role="alert"><IcoAlert /><span>{children}</span></div>;
+  // tabIndex -1: not in the Tab order, but focusable from code, so a form error can move the
+  // focus to it (see App: the first error after an invalid submit).
+  return <div className="alert" role="alert" tabIndex={-1}><IcoAlert /><span>{children}</span></div>;
 }
 
 /** "Salir" always asks first: signing out by accident locks the person out until they sign back in. */

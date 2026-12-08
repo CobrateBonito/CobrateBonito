@@ -37,6 +37,16 @@ Capturas de la demostración (datos inventados, ancho de celular).
 | CSP de bloqueo (hoy no hay política) | Pendiente |
 | Recordatorios automáticos, notificaciones y logros | Pendiente (requiere backend) |
 
+## Reportar una vulnerabilidad
+
+Si encuentras un problema de seguridad en la app, avísanos por correo a
+[maripily.pc@comunidad.unam.mx](mailto:maripily.pc@comunidad.unam.mx) y danos tiempo de corregirlo antes de publicarlo. Describe
+qué encontraste, dónde y cómo reproducirlo, sin incluir datos reales de
+otras personas. También está publicado en
+[`/.well-known/security.txt`](https://cobratebonito.misspili.com.mx/.well-known/security.txt)
+(RFC 9116). El aviso de privacidad está dentro de la app, en
+*Más opciones → Aviso de privacidad*.
+
 ## Correr en local
 
 ```bash

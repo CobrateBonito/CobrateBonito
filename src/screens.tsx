@@ -20,10 +20,11 @@ import { accountErrorWords, type Problem } from './problems';
 import { AddPerson, type AddPersonInitial } from './AddPerson';
 import { KeyTap, KeyringDetail, KeyringHelp, KeyringHub, Keyrings, KeyringWrite, type KeyAction } from './screensKeys';
 import { ChargeTo, People, PersonData, PersonEditHelpers, PersonEditOwn, PersonEditPicture } from './screensPeople';
+import { HelpView } from './HelpView';
+import { PrivacyView } from './PrivacyView';
 import { canCharge } from './places';
 import { CASH_ENABLED } from './features';
 import { GroupQr, JoinSelf, VaquitaBoard, VaquitaForm } from './vaquitaScreen';
-import { MANUAL_CHECKS_BEFORE_NOTICE } from './accountCheck';
 import { canEditCharge, chargeLock, conceptLocked, paidWithOldCode, untilWords } from './chargeEdit';
 
 export type StageProps = {
@@ -172,6 +173,8 @@ export function Stage(p: StageProps) {
   if (v.id === 'paid') return <PaidStep {...p} charge={findCharge(p.charges, v.chargeId)} />;
   if (v.id === 'receipt') return <ReceiptStep {...p} charge={findCharge(p.charges, v.chargeId)} />;
   if (v.id === 'more') return <More {...p} />;
+  if (v.id === 'help') return <HelpView onView={p.onView} />;
+  if (v.id === 'privacy') return <PrivacyView />;
   if (v.id === 'danger') return <DangerZone {...p} />;
   if (v.id === 'links') return <SentLinks {...p} />;
   if (v.id === 'end-project') return <EndProject {...p} />;
@@ -642,7 +645,7 @@ function Accounts({ accounts, page, onView }: StageProps & { page: number }) {
   );
 }
 
-function AccountStep({ account, busy, project, projects, people: crew, charges, checks, onRegister, onRefresh, onDeleteAccount, onView }: StageProps & { account: Acc | undefined }) {
+function AccountStep({ account, busy, project, projects, people: crew, charges, onRegister, onRefresh, onDeleteAccount, onView }: StageProps & { account: Acc | undefined }) {
   const [asking, setAsking] = useState(false);
   const [again, setAgain] = useState(false);
   if (!account) return <Missing onHome={() => onView({ id: 'home' })} />;
@@ -677,8 +680,23 @@ function AccountStep({ account, busy, project, projects, people: crew, charges, 
       <p className="lead">CLABE que termina en {account.clabe.slice(-4)}</p>
       <Status kind={words.kind}>{words.text}</Status>
       {account.errorMessage ? <Alert>{accountErrorWords(account.errorMessage)}</Alert> : null}
+      {/* Account in error (§7.2/§7.4): what it means, what to check, when to re-register, whom to tell. */}
+      {account.codiStatus === 'ERROR' ? (
+        <>
+          <p className="lead">Pey no pudo validar esta cuenta, así que no se puede cobrar a ella. La cuenta sigue guardada en la app.</p>
+          <h2 className="ask">Qué revisar</h2>
+          <ol className="steps-list">
+            <li>Que el nombre del titular sea exactamente el que aparece en tu banco.</li>
+            <li>Que la CLABE tenga 18 números y sea de la cuenta correcta.</li>
+            <li>Que la cuenta tenga CoDi habilitado en la app o en una sucursal de tu banco.</li>
+          </ol>
+          <p className="lead">Si algo estaba mal, corrígelo eliminando la cuenta y agregándola de nuevo con los datos correctos. Si todo está bien, vuelve a registrarla solo si cambiaste la llave de Pey o si te lo indicaron.</p>
+          <p className="lead">Si sigue con error después de revisarlo, avísanos: <a className="link-btn" href="mailto:maripily.pc@comunidad.unam.mx">escríbenos</a>.</p>
+        </>
+      ) : null}
       {account.peyId && !active && (account.lastCheckedAt ?? account.registeredAt) ? <p className="lead">Última revisión: {dateTimeLabel((account.lastCheckedAt ?? account.registeredAt)!)}.</p> : null}
-      {account.peyId && !active && (checks[account.id] ?? 0) >= MANUAL_CHECKS_BEFORE_NOTICE ? <Alert>Casi siempre tarda unos minutos, pero Pey puede tardar hasta 5 días hábiles en activarla. Seguimos revisando por ti.</Alert> : null}
+      {/* The 5-business-day expectation, from the start (§7.4): it used to appear only after 3 manual taps. */}
+      {account.peyId && !active ? <Alert>Casi siempre tarda unos minutos, pero Pey puede tardar hasta 5 días hábiles en activarla. Seguimos revisando por ti.</Alert> : null}
       {!account.peyId ? (
         <Choice primary icon={<IcoBank />} label={busy ? busyLabel : 'Registrar para cobrar'} hint="La revisa el banco" onClick={() => onRegister(account.id)} />
       ) : null}
@@ -716,9 +734,9 @@ function AddAccount({ busy, formError, onAddAccount, onView, project }: StagePro
   };
   return (
     <section className="stack">
-      <h1>Nueva cuenta</h1>
-      <p className="lead">Para cobrar por CoDi, la cuenta donde recibirás el dinero debe tener CoDi habilitado en tu banco.</p>
-      <a className="link-btn" href="https://www.banxico.org.mx/sistemas-de-pago/codi-cobro-digital-banco-me.html" target="_blank" rel="noopener noreferrer">¿Qué es CoDi?</a>
+      <h1>Configura dónde recibirás el dinero</h1>
+      <p className="lead">Para cobrar por CoDi, la cuenta donde recibirás el dinero debe tener CoDi habilitado en tu banco. Primero guardaremos los datos y después los enviaremos a Pey para validación.</p>
+      <button type="button" className="link-btn" onClick={() => onView({ id: 'help' })}>¿Qué es CoDi y qué revisa Pey?</button>
       <form className="stack" onSubmit={submit}>
         {formError ? <Alert>{formError}</Alert> : null}
         <Field label="Nombre corto"><input name="alias" required autoComplete="off" placeholder="Ej. Cuenta personal" /></Field>
@@ -726,7 +744,8 @@ function AddAccount({ busy, formError, onAddAccount, onView, project }: StagePro
         <Field label="Nombre de quien es la cuenta"><input name="legal" required autoComplete="name" /></Field>
         <p className="hint">Escríbelo tal como aparece en tu banco.</p>
         <Field label="CLABE, 18 números"><input name="clabe" required inputMode="numeric" autoComplete="off" /></Field>
-        <p className="hint">Sin espacios. En la app solo se muestran los últimos 4 números.</p>
+        <p className="hint">Son 18 números, sin espacios.</p>
+        <p className="note">Tu CLABE se usa para registrar la cuenta receptora. En la app mostraremos solo los últimos cuatro dígitos.</p>
         <Field label="¿De quién es la cuenta?">
           <select name="entity" defaultValue="PERSON">
             <option value="PERSON">Persona</option>

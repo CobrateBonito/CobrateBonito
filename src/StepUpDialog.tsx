@@ -31,13 +31,19 @@ export function StepUpDialog({ action, auth = defaultStepUpAuth, onVerified, onC
 }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [codeInvalid, setCodeInvalid] = useState(false);
   const [sending, setSending] = useState(true);
   const [busy, setBusy] = useState(false);
   const sentRef = useRef(false);
+  const codeRef = useRef<HTMLInputElement>(null);
+
+  // The dialog replaces the screen: the focus goes straight to the code field when it opens.
+  useEffect(() => { codeRef.current?.focus(); }, []);
 
   async function send() {
     setSending(true);
     setError('');
+    setCodeInvalid(false);
     const r = await sendStepUpCode(auth);
     setSending(false);
     if (!r.ok) setError('No se pudo mandar el código. Intenta de nuevo en un momento.');
@@ -54,15 +60,17 @@ export function StepUpDialog({ action, auth = defaultStepUpAuth, onVerified, onC
   async function confirm(e: FormEvent) {
     e.preventDefault();
     const digits = cleanCode(code);
-    if (digits.length !== 6) { setError('Escribe los 6 números que llegaron a tu correo.'); return; }
+    if (digits.length !== 6) { setError('Escribe los 6 números que llegaron a tu correo.'); setCodeInvalid(true); return; }
     setBusy(true);
     setError('');
+    setCodeInvalid(false);
     const r = await verifyStepUpCode(auth, code);
     setBusy(false);
     if (!r.ok) {
       setError(r.reason === 'invalid-code'
         ? 'Ese código no coincide. Revisa que sea el más reciente e inténtalo de nuevo.'
         : 'No se pudo comprobar el código. Revisa tu conexión e inténtalo de nuevo.');
+      setCodeInvalid(true);
       return;
     }
     onVerified();
@@ -73,9 +81,9 @@ export function StepUpDialog({ action, auth = defaultStepUpAuth, onVerified, onC
     <section className="stack" data-noguard>
       <Title kicker="Acción protegida">Confirma que eres tú</Title>
       <p className="lead">Para {action}, te mandamos un código de 6 números al correo con el que entras. Escríbelo aquí. Si cancelas, la acción no se hace.</p>
-      {error ? <Alert>{error}</Alert> : null}
+      {error && !codeInvalid ? <Alert>{error}</Alert> : null}
       <form className="stack" onSubmit={(e) => { void confirm(e); }}>
-        <Field label="Código del correo"><input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" /></Field>
+        <Field label="Código del correo" error={codeInvalid ? error : undefined}><input ref={codeRef} value={code} onChange={(e) => { setCode(e.target.value); setCodeInvalid(false); }} inputMode="numeric" autoComplete="one-time-code" /></Field>
         <Choice primary type="submit" icon={<IcoCheck />} label={busy ? 'Un momento…' : 'Confirmar'} />
       </form>
       <Choice label={sending ? 'Mandando el código…' : 'Mandar el código otra vez'} onClick={() => { void send(); }} />

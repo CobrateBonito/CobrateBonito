@@ -82,8 +82,20 @@ export function Security() {
   const [pwNew, setPwNew] = useState('');
   const [pwConfirm, setPwConfirm] = useState('');
   const [pwError, setPwError] = useState('');
+  /** Which password field the error belongs to; null when it is about the form, not one field. */
+  const [pwErrorField, setPwErrorField] = useState<'current' | 'new' | 'confirm' | null>(null);
   const [pwNote, setPwNote] = useState('');
   const [pwBusy, setPwBusy] = useState(false);
+  /** Show/hide for each password field, in Spanish (§10: show/hide texts fully localized). */
+  const [pwShown, setPwShown] = useState({ current: false, next: false, confirm: false });
+  const togglePwShown = (which: 'current' | 'next' | 'confirm') => setPwShown((s) => ({ ...s, [which]: !s[which] }));
+  const pwToggle = (which: 'current' | 'next' | 'confirm') => (
+    <button type="button" className="pw-toggle" aria-pressed={pwShown[which]} onClick={() => togglePwShown(which)}>
+      {pwShown[which] ? 'Ocultar' : 'Mostrar'}
+    </button>
+  );
+  /** Typing again clears a stale password error: the person is already fixing it. */
+  const clearPwError = () => { setPwError(''); setPwErrorField(null); };
   // Cierre global de sesión, independiente del cambio de contraseña.
   const [globalAsking, setGlobalAsking] = useState(false);
   const [globalBusy, setGlobalBusy] = useState(false);
@@ -94,10 +106,10 @@ export function Security() {
 
   async function changePassword(e: FormEvent) {
     e.preventDefault();
-    if (!pwRules.every((r) => r.met)) { setPwError('La contraseña nueva todavía no cumple todos los requisitos.'); return; }
-    if (pwNew === pwCurrent) { setPwError('La contraseña nueva debe ser distinta de la actual.'); return; }
-    if (pwNew !== pwConfirm) { setPwError('La contraseña nueva y su repetición no coinciden.'); return; }
-    setPwBusy(true); setPwError(''); setPwNote('');
+    if (!pwRules.every((r) => r.met)) { setPwError('La contraseña nueva todavía no cumple todos los requisitos.'); setPwErrorField('new'); return; }
+    if (pwNew === pwCurrent) { setPwError('La contraseña nueva debe ser distinta de la actual.'); setPwErrorField('new'); return; }
+    if (pwNew !== pwConfirm) { setPwError('La contraseña nueva y su repetición no coinciden.'); setPwErrorField('confirm'); return; }
+    setPwBusy(true); setPwError(''); setPwErrorField(null); setPwNote('');
     try {
       await updatePassword({ oldPassword: pwCurrent, newPassword: pwNew });
     } catch (err) {
@@ -108,6 +120,7 @@ export function Security() {
         : name === 'LimitExceededException' ? 'Demasiados intentos. Espera un momento e inténtalo de nuevo.'
         : 'No se pudo cambiar la contraseña. Inténtalo de nuevo.',
       );
+      setPwErrorField(name === 'NotAuthorizedException' ? 'current' : name === 'InvalidPasswordException' ? 'new' : null);
       setPwBusy(false);
       return;
     }
@@ -174,17 +187,15 @@ export function Security() {
       <h2 className="ask">Cambiar contraseña</h2>
       <p className="lead">Al guardar, tu sesión se cerrará en todos tus dispositivos y volverás a entrar con la contraseña nueva.</p>
       <form className="stack" onSubmit={(e) => { void changePassword(e); }}>
-        <Field label="Contraseña actual"><input type="password" value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} autoComplete="current-password" /></Field>
-        <Field label="Contraseña nueva"><input type="password" value={pwNew} onChange={(e) => setPwNew(e.target.value)} autoComplete="new-password" /></Field>
-        <ul className="plain" aria-label="Requisitos de la contraseña nueva">
+        <Field label="Contraseña actual" error={pwErrorField === 'current' ? pwError : undefined} after={pwToggle('current')}><input type={pwShown.current ? 'text' : 'password'} value={pwCurrent} onChange={(e) => { setPwCurrent(e.target.value); clearPwError(); }} autoComplete="current-password" /></Field>
+        <Field label="Contraseña nueva" error={pwErrorField === 'new' ? pwError : undefined} describedBy="pw-reqs" hint={pwNew.length > 0 && pwNew === pwCurrent ? 'La contraseña nueva debe ser distinta de la actual.' : undefined} after={pwToggle('next')}><input type={pwShown.next ? 'text' : 'password'} value={pwNew} onChange={(e) => { setPwNew(e.target.value); clearPwError(); }} autoComplete="new-password" /></Field>
+        <ul className="plain" id="pw-reqs" aria-label="Requisitos de la contraseña nueva">
           {pwRules.map((r) => (
             <li key={r.id}><span>{r.met ? <IcoCheck /> : <IcoRing />} {r.label}</span></li>
           ))}
         </ul>
-        {pwNew.length > 0 && pwNew === pwCurrent ? <p className="hint">La contraseña nueva debe ser distinta de la actual.</p> : null}
-        <Field label="Repite la contraseña nueva"><input type="password" value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} autoComplete="new-password" /></Field>
-        {pwConfirm.length > 0 && pwNew !== pwConfirm ? <p className="hint">La repetición no coincide con la contraseña nueva.</p> : null}
-        {pwError ? <Alert>{pwError}</Alert> : null}
+        <Field label="Repite la contraseña nueva" error={pwErrorField === 'confirm' ? pwError : undefined} hint={pwConfirm.length > 0 && pwNew !== pwConfirm ? 'La repetición no coincide con la contraseña nueva.' : undefined} after={pwToggle('confirm')}><input type={pwShown.confirm ? 'text' : 'password'} value={pwConfirm} onChange={(e) => { setPwConfirm(e.target.value); clearPwError(); }} autoComplete="new-password" /></Field>
+        {pwError && !pwErrorField ? <Alert>{pwError}</Alert> : null}
         {pwNote ? <p className="note" role="status"><IcoCheck /><span>{pwNote}</span></p> : null}
         <Choice primary type="submit" icon={<IcoKey />} label={pwBusy ? 'Un momento…' : 'Guardar y cerrar mis sesiones'} disabled={pwBusy || !pwReady} />
       </form>

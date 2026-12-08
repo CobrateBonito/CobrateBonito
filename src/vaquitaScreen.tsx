@@ -10,7 +10,6 @@ import { Character } from './brand';
 import { Alert, Choice, Field, IcoBank, IcoClock, IcoPeople, Status, Title } from './ui';
 import { accountWords, maskedAccount, parseAmount } from './model';
 import { Steps } from './pickers';
-import { MANUAL_CHECKS_BEFORE_NOTICE } from './accountCheck';
 import {
   buildVaquita, formReady, fullEquation, pesos, personShare, plannedTotal, progress, remindAll, remindOne, scheduleLabel, signupState, splitTotal, timeLeft, todayMx, whenLabel, type Cadence, type VaquitaFormInput, type VaquitaMode,
 } from './vaquita';
@@ -29,7 +28,7 @@ const inAWeek = () => {
 /** The three steps of creating a vaquita: the account that receives the money, the details, and the people with the review. */
 const STEP_LABELS = ['Cuenta receptora', 'Detalles', 'Personas + revisión'];
 
-export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefresh, projects, accounts, checks, createPending, onCheckCreate }: StageProps) {
+export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefresh, projects, accounts, createPending, onCheckCreate }: StageProps) {
   // Which way to build it: open a signup (link + QR, closes at a time limit) or type the amount and the people.
   const [kind, setKind] = useState<'choose' | 'open' | 'fixed'>('choose');
   const [mode, setMode] = useState<VaquitaMode>('ONCE');
@@ -117,7 +116,7 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
         <Steps n={1} total={3} labels={STEP_LABELS} />
         <Title kicker="Nueva vaquita">Tu cuenta aún no está lista</Title>
         <p className="lead">Pey la está revisando; casi siempre tarda unos minutos y esta pantalla se actualiza sola.</p>
-        {pending.peyId && (checks[pending.id] ?? 0) >= MANUAL_CHECKS_BEFORE_NOTICE ? <Alert>A veces Pey tarda hasta 5 días hábiles en activarla. Seguimos revisando por ti.</Alert> : null}
+        {pending.peyId ? <Alert>A veces Pey tarda hasta 5 días hábiles en activarla. Seguimos revisando por ti.</Alert> : null}
         {accounts.map((a) => (
           <button key={a.id} type="button" className="person" onClick={() => onView({ id: 'account', accountId: a.id })}>
             <span className="person-name">{a.alias} ••••{a.clabe.slice(-4)}</span>
@@ -149,9 +148,9 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
 
   const payments = (
     <>
-      <div className="dock-row">
-        <button type="button" className={mode === 'ONCE' ? 'choice primary' : 'choice'} onClick={() => setMode('ONCE')}>Un pago</button>
-        <button type="button" className={mode === 'TANDA' ? 'choice primary' : 'choice'} onClick={() => setMode('TANDA')}>Tanda</button>
+      <div className="dock-row" role="group" aria-label="Cómo se paga">
+        <button type="button" className={mode === 'ONCE' ? 'choice primary' : 'choice'} aria-pressed={mode === 'ONCE'} onClick={() => setMode('ONCE')}>Un pago</button>
+        <button type="button" className={mode === 'TANDA' ? 'choice primary' : 'choice'} aria-pressed={mode === 'TANDA'} onClick={() => setMode('TANDA')}>Tanda</button>
       </div>
       {mode === 'TANDA' ? (
         <>
@@ -259,9 +258,9 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
       <form className="stack" onSubmit={submit}>
         {formError ? <Alert>{formError}</Alert> : null}
         <Field label="Nombre"><input value={name} onChange={(ev) => setName(ev.target.value)} required placeholder="Ej.: Pizzas del viernes" autoComplete="off" /></Field>
-        <div className="dock-row">
-          <button type="button" className={byTotal ? 'choice primary' : 'choice'} onClick={() => setByTotal(true)}>Dividir un total</button>
-          <button type="button" className={byTotal ? 'choice' : 'choice primary'} onClick={() => setByTotal(false)}>Cuota por persona</button>
+        <div className="dock-row" role="group" aria-label="Cómo se reparte el monto">
+          <button type="button" className={byTotal ? 'choice primary' : 'choice'} aria-pressed={byTotal} onClick={() => setByTotal(true)}>Dividir un total</button>
+          <button type="button" className={byTotal ? 'choice' : 'choice primary'} aria-pressed={!byTotal} onClick={() => setByTotal(false)}>Cuota por persona</button>
         </div>
         {byTotal ? (
           <Field label="Total"><input inputMode="decimal" value={total} onChange={(ev) => setTotal(ev.target.value)} placeholder="Ej.: 1080" /></Field>

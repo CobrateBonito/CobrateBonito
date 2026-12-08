@@ -30,17 +30,12 @@ Permissions-Policy: camera=(), microphone=(), geolocation=()
 
 ## Lo que NO hay (a propósito)
 
-- **Sin cabecera `Content-Security-Policy` de bloqueo.** El documento exige
-  validar la política con `Report-Only` antes de bloquear. En este sprint la CSP
-  solo existe como `<meta http-equiv="Content-Security-Policy-Report-Only">` en
-  `index.html`. Cuando los reportes confirmen que no hay violaciones, se añadirá
-  aquí la cabecera `Content-Security-Policy` con la misma política y se retirará
-  el meta.
-- **Sin `X-Frame-Options`.** El documento pide `frame-ancestors 'none'` (CSP),
-  que es el mecanismo moderno y llegará con la cabecera CSP de bloqueo. Ojo: los
-  navegadores ignoran `frame-ancestors` cuando la CSP viene en un `<meta>`, así
-  que mientras la CSP sea solo meta, la app no tiene protección de framing por
-  cabecera. Es una limitación conocida de este sprint, no un olvido.
+- **Sin `Content-Security-Policy`.** Hoy no hay ninguna política CSP: ni de bloqueo ni en modo
+  solo-reporte (sin un servidor que reciba los reportes, `Report-Only` solo escribiría en la
+  consola). Queda pendiente decidirla, probarla en el navegador y publicarla como cabecera aquí.
+- **Sin `X-Frame-Options`.** El documento pide `frame-ancestors 'none'` (CSP), que es el mecanismo
+  moderno y llegará con la CSP. Mientras no exista, la app no tiene protección contra framing por
+  cabecera. Es una limitación conocida, no un olvido.
 
 ## Verificación tras el despliegue
 
@@ -51,12 +46,3 @@ pueden comprobar en local sin desplegar. Tras el despliegue en `main`:
 curl -I https://<dominio>/
 # Debe mostrar las cuatro cabeceras de arriba.
 ```
-
-También conviene abrir la app en el navegador con DevTools → Consola y revisar
-que la CSP Report-Only no reporte violaciones en el flujo normal (inicio de
-sesión, crear vaquita, inscripción pública, generar QR, compartir por WhatsApp).
-Si aparecen violaciones, se ajusta la política del meta antes de promoverla a
-bloqueo.
-
-
-> Nota: la política CSP en modo solo-reporte (meta en `index.html`) que describe este documento **no se incluyó** en este cambio: sin un servidor que reciba reportes solo escribiría en la consola. Queda para cuando se decida promoverla a cabecera de bloqueo.

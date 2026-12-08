@@ -1,7 +1,7 @@
 // Pieces shared by the public signup and the collector's "add person" flow, so both ask the same things in the same way:
 // the step circles, the picture that identifies a person (a drawing from the bank or their photo with consent),
 // and how they pay (alone, or with relatives who help; person 1 required, persons 2 and 3 optional).
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { pickEmblems, type Emblem } from './emblems';
 import { EmblemMark } from './EmblemMark';
 import type { Helper } from './model';
@@ -104,6 +104,7 @@ const PIC = {
 export function PictureStep({ p, who, setError, onChosen }: { p: Picture; who: Who; setError: (m: string) => void; onChosen: () => void }) {
   const t = PIC[who];
   const fileRef = useRef<HTMLInputElement>(null);
+  const consentId = useId();
 
   if (p.pic === 'pick') {
     return (
@@ -128,12 +129,12 @@ export function PictureStep({ p, who, setError, onChosen }: { p: Picture; who: W
     return (
       <div className="stack">
         <h1>{t.photoTitle}</h1>
-        <input ref={fileRef} type="file" accept="image/*" capture={t.capture} hidden onChange={(e) => { void p.take(e.target.files?.[0]); e.target.value = ''; }} />
+        <input ref={fileRef} type="file" accept="image/*" capture={t.capture} hidden aria-label={t.shoot} onChange={(e) => { void p.take(e.target.files?.[0]); e.target.value = ''; }} />
         {p.photo ? (
           <>
             <img className="shot" alt={t.alt} src={p.photo} />
-            <label className="check">
-              <input type="checkbox" checked={p.photoOk} onChange={(e) => p.setPhotoOk(e.target.checked)} />
+            <label className="check" htmlFor={consentId}>
+              <input id={consentId} type="checkbox" checked={p.photoOk} onChange={(e) => p.setPhotoOk(e.target.checked)} />
               <span>{t.consent}</span>
             </label>
             <Choice primary icon={<IcoCheck />} label="Usar esta foto" onClick={() => { if (!p.photoOk) { setError(t.needConsent); return; } setError(''); onChosen(); }} />
@@ -245,9 +246,9 @@ export function SendToChoice({ p, own, who }: { p: Payers; own: string; who: Who
   return (
     <fieldset className="stack choose">
       <legend className="ask">{who === 'self' ? '¿A quién le mandamos tu código de pago y tu comprobante?' : '¿A quién le mandamos su código de pago y su comprobante?'}</legend>
-      {options.map((o) => (
-        <label key={o.tel} className={chosen === o.tel ? 'opt on' : 'opt'}>
-          <input type="radio" name="sendTo" checked={chosen === o.tel} onChange={() => p.setSendTo(o.tel)} />
+      {options.map((o, i) => (
+        <label key={o.tel} className={chosen === o.tel ? 'opt on' : 'opt'} htmlFor={`sendto-${i}`}>
+          <input id={`sendto-${i}`} type="radio" name="sendTo" checked={chosen === o.tel} onChange={() => p.setSendTo(o.tel)} />
           <span>{o.text}{chosen === o.tel ? ' ✔' : ''}</span>
         </label>
       ))}

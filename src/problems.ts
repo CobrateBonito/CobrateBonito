@@ -6,13 +6,15 @@ export const NO_CODI = /does not have codi|codi (is )?not (enabled|available)|si
 export const NO_CODI_TITLE = 'Esa cuenta no tiene CoDi';
 export const NO_CODI_DETAIL = 'Para cobrar con esta app, la cuenta donde recibirás el dinero debe tener CoDi habilitado. Actívalo en la app o en una sucursal de tu banco, o usa la CLABE de otra cuenta que sí lo tenga.';
 
-/** The reason Pey gave for an account in error, in words anyone understands. */
+/** The reason Pey gave for an account in error, in words anyone understands.
+ *  Pey's own wording never reaches the user (§11): an unmapped error gets the
+ *  generic message with its next step, not the raw text. */
 export function accountErrorWords(message: string | null | undefined): string {
   const m = (message ?? '').trim();
   if (!m) return '';
   if (NO_CODI.test(m)) return `${NO_CODI_TITLE}. ${NO_CODI_DETAIL}`;
   if (/invalid.?clabe/i.test(m)) return 'Pey no reconoce esa CLABE. Revisa que sean los 18 números de tu banco.';
-  return m;
+  return 'Pey no pudo validar la cuenta. Revisa que el nombre del titular y la CLABE estén bien escritos y vuelve a intentarlo.';
 }
 
 /** Which part of the app failed; changes the advice ("use the QR code" only makes sense for charges). */

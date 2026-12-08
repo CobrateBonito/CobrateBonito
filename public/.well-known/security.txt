@@ -1,0 +1,9 @@
+# security.txt — Cóbrate bonito (RFC 9116)
+# Si encuentras un problema de seguridad en la app, avísanos por este
+# canal. No lo publiques antes de darnos tiempo de corregirlo.
+Contact: mailto:maripily.pc@comunidad.unam.mx
+Expires: 2027-12-08T00:00:00.000Z
+Preferred-Languages: es
+Canonical: https://cobratebonito.misspili.com.mx/.well-known/security.txt
+# Sin línea Policy: todavía no existe una página de política de divulgación
+# de vulnerabilidades del proyecto. Cuando exista, se añade aquí su URL.
