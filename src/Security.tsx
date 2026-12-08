@@ -1,9 +1,10 @@
 // Optional two-step verification with an authenticator app (TOTP). Off by default; the organizer can turn it on or off here.
 import { useEffect, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
-import { fetchMFAPreference, fetchUserAttributes, setUpTOTP, updateMFAPreference, verifyTOTPSetup } from 'aws-amplify/auth';
-import { Alert, Choice, Field, IcoCheck, Title } from './ui';
+import { fetchMFAPreference, fetchUserAttributes, setUpTOTP, signOut, updateMFAPreference, updatePassword, verifyTOTPSetup } from 'aws-amplify/auth';
+import { Alert, Choice, Field, IcoCheck, IcoKey, IcoOut, IcoRing, Title } from './ui';
 import { cleanCode } from './totp';
+import { passwordRequirements } from './passwordPolicy';
 
 type Step = 'loading' | 'off' | 'setup' | 'on' | 'confirm-off';
 
@@ -71,6 +72,69 @@ export function Security() {
     }
   }
 
+  // Cambio de contraseña (Auth-04, doc §6 y §12): al guardar, updatePassword
+  // cambia la contraseña y signOut({ global: true }) revoca los refresh tokens
+  // de todas las sesiones, incluida esta. Amplify no expone cómo revocar solo
+  // las demás sesiones: el cierre global es la única revocación desde el cliente.
+  // Los access tokens ya emitidos siguen válidos como mucho una hora, hasta que
+  // caduquen (ver docs/TOKENS.md).
+  const [pwCurrent, setPwCurrent] = useState('');
+  const [pwNew, setPwNew] = useState('');
+  const [pwConfirm, setPwConfirm] = useState('');
+  const [pwError, setPwError] = useState('');
+  const [pwNote, setPwNote] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+  // Cierre global de sesión, independiente del cambio de contraseña.
+  const [globalAsking, setGlobalAsking] = useState(false);
+  const [globalBusy, setGlobalBusy] = useState(false);
+  const [globalError, setGlobalError] = useState('');
+
+  const pwRules = passwordRequirements(pwNew);
+  const pwReady = pwCurrent.length > 0 && pwRules.every((r) => r.met) && pwNew !== pwCurrent && pwNew === pwConfirm && pwConfirm.length > 0;
+
+  async function changePassword(e: FormEvent) {
+    e.preventDefault();
+    if (!pwRules.every((r) => r.met)) { setPwError('La contraseña nueva todavía no cumple todos los requisitos.'); return; }
+    if (pwNew === pwCurrent) { setPwError('La contraseña nueva debe ser distinta de la actual.'); return; }
+    if (pwNew !== pwConfirm) { setPwError('La contraseña nueva y su repetición no coinciden.'); return; }
+    setPwBusy(true); setPwError(''); setPwNote('');
+    try {
+      await updatePassword({ oldPassword: pwCurrent, newPassword: pwNew });
+    } catch (err) {
+      const name = (err as { name?: string }).name;
+      setPwError(
+        name === 'NotAuthorizedException' ? 'La contraseña actual no coincide.'
+        : name === 'InvalidPasswordException' ? 'La contraseña nueva no cumple los requisitos del servidor.'
+        : name === 'LimitExceededException' ? 'Demasiados intentos. Espera un momento e inténtalo de nuevo.'
+        : 'No se pudo cambiar la contraseña. Inténtalo de nuevo.',
+      );
+      setPwBusy(false);
+      return;
+    }
+    // La contraseña ya cambió. Sin revocación, los refresh tokens seguirían
+    // válidos aunque la contraseña ya no sea la misma. Si el cierre falla,
+    // la contraseña quedó cambiada y se avisa para cerrar sesión a mano.
+    try {
+      await signOut({ global: true });
+    } catch {
+      setPwNote('Contraseña actualizada, pero no se pudieron cerrar las demás sesiones. Sal de tu cuenta y vuelve a entrar con la contraseña nueva.');
+      setPwCurrent(''); setPwNew(''); setPwConfirm('');
+      setPwBusy(false);
+    }
+    // Si el cierre global funcionó, el Authenticator vuelve a la pantalla de
+    // acceso; no hay nada más que mostrar aquí.
+  }
+
+  async function signOutEverywhere() {
+    setGlobalBusy(true); setGlobalError('');
+    try {
+      await signOut({ global: true });
+    } catch {
+      setGlobalError('No se pudo cerrar sesión en todos los dispositivos. Inténtalo de nuevo.');
+      setGlobalBusy(false);
+    }
+  }
+
   return (
     // data-noguard: a 6-digit code is not worth a "leave without saving?" warning.
     <section className="stack" data-noguard>
@@ -107,6 +171,36 @@ export function Security() {
           <Choice label="No, dejarla activada" onClick={() => setStep('on')} />
         </>
       ) : null}
+      <h2 className="ask">Cambiar contraseña</h2>
+      <p className="lead">Al guardar, tu sesión se cerrará en todos tus dispositivos y volverás a entrar con la contraseña nueva.</p>
+      <form className="stack" onSubmit={(e) => { void changePassword(e); }}>
+        <Field label="Contraseña actual"><input type="password" value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} autoComplete="current-password" /></Field>
+        <Field label="Contraseña nueva"><input type="password" value={pwNew} onChange={(e) => setPwNew(e.target.value)} autoComplete="new-password" /></Field>
+        <ul className="plain" aria-label="Requisitos de la contraseña nueva">
+          {pwRules.map((r) => (
+            <li key={r.id}><span>{r.met ? <IcoCheck /> : <IcoRing />} {r.label}</span></li>
+          ))}
+        </ul>
+        {pwNew.length > 0 && pwNew === pwCurrent ? <p className="hint">La contraseña nueva debe ser distinta de la actual.</p> : null}
+        <Field label="Repite la contraseña nueva"><input type="password" value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} autoComplete="new-password" /></Field>
+        {pwConfirm.length > 0 && pwNew !== pwConfirm ? <p className="hint">La repetición no coincide con la contraseña nueva.</p> : null}
+        {pwError ? <Alert>{pwError}</Alert> : null}
+        {pwNote ? <p className="note" role="status"><IcoCheck /><span>{pwNote}</span></p> : null}
+        <Choice primary type="submit" icon={<IcoKey />} label={pwBusy ? 'Un momento…' : 'Guardar y cerrar mis sesiones'} disabled={pwBusy || !pwReady} />
+      </form>
+      <h2 className="ask">Sesiones en otros dispositivos</h2>
+      <p className="lead">Si perdiste un dispositivo o crees que alguien más entró a tu cuenta, cierra tu sesión en todos los dispositivos a la vez.</p>
+      <p className="hint">Se revocan los tokens de refresco de todas tus sesiones. Las sesiones ya abiertas en otros dispositivos seguirán válidas como mucho una hora, hasta que caduque su token de acceso.</p>
+      {globalError ? <Alert>{globalError}</Alert> : null}
+      {globalAsking ? (
+        <>
+          <Alert>Se cerrará tu sesión en este dispositivo y en todos los demás. Para entrar otra vez necesitarás tu correo y tu contraseña.</Alert>
+          <Choice danger icon={<IcoOut />} label={globalBusy ? 'Un momento…' : 'Sí, cerrar en todos los dispositivos'} onClick={() => { void signOutEverywhere(); }} />
+          <Choice label="No, quedarme" onClick={() => setGlobalAsking(false)} />
+        </>
+      ) : (
+        <Choice icon={<IcoOut />} label="Cerrar sesión en todos los dispositivos" onClick={() => setGlobalAsking(true)} />
+      )}
     </section>
   );
 }

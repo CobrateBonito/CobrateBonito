@@ -143,6 +143,7 @@ export type View =
   | { id: 'add-account' }
   | { id: 'more'; page?: number }
   | { id: 'danger' }
+  | { id: 'links' }
   | { id: 'end-project' }
   | { id: 'security' }
   | { id: 'send-qr'; chargeId: string; img: string }

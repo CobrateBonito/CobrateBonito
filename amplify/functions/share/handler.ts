@@ -1,4 +1,5 @@
 import type { LambdaFunctionURLHandler } from 'aws-lambda';
+import { createHash } from 'node:crypto';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -48,13 +49,22 @@ async function activeAccount(client: Client, accountId: string): Promise<{ peyId
   return active && account?.peyId ? { peyId: account.peyId } : null;
 }
 
+/** Public page views per link per hour, and per IP per hour across links. Pending confirmation by the team (see docs/RATE-LIMITS.md). */
+const PAGE_PER_LINK_PER_HOUR = 200;
+const PAGE_PER_IP_PER_HOUR = 600;
+
+/** End of the current hour window (UTC), as ISO: a counter stops counting then. */
+const windowEndIso = () => new Date(Math.floor(Date.now() / 3600000) * 3600000 + 3600000).toISOString();
+
 /** Counts one use in a stored counter. Returns false once the limit is reached. */
 async function underLimit(client: Client, key: string, max: number): Promise<boolean> {
   const prev = await client.models.RegAttempt.get({ key });
-  const count = prev.data?.count ?? 0;
+  const expired = !!prev.data?.expiresAt && Date.parse(prev.data.expiresAt) <= Date.now();
+  const count = !prev.data || expired ? 0 : prev.data.count;
   if (count >= max) return false;
-  if (prev.data) await client.models.RegAttempt.update({ key, count: count + 1 });
-  else await client.models.RegAttempt.create({ key, count: 1 });
+  const expiresAt = windowEndIso();
+  if (prev.data) await client.models.RegAttempt.update({ key, count: count + 1, expiresAt });
+  else await client.models.RegAttempt.create({ key, count: 1, expiresAt });
   return true;
 }
 
@@ -156,9 +166,17 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
     Amplify.configure(resourceConfig, libraryOptions);
     const client = generateClient<Schema>({ authMode: 'iam' });
+
+    // The page is public, so the limit is per link and per IP, never per person (there is no signed-in user here).
+    // A probe never counts. Over the limit the page answers exactly like a dead link: nothing about why.
+    const hour = new Date().toISOString().slice(0, 13);
+    const ipKey = createHash('sha256').update(event.requestContext.http.sourceIp ?? 'unknown').digest('hex').slice(0, 16);
+    if (!(await underLimit(client, `page:${token.slice(0, 16)}:${hour}`, PAGE_PER_LINK_PER_HOUR))) return gone();
+    if (!(await underLimit(client, `pageip:${ipKey}:${hour}`, PAGE_PER_IP_PER_HOUR))) return gone();
+
     const found = await client.models.Share.listShareByToken({ token });
     const row = found.data?.[0];
-    if (!row || (row.expiresAt && row.expiresAt < new Date().toISOString())) return gone();
+    if (!row || row.revokedAt || (row.expiresAt && row.expiresAt < new Date().toISOString())) return gone();
 
     const qrDead = row.kind === 'PAY' && row.qrExpiresAt
       ? payLinkState(Date.now(), Date.parse(row.expiresAt), Date.parse(row.qrExpiresAt) - 24 * 60 * 60 * 1000) === 'qr-dead'
@@ -183,13 +201,14 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
         const verdict = whoVerdict(people.map((p) => p.id), who);
         if (verdict !== 'ok') {
           if (verdict === 'foreign') {
-            const hour = new Date().toISOString().slice(0, 13);
             const key = `who:${token.slice(0, 16)}:${hour}`;
             const prev = await client.models.RegAttempt.get({ key });
-            const count = prev.data?.count ?? 0;
+            const expired = !!prev.data?.expiresAt && Date.parse(prev.data.expiresAt) <= Date.now();
+            const count = !prev.data || expired ? 0 : prev.data.count;
             if (missLimited(count)) return gone();
-            if (prev.data) await client.models.RegAttempt.update({ key, count: count + 1 });
-            else await client.models.RegAttempt.create({ key, count: 1 });
+            const expiresAt = windowEndIso();
+            if (prev.data) await client.models.RegAttempt.update({ key, count: count + 1, expiresAt });
+            else await client.models.RegAttempt.create({ key, count: 1, expiresAt });
           }
           return gone();
         }

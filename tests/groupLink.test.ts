@@ -36,3 +36,10 @@ test('a new vaquita needs an account; cash is only a fallback when it is switche
   assert.equal(vaquitaAccount([{ id: 'a', codiStatus: 'PENDING' }, { id: 'b', codiStatus: 'ACTIVE' }]), 'b');
   assert.equal(vaquitaAccount([{ id: 'a', codiStatus: 'PENDING' }]), 'a');
 });
+
+test('a revoked group link is never handed out again', () => {
+  const NOW2 = Date.parse('2026-12-08T12:00:00Z');
+  const live = { kind: 'GROUP', projectId: 'p1', token: 't1', base: 'https://x', expiresAt: '2027-01-30T00:00:00Z' };
+  assert.notEqual(existingGroupLink([live], 'p1', NOW2, ''), '');
+  assert.equal(existingGroupLink([{ ...live, revokedAt: '2026-12-08T11:00:00Z' }], 'p1', NOW2, ''), '');
+});

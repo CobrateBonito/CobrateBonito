@@ -15,12 +15,13 @@ export type ShareRow = {
   token: string;
   base?: string | null;
   expiresAt: string;
+  revokedAt?: string | null;
 };
 
 /** The link already made for this vaquita, if it has life left. Friends keep getting the same one. */
 export function existingGroupLink(rows: ShareRow[], projectId: string, now: number, shareUrl: string): string {
   const row = rows
-    .filter((r) => r.kind === 'GROUP' && r.projectId === projectId && Date.parse(r.expiresAt) > now + MARGIN_MS)
+    .filter((r) => r.kind === 'GROUP' && !r.revokedAt && r.projectId === projectId && Date.parse(r.expiresAt) > now + MARGIN_MS)
     .filter((r) => !!r.base || !!shareUrl)
     .sort((a, b) => b.expiresAt.localeCompare(a.expiresAt))[0];
   return row ? shareLink({ short: !!row.base, origin: row.base ?? '', shareUrl, token: row.token }) : '';

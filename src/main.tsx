@@ -49,6 +49,14 @@ I18n.putVocabulariesForLanguage('es', {
   'Change Password': 'Crea una contraseña nueva',
   // The sign-in code screen says "TOTP" by default, a word few people know: say what to do instead.
   'Confirm TOTP Code': 'Escribe el código de tu app de autenticación',
+  // Password recovery: the same words whether or not the email has an account (the pool answers the same way,
+  // see amplify/backend.ts), in "tú", and with the limit explained instead of a technical message.
+  'Attempt limit exceeded, please try after some time.': 'Espera unos minutos antes de pedir otro código.',
+  'Username/client id combination not found.': 'No pudimos completar la solicitud. Revisa tu correo e inténtalo de nuevo.',
+  'Incorrect username or password.': 'Correo o contraseña incorrectos.',
+  'Invalid verification code provided, please try again.': 'Ese código no es correcto o ya venció. Si hace falta, pide uno nuevo.',
+  'Invalid code provided, please request a code again.': 'Ese código no es correcto o ya venció. Pide uno nuevo.',
+  'Your code is on the way. To log in, enter the code we emailed to': 'El código está en camino. Escríbelo aquí; revisa también tu correo no deseado. Enviado a',
   'Setup TOTP': 'Configura tu app de autenticación',
   'Authenticator App (TOTP)': 'App de autenticación',
   Code: 'Código de 6 números',

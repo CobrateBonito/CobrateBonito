@@ -31,12 +31,19 @@ function must<T>(res: { data: T | null; errors?: readonly { message: string }[] 
   return res.data;
 }
 
+/** End of the current hour window (UTC), as ISO: every counter key carries its hour, and this is when it stops counting. */
+const windowEndIso = () => new Date(Math.floor(Date.now() / 3600000) * 3600000 + 3600000).toISOString();
+
 /** Counts one attempt in a stored counter (survives cold starts). Returns false when over the limit. */
 async function allow(client: Client, key: string, max: number): Promise<boolean> {
   const { data } = await client.models.RegAttempt.get({ key });
-  if (data && data.count >= max) return false;
-  if (data) await client.models.RegAttempt.update({ key, count: data.count + 1 });
-  else await client.models.RegAttempt.create({ key, count: 1 });
+  // A row past its window does not count: start over instead of carrying the old count into the new hour.
+  const expired = !!data?.expiresAt && Date.parse(data.expiresAt) <= Date.now();
+  const count = !data || expired ? 0 : data.count;
+  if (count >= max) return false;
+  const expiresAt = windowEndIso();
+  if (data) await client.models.RegAttempt.update({ key, count: count + 1, expiresAt });
+  else await client.models.RegAttempt.create({ key, count: 1, expiresAt });
   return true;
 }
 

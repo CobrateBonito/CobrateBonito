@@ -79,16 +79,22 @@ const schema = a
       image: a.string().required(), // PNG data URL, about 720x900. GROUP stores the QR of the group page.
       expiresAt: a.string().required(),
       qrExpiresAt: a.string(), // CoDi QR dies 24h after it is created; the link itself can last longer
+      revokedAt: a.string(), // ISO time the owner revoked this link; set = the link is dead even before expiresAt.
+      // Set from "Más opciones → Enlaces enviados" (src/SentLinks.tsx).
       projectId: a.string(), // GROUP pages read this project's people and charges
       base: a.string(), // the app's own address when the link is short (/p/<token>); empty for the long link
     }).secondaryIndexes((i) => [i('token')]).authorization((allow) => [allow.owner()]),
 
-    // Rate limit counters for the public signup. Only the signup function can touch them.
+    // Rate limit counters for the public signup and, since Sprint 3, for the public share page and the Pey actions.
+    // Only the functions can touch them (schema-level rule below). A counter belongs to one hour window: `expiresAt`
+    // is the end of that window, and a row past its `expiresAt` must be treated as empty, never counted. DynamoDB TTL
+    // is NOT enabled by this schema, so expired rows stay in the table until a cleanup exists (see docs/RATE-LIMITS.md).
     RegAttempt: a.model({
       key: a.string().required(),
       count: a.integer().required(),
+      expiresAt: a.string(), // ISO time the window ends; a row past this time does not count
     }).identifier(['key'])
-      // No row ever gets an owner, so no signed-in person can read these; only the signup function (schema-level rule) can.
+      // No row ever gets an owner, so no signed-in person can read these; only the functions (schema-level rule) can.
       .authorization((allow) => [allow.owner()]),
     Charge: a.model({
       personId: a.id().required(),

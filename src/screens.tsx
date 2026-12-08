@@ -9,6 +9,8 @@ import ReceiptView from './Receipt';
 import { helpersOf } from './payers';
 import { destinations, dateTimeLabel, folioOf, maskClabe, payCardSvg, payText, type Dest } from './comprobante';
 import { PictureSend } from './Receipt';
+import { Links as SentLinks } from './SentLinks';
+import type { LinkRow } from './linkList.ts';
 import { DangerZone, EndProject, More, ReportView } from './screens2';
 import { Security } from './Security';
 import { PlacesHub, PlacesSettings, RegQr, SeatDetail, Seats } from './screens3';
@@ -73,6 +75,10 @@ export type StageProps = {
   onToggleOpen: () => void;
   /** Show or hide the names of those already joined on the public signup page. */
   onToggleNames: () => void;
+  /** The payment codes, receipts and group pages already sent (no pictures: only what the list needs). */
+  onListLinks: () => Promise<LinkRow[]>;
+  /** Kills one sent link. Returns an error message, or '' when it worked. */
+  onRevokeLink: (id: string) => Promise<string>;
   /** Hides the project from the main list (and closes its signup), or brings it back. */
   onArchive: (archive: boolean) => void;
   /** Deletes the open project with its people, charges and links. */
@@ -167,6 +173,7 @@ export function Stage(p: StageProps) {
   if (v.id === 'receipt') return <ReceiptStep {...p} charge={findCharge(p.charges, v.chargeId)} />;
   if (v.id === 'more') return <More {...p} />;
   if (v.id === 'danger') return <DangerZone {...p} />;
+  if (v.id === 'links') return <SentLinks {...p} />;
   if (v.id === 'end-project') return <EndProject {...p} />;
   if (v.id === 'security') return <Security />;
   if (v.id === 'places') return <PlacesHub {...p} />;
