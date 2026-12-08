@@ -27,10 +27,9 @@ configuración por defecto:
 
 Consecuencia: cualquier JavaScript que corra en el origen de la app puede
 leer los tokens desde `localStorage`. La mitigación que pide el doc §12 para
-este caso (CSP estricta) llega en este mismo sprint: CSP en modo
-`Report-Only` como meta en `index.html` y cabeceras de seguridad en
-`customHttp.yml` (ver `docs/HEADERS.md`). La CSP de bloqueo, que es la que
-realmente limita ese riesgo, queda pendiente de validar con Report-Only.
+este caso (CSP estricta) todavía no existe: hoy el servidor solo envía las cabeceras
+de seguridad de `customHttp.yml` (ver `docs/HEADERS.md`) y no hay política CSP. La CSP
+de bloqueo, que es la que realmente limita ese riesgo, queda pendiente.
 
 ## Qué NO son tokens de autenticación
 
@@ -66,9 +65,8 @@ resuelve lo que pide el doc §12:
 ## Pendiente
 
 - Decidir entre las tres opciones con la usuaria / el equipo.
-- Si se queda almacenamiento web, desplegar la CSP estricta del doc §12
-  (con `Report-Only` antes de bloquear) y validar los encabezados en el
-  despliegue.
+- Si se queda almacenamiento web, definir y desplegar la CSP estricta del doc §12
+  (probándola antes en el navegador) y validar los encabezados en el despliegue.
 - Confirmar en el despliegue real que las claves de Cognito en
   `localStorage` son las únicas credenciales persistentes (no se pudo
   verificar sin ejecutar la app).

@@ -22,6 +22,10 @@ jobs:
           cache: npm
       # Igual que amplify.yml: `npm ci` no acepta este package-lock.json.
       - run: npm install --no-audit --no-fund
+      # Accesibilidad estática (Sprint 4, punto 1): oxlint con el plugin jsx-a11y
+      # incorporado, configurado en .oxlintrc.json. No necesita la app servida ni
+      # navegador; revisa el JSX en el código. Las reglas son avisos, no errores.
+      - run: npm run lint
       - run: npm test
       # El build necesita amplify_outputs.json (lo genera Amplify al desplegar); aquí basta uno vacío para revisar tipos y compilar.
       - run: echo '{}' > amplify_outputs.json

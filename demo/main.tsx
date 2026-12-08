@@ -87,6 +87,8 @@ function start(): View {
   switch (first) {
     case 'danger': return { id: 'danger' };
     case 'links': return { id: 'links' };
+    case 'help': return { id: 'help' };
+    case 'privacy': return { id: 'privacy' };
     case 'end': return { id: 'end-project' };
     case 'security': return { id: 'security' };
     case 'projects': return { id: 'projects' };

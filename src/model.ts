@@ -146,6 +146,8 @@ export type View =
   | { id: 'links' }
   | { id: 'end-project' }
   | { id: 'security' }
+  | { id: 'privacy' }
+  | { id: 'help' }
   | { id: 'send-qr'; chargeId: string; img: string }
   | { id: 'places' }
   | { id: 'seats'; page: number; only?: 'review' }

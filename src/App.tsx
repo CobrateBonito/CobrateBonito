@@ -177,7 +177,26 @@ export default function App({ signOut }: { signOut?: () => void }) {
   // A ref, not just the state above: two taps in the same tick both still see `busy` as false,
   // so the ref is what stops the second dispatch from running (see run()).
   const busyRef = useRef(false);
-  const [formError, setFormError] = useState('');
+  const [formError, setFormErrorState] = useState('');
+  const [formErrorSeq, setFormErrorSeq] = useState(0);
+  /** Setting an error also bumps the sequence, so the focus effect below runs again even when
+   * the same message is set twice in a row. */
+  const setFormError = useCallback((message: string) => {
+    setFormErrorState(message);
+    if (message) setFormErrorSeq((n) => n + 1);
+  }, []);
+
+  // After an invalid submit the focus goes to the first error, so a keyboard or screen reader user lands
+  // on it instead of staying on the button. The error is found by its text among the alerts in the panel.
+  useEffect(() => {
+    if (!formError) return;
+    const t = setTimeout(() => {
+      const alerts = [...document.querySelectorAll('main [role="alert"]')];
+      const target = alerts.find((a) => a.textContent?.includes(formError)) as HTMLElement | undefined;
+      target?.focus();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [formError, formErrorSeq]);
   // A vaquita creation whose result could not be confirmed (timeout or unclear failure): the key
   // is kept so "Revisar si se creó" — and any later tap on "Crear vaquita" — finds the same vaquita.
   const createKeyRef = useRef<string | null>(null);
@@ -1248,11 +1267,21 @@ export default function App({ signOut }: { signOut?: () => void }) {
           checks={checks}
           onRefresh={(id) => {
             bumpCheck(id);
+            // The status before this check: `accounts` here is the render before `load()` ran.
+            const wasActive = accounts.some((a) => a.id === id && a.codiStatus === 'ACTIVE');
             void run(async () => {
               const r = await client.mutations.peyAction({ action: 'refreshAccount', id });
               if (r.errors?.length) throw failed(r.errors);
               await load();
-            }, () => setNote('Ya revisamos la cuenta.'), 'account');
+            }, async () => {
+              // When the check finds the account active, say so: it is the moment the person can start charging.
+              let nowActive = wasActive;
+              if (!wasActive) {
+                const cur = await client.models.Account.get({ id }).catch(() => null);
+                nowActive = cur?.data?.codiStatus === 'ACTIVE';
+              }
+              setNote(nowActive && !wasActive ? 'Cuenta lista para cobrar. Ya puedes crear tu vaquita.' : 'Ya revisamos la cuenta.');
+            }, 'account');
           }}
         />
       </LeaveGuard>
