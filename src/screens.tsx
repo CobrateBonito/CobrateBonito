@@ -198,7 +198,7 @@ function Home({ accounts, people, charges, project, onView, signOut }: StageProp
     primary = <Choice primary mark="🏦" label="Agregar cuenta" hint="Ahí llega el dinero" onClick={() => onView({ id: 'add-account' })} />;
   } else if (!hasPeople) {
     primary = <Choice primary mark="👤" label="Agregar persona" hint="Nombre y WhatsApp" onClick={() => onView({ id: 'add-person' })} />;
-    extra = <Choice mark="🐮" label="Crear otra vaquita" hint="Con otro monto o otro grupo" onClick={() => onView({ id: 'new-project' })} />;
+    extra = <Choice mark="🐮" label="Crear otra vaquita" hint="Con otro monto u otro grupo" onClick={() => onView({ id: 'new-project' })} />;
   } else {
     primary = <Choice primary mark="💰" label="Cobrar" hint="Elegir a quién" onClick={() => onView({ id: 'who', page: 0 })} />;
   }
