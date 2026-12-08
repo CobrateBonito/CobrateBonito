@@ -154,13 +154,15 @@ export function DangerZone({ onSendCode, onWipe, onView }: StageProps) {
 /** Archive (hide, keep everything) or delete one project. Deleting asks for a typed word. */
 export function EndProject({ project, onArchive, onDeleteProject, onView }: StageProps) {
   const [asking, setAsking] = useState(false);
+  const [sure, setSure] = useState(false);
   const [word, setWord] = useState('');
   const [error, setError] = useState('');
   const name = project?.name || 'este proyecto';
   function remove(e: FormEvent) {
     e.preventDefault();
     if (word.trim().toUpperCase() !== WORD) { setError(`Escribe la palabra ${WORD} tal como aparece.`); return; }
-    onDeleteProject();
+    setError('');
+    setSure(true);
   }
   return (
     <section className="stack">
@@ -180,6 +182,17 @@ export function EndProject({ project, onArchive, onDeleteProject, onView }: Stag
           <Choice danger type="submit" label="Sí, borrar el proyecto" />
         </form>
       )}
+      {sure ? (
+        <div className="modal-back" role="presentation">
+          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="sure-title" aria-describedby="sure-text">
+            <img src="/sellos/endeudado.webp" alt="" width="160" height="160" />
+            <h2 id="sure-title">¿De veritas, de veritas?</h2>
+            <p id="sure-text">Este borrado no podrá deshacerse de ninguna manera.</p>
+            <Choice primary label="No, mejor no" onClick={() => setSure(false)} />
+            <Choice danger label="Sí, borrar todo" onClick={() => { setSure(false); onDeleteProject(); }} />
+          </div>
+        </div>
+      ) : null}
       <Choice label="Volver" onClick={() => onView({ id: 'more' })} />
     </section>
   );

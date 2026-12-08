@@ -189,7 +189,7 @@ export function LeaveGuard({ guard, children }: { guard: ReturnType<typeof useLe
           <Choice danger label="Salir sin guardar" onClick={guard.leave} />
         </section>
       ) : null}
-      <div hidden={guard.asking} onInput={guard.touch} onChange={guard.touch}>{children}</div>
+      <div hidden={guard.asking} onInput={(e) => { if (!(e.target as HTMLElement).closest('[data-noguard]')) guard.touch(); }} onChange={(e) => { if (!(e.target as HTMLElement).closest('[data-noguard]')) guard.touch(); }}>{children}</div>
     </>
   );
 }

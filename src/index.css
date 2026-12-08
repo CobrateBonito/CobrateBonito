@@ -283,3 +283,10 @@ input::placeholder { color: #6E6A75; opacity: 1; font-weight: 500; }
 [data-amplify-authenticator] .amplify-tabs__item { flex: 1; border: var(--border-w); border-radius: var(--r-pill); background: var(--white); color: var(--ink); font-weight: 800; }
 [data-amplify-authenticator] .amplify-tabs__item[data-state='active'] { background: var(--yellow); color: var(--ink); border: var(--border-w); }
 [data-amplify-authenticator] .amplify-button--link { color: var(--ink); font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; }
+
+/* Last-chance warning on top of the screen (deleting a project). */
+.modal-back { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: var(--space-4); background: rgba(23, 23, 23, 0.6); overflow-y: auto; }
+.modal { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: var(--space-3); align-items: stretch; text-align: center; padding: var(--space-5, 20px); background: var(--surface); border: var(--border-w); border-radius: var(--r-card); box-shadow: var(--shadow-hard); }
+.modal img { align-self: center; width: 160px; height: 160px; object-fit: contain; }
+.modal h2 { margin: 0; font-family: var(--font-title); font-size: 1.25rem; }
+.modal p { margin: 0; font-weight: 700; }
