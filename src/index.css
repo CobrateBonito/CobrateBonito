@@ -268,9 +268,10 @@ input::placeholder { color: #6E6A75; opacity: 1; font-weight: 500; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* Login: the show/hide password button in the same hard-edged style as the rest. */
-[data-amplify-authenticator] .amplify-field__show-password { min-width: 2.75rem; min-height: 2.75rem; border: var(--border-w); border-radius: var(--r-sm); background: var(--white); color: var(--ink); box-shadow: var(--shadow-hard-sm); }
-[data-amplify-authenticator] .amplify-field__show-password:active { transform: translate(3px, 3px); box-shadow: none; }
+/* Login: the eye is the end of the password field (one shape, same border, no shadow), not a loose button. */
+[data-amplify-authenticator] .amplify-field-group:has(.amplify-field__show-password) .amplify-input { border-radius: var(--r-sm) 0 0 var(--r-sm); }
+[data-amplify-authenticator] .amplify-field__show-password { align-self: stretch; min-width: 3rem; min-height: 2.75rem; border: var(--border-w); border-left: 0; border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--white); color: var(--ink); box-shadow: none; }
+[data-amplify-authenticator] .amplify-field__show-password:active { background: var(--yellow); }
 
 /* Icon set (3D stickers): the same box as the emoji they replace. */
 .ico-img { width: 2rem; height: 2rem; flex: none; object-fit: contain; }

@@ -47,6 +47,12 @@ I18n.putVocabulariesForLanguage('es', {
   // §5: the forced new-password screen is titled "Crea una contraseña nueva".
   // The standalone change-password route is not used anywhere in the app.
   'Change Password': 'Crea una contraseña nueva',
+  // The sign-in code screen says "TOTP" by default, a word few people know: say what to do instead.
+  'Confirm TOTP Code': 'Escribe el código de tu app de autenticación',
+  'Setup TOTP': 'Configura tu app de autenticación',
+  'Authenticator App (TOTP)': 'App de autenticación',
+  Code: 'Código de 6 números',
+  'Code *': 'Código de 6 números *',
 });
 
 // The password eye button reads its labels from hard-coded English defaults ("Password is hidden",
