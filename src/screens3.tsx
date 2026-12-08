@@ -6,7 +6,7 @@ import { CASH_ENABLED } from './features';
 import { money, monthName, pageOf, parseAmount, shiftMonth, thisMonth, ready, type Kind, type Per, CASH_ONLY } from './model';
 import { emblemOf } from './emblems';
 import { MAX_PLANS, cycleEnd, cycleStart, duePlans, type Plan } from './plans';
-import { Alert, Avatar, WhoLine, Choice, Field, IcoCash, IcoCheck, IcoPeople, IcoPhone, IcoQr, IcoClock, RevealNumbers, Status, Tel } from './ui';
+import { Alert, Avatar, WhoLine, Choice, Field, IcoAlert, IcoCash, IcoCheck, IcoPeople, IcoPhone, IcoQr, IcoClock, RevealNumbers, Status, Tel } from './ui';
 import { signupState } from './vaquita';
 import { signupLink, signupMessage, whatsappShareUrl } from './links';
 import {
@@ -162,6 +162,7 @@ export function RegQr({ project, busy, onView, onToggleOpen, onToggleNames, onRo
   const [img, setImg] = useState('');
   const [failed, setFailed] = useState(false);
   const [shared, setShared] = useState<{ ok: boolean; text: string } | null>(null);
+  const [asking, setAsking] = useState(false);
   const link = project ? signupLink(project.token) : '';
   // A vaquita whose list already closed (or is about to) cannot be reopened with this switch: the split is made.
   const listClosed = ['due', 'closed'].includes(signupState(project?.vaquita, Date.now()));
@@ -183,6 +184,19 @@ export function RegQr({ project, busy, onView, onToggleOpen, onToggleNames, onRo
     );
   }
   const message = signupMessage(project.name || '');
+
+  // Making a new code kills the one already shared: it asks first, like a new keychain code does.
+  if (asking) {
+    return (
+      <section className="stack">
+        <h1>¿Hacer un código nuevo?</h1>
+        <p className="lead">{project.name || 'Mi proyecto'}</p>
+        <Alert>El código QR y el enlace que ya compartiste dejarán de servir al momento. Quien los tenga no podrá apuntarse; tendrás que mandar el código nuevo.</Alert>
+        <Choice danger icon={<IcoAlert />} label={busy ? 'Un momento…' : 'Sí, hacer un código nuevo'} onClick={() => { setAsking(false); onRotateToken(); }} />
+        <Choice label="No, dejarlo como está" onClick={() => setAsking(false)} />
+      </section>
+    );
+  }
 
   // The same page the QR opens, to send by WhatsApp or any other way. Nothing leaves the phone by itself.
   const share = async () => {
@@ -220,7 +234,7 @@ ${link}`), '_blank', 'noopener')} />
       <Choice icon={<IcoQr />} label="Compartir o copiar el enlace" hint="Mensajes, correo u otra app" onClick={() => { void share(); }} />
       {listClosed ? null : <Choice icon={<IcoPhone />} label={project.open ? 'Cerrar inscripciones' : 'Abrir inscripciones'} hint={project.open ? 'Nadie más podrá inscribirse' : 'Cualquiera con el enlace podrá inscribirse'} onClick={onToggleOpen} />}
       <Choice icon={<IcoPeople />} label={project.showNames ? 'Ocultar los nombres' : 'Mostrar los nombres'} hint={project.showNames ? 'Quien abra el enlace ve quién ya se apuntó' : 'Quien abra el enlace solo ve cuántos se apuntaron'} onClick={onToggleNames} />
-      <Choice icon={<IcoQr />} label={busy ? busyLabel : 'Hacer un código nuevo'} hint="El código y el enlace anteriores dejan de servir" onClick={onRotateToken} />
+      <Choice icon={<IcoQr />} label={busy ? busyLabel : 'Hacer un código nuevo'} hint="El código y el enlace anteriores dejan de servir" onClick={() => setAsking(true)} />
     </section>
   );
 }

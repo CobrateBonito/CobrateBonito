@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { maskedAccount } from '../src/model.ts';
 import {
-  acceptJoin, buildVaquita, fullEquation, groupPageHtml, installments, parseVaquita, payLinkState, pesos, plannedTotal, progress, QR_EXPIRED_COPY, QR_TTL_MS,
-  remindAll, remindOne, schedule, scheduleLabel, splitTotal,
+  acceptJoin, buildOpenVaquita, buildVaquita, chargeRows, formReady, fullEquation, groupPageHtml, installments, parseVaquita, payLinkState, pesos, personInstallments, personShare, plannedTotal, progress, QR_EXPIRED_COPY, QR_TTL_MS,
+  remindAll, remindOne, schedule, scheduleLabel, splitTotal, type VaquitaFormInput,
 } from '../src/vaquita.ts';
 
 test('split: 1080 between 6 is 180, and the equation says so', () => {
@@ -93,7 +94,7 @@ test('a pay link dies at 7 days, and the QR inside it dies after 24 hours', () =
 });
 
 test('tanda: the total is split between people first, then between the payments', () => {
-  const built = buildVaquita({ name: 'Viaje', heads: 5, mode: 'TANDA', total: 2500, cadence: 'MONTHLY', periods: 4, start: '2026-12-10' });
+  const built = buildVaquita({ name: 'Viaje', heads: 5, mode: 'TANDA', total: 2500, cadence: 'MONTHLY', periods: 4, start: '2026-12-10' }, '2026-12-06');
   assert.equal(built.ok, true);
   if (!built.ok) return;
   const v = built.vaquita;
@@ -104,23 +105,30 @@ test('tanda: the total is split between people first, then between the payments'
 });
 
 test('tanda: the payments always add up to the share, down to the cent', () => {
-  const built = buildVaquita({ name: 'Cena', heads: 1, mode: 'TANDA', total: 100, cadence: 'WEEKLY', periods: 3, start: '2026-12-10' });
+  // Two people now: one person is below the 2–100 floor, so the share is $50, not $100.
+  const built = buildVaquita({ name: 'Cena', heads: 2, mode: 'TANDA', total: 100, cadence: 'WEEKLY', periods: 3, start: '2026-12-10' }, '2026-12-06');
   assert.equal(built.ok, true);
   if (!built.ok) return;
   const list = installments(built.vaquita);
-  assert.deepEqual(list, [33.33, 33.33, 33.34]);
-  assert.equal(Math.round(list.reduce((a, b) => a + b, 0) * 100) / 100, 100);
+  assert.deepEqual(list, [16.67, 16.67, 16.66]);
+  assert.equal(Math.round(list.reduce((a, b) => a + b, 0) * 100) / 100, 50);
 });
 
 test('a vaquita saved with the old amount is recalculated when it is read', () => {
   const saved = JSON.stringify({ name: 'Viaje', mode: 'TANDA', each: 500, heads: 5, total: 2500, cadence: 'MONTHLY', periods: 4, start: '2026-12-10' });
-  assert.equal(parseVaquita(saved)?.each, 125);
+  assert.equal(parseVaquita(saved, '2026-12-06')?.each, 125);
+});
+
+test('a stored tanda whose start already passed still reads back', () => {
+  // The past-date check is for creation only: a tanda that is already running must not vanish when it is read.
+  const saved = JSON.stringify({ name: 'Viaje', mode: 'TANDA', each: 500, heads: 5, total: 2500, cadence: 'MONTHLY', periods: 4, start: '2026-12-01' });
+  assert.equal(parseVaquita(saved, '2026-12-06')?.each, 125);
 });
 
 test('a once vaquita and a tanda without a total keep their amount', () => {
   const once = buildVaquita({ name: 'Pizzas', heads: 6, mode: 'ONCE', total: 1080 });
   assert.equal(once.ok && fullEquation(once.vaquita), '$1,080 ÷ 6 = $180');
-  const free = buildVaquita({ name: 'Tanda', heads: 4, mode: 'TANDA', each: 200, cadence: 'WEEKLY', periods: 3, start: '2026-12-10' });
+  const free = buildVaquita({ name: 'Tanda', heads: 4, mode: 'TANDA', each: 200, cadence: 'WEEKLY', periods: 3, start: '2026-12-10' }, '2026-12-06');
   assert.equal(free.ok && installments(free.vaquita).join(), '200,200,200');
 });
 
@@ -149,4 +157,99 @@ test('validation says what is wrong and the limits', () => {
   for (const heads of [0, 1.5, 100000]) assert.match(err({ ...base, heads, total: 100 }), /de 1 a 100/);
   assert.match(err({ ...base, heads: 4, each: 0 }), /mayor a \$0/);
   assert.equal(err({ ...base, heads: 4, total: 100 }), '');
+});
+
+const TODAY = '2026-12-06';
+const fixedForm = (over: Partial<VaquitaFormInput> = {}): VaquitaFormInput => ({
+  kind: 'fixed', name: 'Pizzas', total: '1080', each: '', byTotal: true, heads: '6',
+  mode: 'ONCE', cadence: 'MONTHLY', periods: '4', start: '2026-12-13', hours: '24', ...over,
+});
+
+test('formReady: the create button stays off until the form is complete', () => {
+  assert.equal(formReady({ ...fixedForm(), name: '' }, TODAY).ok, false);
+  assert.match(formReady({ ...fixedForm(), name: '' }, TODAY).missing.join(), /el nombre/);
+  assert.match(formReady({ ...fixedForm(), total: '' }, TODAY).missing.join(), /el total/);
+  assert.match(formReady({ ...fixedForm(), heads: '' }, TODAY).missing.join(), /el número de personas/);
+  assert.equal(formReady(fixedForm(), TODAY).ok, true);
+  // By quota instead of a total: the quota decides.
+  assert.equal(formReady(fixedForm({ byTotal: false, total: '', each: '180' }), TODAY).ok, true);
+  assert.equal(formReady(fixedForm({ byTotal: false, total: '', each: '' }), TODAY).ok, false);
+  // Open signup: no head count, but a total and a time limit.
+  assert.equal(formReady({ ...fixedForm(), kind: 'open', heads: '' }, TODAY).ok, true);
+  assert.equal(formReady({ ...fixedForm(), kind: 'open', total: '' }, TODAY).ok, false);
+});
+
+test('formReady: people stay between 2 and 100', () => {
+  for (const heads of ['1', '0', '101', '2.5', 'seis']) assert.equal(formReady(fixedForm({ heads }), TODAY).ok, false);
+  for (const heads of ['2', '6', '100']) assert.equal(formReady(fixedForm({ heads }), TODAY).ok, true);
+});
+
+test('formReady: amounts go through parseAmount — exponents and the $1,000,000 cap are not amounts', () => {
+  for (const total of ['1e3', '1000001', '1,000,001', '-5', '']) assert.equal(formReady(fixedForm({ total }), TODAY).ok, false);
+  for (const total of ['1080', '1,080', '$1,080', '1000000']) assert.equal(formReady(fixedForm({ total }), TODAY).ok, true);
+});
+
+test('formReady: a tanda start date in the past is not ready', () => {
+  const tanda = { mode: 'TANDA' as const, cadence: 'MONTHLY' as const, periods: '4', start: '2026-12-05' };
+  const past = formReady(fixedForm(tanda), TODAY);
+  assert.equal(past.ok, false);
+  assert.match(past.missing.join(), /fecha pasada/);
+  assert.equal(formReady(fixedForm({ ...tanda, start: '2026-12-06' }), TODAY).ok, true);
+  assert.equal(formReady(fixedForm({ ...tanda, start: '2026-12-13' }), TODAY).ok, true);
+});
+
+test('buildVaquita refuses a past tanda start and an amount over the cap, on both routes', () => {
+  const past = buildVaquita({ name: 'Cena', heads: 4, mode: 'TANDA', total: 100, cadence: 'WEEKLY', periods: 3, start: '2026-12-05' }, TODAY);
+  assert.equal(past.ok, false);
+  if (!past.ok) assert.match(past.error, /ya pasó/);
+  const big = buildVaquita({ name: 'Cena', heads: 4, mode: 'ONCE', total: 1_000_001 });
+  assert.equal(big.ok, false);
+  if (!big.ok) assert.match(big.error, /no puede pasar de \$1,000,000/);
+  const bigEach = buildVaquita({ name: 'Cena', heads: 4, mode: 'ONCE', each: 1_000_001 });
+  assert.equal(bigEach.ok, false);
+  const bigOpen = buildOpenVaquita({ name: 'Cena', total: 1_000_001, until: '2026-12-07T18:00:00Z', mode: 'ONCE' });
+  assert.equal(bigOpen.ok, false);
+  const pastOpen = buildOpenVaquita({ name: 'Cena', total: 100, until: '2026-12-07T18:00:00Z', mode: 'TANDA', cadence: 'WEEKLY', periods: 2, start: '2026-12-05' }, TODAY);
+  assert.equal(pastOpen.ok, false);
+});
+
+test('the last person carries the leftover cents, so the charges add up to the total', () => {
+  const built = buildVaquita({ name: 'Cena', heads: 3, mode: 'ONCE', total: 100 }, TODAY);
+  assert.ok(built.ok);
+  if (!built.ok) return;
+  const v = built.vaquita;
+  assert.equal(personShare(v, 0), 33.33);
+  assert.equal(personShare(v, 2), 33.34);
+  assert.equal(chargeRows(v, TODAY, 0)[0].amount, 33.33);
+  assert.equal(chargeRows(v, TODAY, 2)[0].amount, 33.34);
+  const all = [0, 1, 2].flatMap((i) => chargeRows(v, TODAY, i).map((r) => r.amount));
+  assert.equal(Math.round(all.reduce((a, b) => a + b, 0) * 100) / 100, 100);
+});
+
+test('the last person carries the leftover cents in a tanda too', () => {
+  const built = buildVaquita({ name: 'Cena', heads: 3, mode: 'TANDA', total: 100, cadence: 'WEEKLY', periods: 2, start: '2026-12-10' }, TODAY);
+  assert.ok(built.ok);
+  if (!built.ok) return;
+  const v = built.vaquita;
+  assert.deepEqual(personInstallments(v, 0), [16.67, 16.66]);
+  assert.deepEqual(personInstallments(v, 2), [16.67, 16.67]);
+  const all = [0, 1, 2].flatMap((i) => personInstallments(v, i));
+  assert.equal(Math.round(all.reduce((a, b) => a + b, 0) * 100) / 100, 100);
+});
+
+test('review: the card data adds up — name, total, people, share, mode and masked account', () => {
+  const built = buildVaquita({ name: 'Pizzas', heads: 3, mode: 'ONCE', total: 100 }, TODAY);
+  assert.ok(built.ok);
+  if (!built.ok) return;
+  const v = built.vaquita;
+  assert.equal(v.name, 'Pizzas');
+  assert.equal(v.total, 100);
+  assert.equal(v.heads, 3);
+  assert.equal(v.each, 33.33);
+  assert.equal(personShare(v, 2), 33.34);
+  assert.equal(v.mode, 'ONCE');
+  // What the card shows for the account: alias and last 4 digits only, never the whole CLABE.
+  const account = { id: 'a1', alias: 'Cuenta Pey de pruebas', legalName: 'Prueba', clabe: '012180000000002429', entity: 'PERSON' as const };
+  assert.equal(maskedAccount(account), 'Cuenta Pey de pruebas ••••2429');
+  assert.equal(maskedAccount(account).includes('01218000000000'), false);
 });

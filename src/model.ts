@@ -232,6 +232,11 @@ export function accountWords(a: Acc): { kind: Kind; text: string } {
   return { kind: 'due', text: 'Por confirmar' };
 }
 
+/** `Cuenta Pey de pruebas •••• 2429`: the alias with only the last 4 digits of the CLABE, never the whole number. */
+export function maskedAccount(a: Acc): string {
+  return `${a.alias} ••••${a.clabe.slice(-4)}`;
+}
+
 export function personWords(mine: Chg[]): { kind: Kind; text: string } {
   if (!mine.length) return { kind: 'due', text: 'Sin cobro este mes' };
   if (mine.every((c) => chargeKind(c) === 'paid')) return { kind: 'paid', text: 'Ya pagó' };

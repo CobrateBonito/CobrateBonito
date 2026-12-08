@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import type { StageProps } from './screens';
 import { money, monthName, shiftMonth, thisMonth } from './model';
-import { Alert, Choice, Field, IcoBank, IcoCash, IcoKey, IcoOut, IcoPeople, Status, Title } from './ui';
+import { Alert, Choice, Field, IcoBank, IcoCash, IcoKey, IcoPeople, SignOut, Status, Title } from './ui';
 import { canCharge } from './places';
 import { buildReport, reportCsv } from './report';
 
@@ -18,7 +18,7 @@ export function More({ project, projects, onView, onReset, signOut }: StageProps
       {projects.length > 1 || !project ? <Choice icon={<IcoPeople />} label="Cambiar de proyecto" hint="Otra vaquita o cobro" onClick={() => onReset({ id: 'projects' })} /> : <Choice icon={<IcoPeople />} label="Nuevo proyecto" hint="Otra vaquita o cobro" onClick={() => onView({ id: 'new-project' })} />}
       <Choice icon={<IcoKey />} label={project?.archived ? 'Reactivar o borrar el proyecto' : 'Archivar o borrar el proyecto'} hint="Ya no lo necesito" onClick={() => onView({ id: 'end-project' })} />
       <Choice icon={<IcoKey />} label="Seguridad" hint="Verificación en dos pasos (opcional)" onClick={() => onView({ id: 'security' })} />
-      {signOut ? <Choice icon={<IcoOut />} label="Salir" onClick={signOut} /> : null}
+      {signOut ? <SignOut signOut={signOut} /> : null}
       <p className="hint">Versión de la app: {__BUILD__}{__ENV__ ? ` · ${__ENV__}` : ''}</p>
       {/* The danger entry is deliberately plain and last, so it is not tapped by mistake. */}
       <Choice danger label="Zona de peligro" hint="Solo para quien configura la app" onClick={() => onView({ id: 'danger' })} />

@@ -14,6 +14,7 @@ import { legacyPlan, parsePlans, serializePlans, onlyPending } from './plans';
 import { isValidClabe } from './clabe';
 import { buildOpenVaquita, buildVaquita, MAX_HEADS, parseVaquita, pesos } from './vaquita';
 import { closeSignup, type CloseStore } from './closeSignup';
+import { checkProjectCreated, createProjectOnce, newCreateKey, type CreateCheck, type CreateOutcome, type CreateStore, type ProjectCreateInput } from './createProject';
 import { chargeKind, thisMonth, CASH_ONLY } from './model';
 import { feedback } from './feedback';
 import { Stage } from './screens';
@@ -28,6 +29,20 @@ import outputs from '../amplify_outputs.json';
 const shareUrl = (outputs as { custom?: { shareUrl?: string } }).custom?.shareUrl ?? '';
 
 const client = generateClient<Schema>();
+
+/** The backend calls behind a vaquita creation, behind the idempotency key (see createProject.ts). */
+const projectStore: CreateStore = {
+  create: async (input) => {
+    const r = await client.models.Project.create(input);
+    return { ok: !r.errors?.length && !!r.data?.id };
+  },
+  get: async (id) => {
+    const r = await client.models.Project.get({ id });
+    if (r.data) return 'found';
+    if (r.errors?.length) return 'unknown';
+    return 'not-found';
+  },
+};
 type Account = Schema['Account']['type'];
 type Person = Schema['Person']['type'];
 type Charge = Schema['Charge']['type'];
@@ -157,7 +172,14 @@ export default function App({ signOut }: { signOut?: () => void }) {
   const [view, setView] = useState<View>({ id: 'loading' });
   const [hist, setHist] = useState<View[]>([]);
   const [busy, setBusy] = useState(false);
+  // A ref, not just the state above: two taps in the same tick both still see `busy` as false,
+  // so the ref is what stops the second dispatch from running (see run()).
+  const busyRef = useRef(false);
   const [formError, setFormError] = useState('');
+  // A vaquita creation whose result could not be confirmed (timeout or unclear failure): the key
+  // is kept so "Revisar si se creó" — and any later tap on "Crear vaquita" — finds the same vaquita.
+  const createKeyRef = useRef<string | null>(null);
+  const [createPending, setCreatePending] = useState(false);
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);
   // Adding a person would change the amounts while payment codes are still valid: waiting for the organizer's decision.
@@ -348,8 +370,11 @@ export default function App({ signOut }: { signOut?: () => void }) {
   /** The error of a backend call, with the real reason when the backend gave one. */
   const failed = (errors?: readonly { message?: string }[] | null) => new Error(errors?.[0]?.message || 'backend');
 
-  async function run(task: () => Promise<void>, done?: () => void, topic: Topic = 'charge') {
-    if (busy) return;
+  async function run(task: () => Promise<void>, done?: () => void, topic: Topic = 'charge', onFail?: (e: Error) => void) {
+    // The ref decides: the state above is still false until the next render, so two taps in the
+    // same tick would both get through on the state alone.
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setFormError('');
     try {
@@ -359,12 +384,42 @@ export default function App({ signOut }: { signOut?: () => void }) {
       try { await Promise.race([task(), timeout]); } finally { clearTimeout(timer); }
       done?.();
     } catch (e) {
-      const again = () => { void run(task, done, topic); };
+      const err = e instanceof Error ? e : new Error(String(e));
+      const again = () => { void run(task, done, topic, onFail); };
       retryRef.current = again;
-      setProblem(explainProblem(e instanceof Error ? e.message : String(e), topic));
+      // A caller that handles its own failure (staying on its screen, with its data intact)
+      // gets the error instead of the generic error screen, which would unmount the screen.
+      if (onFail) { onFail(err); return; }
+      setProblem(explainProblem(err.message, topic));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
+  }
+
+  /** Checks whether the vaquita of the pending creation actually exists, and lands on it when it does. */
+  function checkCreate() {
+    const key = createKeyRef.current;
+    if (!key || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<CreateCheck>((_, no) => { timer = setTimeout(() => no(new Error('timeout')), 30_000); });
+    void Promise.race([checkProjectCreated(projectStore, key), timeout])
+      .then((found) => {
+        if (found === 'found') {
+          createKeyRef.current = null;
+          setCreatePending(false);
+          void load().catch(() => undefined).then(() => { setProjectId(key); land({ id: 'vaquita' }, 'Listo. Tu vaquita ya estaba creada.'); });
+        } else if (found === 'not-found') {
+          createKeyRef.current = null;
+          setCreatePending(false);
+          setFormError('No se creó la vaquita. Tus datos siguen aquí; inténtalo de nuevo cuando quieras.');
+        }
+        // 'unknown': it stays pending, and the card keeps offering to check.
+      })
+      .catch(() => { /* timeout: it stays pending */ })
+      .finally(() => { clearTimeout(timer); busyRef.current = false; setBusy(false); });
   }
 
   function openPerson(personId: string) {
@@ -880,21 +935,52 @@ export default function App({ signOut }: { signOut?: () => void }) {
             if (!built.ok) { setFormError(built.error); return; }
             const account = accounts.find((x) => x.codiStatus === 'ACTIVE')?.id ?? '';
             if (!account) { setFormError('Tu cuenta todavía no está activa en Pey. Revísala antes de crear la vaquita.'); return; }
+            // The key is the project's id, chosen here: a retry (or a second tap) with the same key
+            // checks first, so it never makes a second vaquita (see createProject.ts).
+            const key = createKeyRef.current ?? (createKeyRef.current = newCreateKey());
+            const projectInput: ProjectCreateInput = {
+              id: key,
+              name: built.vaquita.name,
+              capacity: input.signupHours ? MAX_HEADS : built.vaquita.heads,
+              holdDays: 5,
+              open: true,
+              token: newToken(),
+              vaquitaJson: JSON.stringify(built.vaquita),
+              accountId: account,
+            };
+            let outcome: CreateOutcome = 'failed';
             void run(async () => {
-              const r = await client.models.Project.create({
-                name: built.vaquita.name,
-                capacity: input.signupHours ? MAX_HEADS : built.vaquita.heads,
-                holdDays: 5,
-                open: true,
-                token: newToken(),
-                vaquitaJson: JSON.stringify(built.vaquita),
-                accountId: account,
-              });
-              if (r.errors?.length || !r.data?.id) throw new Error('project');
+              outcome = await createProjectOnce(projectStore, projectInput);
+              if (outcome !== 'created') throw new Error(`create:${outcome}`);
               await load();
-              setProjectId(r.data.id);
-            }, () => land({ id: 'vaquita' }, input.signupHours ? 'Listo. Manda el enlace o el QR para que se apunten.' : 'Listo. Ya puedes compartir el enlace.'));
+              setProjectId(key);
+            }, () => {
+              createKeyRef.current = null;
+              setCreatePending(false);
+              land({ id: 'vaquita' }, input.signupHours ? 'Listo. Manda el enlace o el QR para que se apunten.' : 'Listo. Ya puedes compartir el enlace.');
+            }, 'charge', (e) => {
+              // The failure stays on the review card, with the form intact: the generic error
+              // screen would unmount the form and lose what was typed.
+              if (outcome === 'created') {
+                // It was created, only the reload failed: go to it; the list refreshes by itself.
+                createKeyRef.current = null;
+                setCreatePending(false);
+                setProjectId(key);
+                land({ id: 'vaquita' }, 'Tu vaquita se creó. La lista se actualiza sola en un momento.');
+                return;
+              }
+              if (e.message === 'timeout' || outcome === 'pending') {
+                // It may have landed anyway: keep the key and ask the person to check before trying again.
+                setCreatePending(true);
+                return;
+              }
+              createKeyRef.current = null;
+              setCreatePending(false);
+              setFormError('No se creó la vaquita. Tus datos siguen aquí; inténtalo de nuevo cuando quieras.');
+            });
           }}
+          createPending={createPending}
+          onCheckCreate={checkCreate}
           onSelfPaid={(id, paid) => {
             void run(async () => {
               const cur = await client.models.Charge.get({ id });

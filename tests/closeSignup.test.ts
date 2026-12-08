@@ -51,6 +51,16 @@ test('closing splits the total between whoever signed up', () => {
   assert.equal(finishSignup(v, 0, T0)!.heads, 0);
 });
 
+test('closing a tanda whose first payment day already passed still splits it', () => {
+  // Built when the start was still ahead; closed after it passed.
+  const b = buildOpenVaquita({ name: 'Cena', total: 1000, until: '2026-12-06T17:00:00Z', mode: 'TANDA', cadence: 'WEEKLY', periods: 2, start: '2026-12-01' }, '2026-11-30');
+  assert.ok(b.ok);
+  if (!b.ok) return;
+  const done = finishSignup(b.vaquita, 2, T0)!;
+  assert.equal(done.heads, 2);
+  assert.equal(done.each, 250);
+});
+
 test('closeSignup waits for the time limit, then charges each person once', async () => {
   const v = open('2026-12-06T17:00:00Z');
   const project = { id: 'j1', accountId: 'a1', vaquitaJson: JSON.stringify(open('2026-12-07T17:00:00Z')) };
@@ -61,7 +71,8 @@ test('closeSignup waits for the time limit, then charges each person once', asyn
   const late = fakeStore(['Ana', 'Beto', 'Caro']);
   assert.equal(await closeSignup({ ...project, vaquitaJson: JSON.stringify(v) }, late.store, T0), 'closed');
   assert.equal(late.charges.length, 3);
-  assert.deepEqual(late.charges.map((c) => c.amount), [333.33, 333.33, 333.33]);
+  // The last one signed up carries the leftover cent, so the three charges add up to $1,000 exactly.
+  assert.deepEqual(late.charges.map((c) => c.amount), [333.33, 333.33, 333.34]);
   assert.equal(late.charges[0].dueOn, '2026-12-06');
   const saved = parseVaquita(late.saved())!;
   assert.equal(saved.heads, 3);
@@ -90,7 +101,8 @@ test('the organizer can close early, and an empty list just closes', async () =>
 });
 
 test('closing without an account to charge into fails instead of losing the list', async () => {
-  const s = fakeStore(['Ana']);
+  // Two members, so the close gets past the split (one member alone is below the 2–100 floor) and fails on the account.
+  const s = fakeStore(['Ana', 'Beto']);
   const v = open('2026-12-06T17:00:00Z');
   assert.equal(await closeSignup({ id: 'j1', accountId: null, vaquitaJson: JSON.stringify(v) }, s.store, T0), 'failed');
   assert.equal(s.saved(), '');

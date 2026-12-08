@@ -8,10 +8,11 @@ import { signupLink, whatsappShareUrl } from './links';
 import { personalLink } from './groupLink';
 import { Character } from './brand';
 import { Alert, Choice, Field, IcoBank, IcoClock, IcoPeople, Status, Title } from './ui';
-import { accountWords } from './model';
+import { accountWords, maskedAccount, parseAmount } from './model';
+import { Steps } from './pickers';
 import { MANUAL_CHECKS_BEFORE_NOTICE } from './accountCheck';
 import {
-  fullEquation, pesos, plannedTotal, progress, remindAll, remindOne, scheduleLabel, signupState, splitTotal, timeLeft, whenLabel, type Cadence, type VaquitaMode,
+  buildVaquita, formReady, fullEquation, pesos, personShare, plannedTotal, progress, remindAll, remindOne, scheduleLabel, signupState, splitTotal, timeLeft, todayMx, whenLabel, type Cadence, type VaquitaFormInput, type VaquitaMode,
 } from './vaquita';
 
 const HOURS: { v: number; label: string }[] = [
@@ -25,10 +26,15 @@ const inAWeek = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefresh, projects, accounts, checks }: StageProps) {
+/** The three steps of creating a vaquita: the account that receives the money, the details, and the people with the review. */
+const STEP_LABELS = ['Cuenta receptora', 'Detalles', 'Personas + revisión'];
+
+export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefresh, projects, accounts, checks, createPending, onCheckCreate }: StageProps) {
   // Which way to build it: open a signup (link + QR, closes at a time limit) or type the amount and the people.
   const [kind, setKind] = useState<'choose' | 'open' | 'fixed'>('choose');
   const [mode, setMode] = useState<VaquitaMode>('ONCE');
+  // Controlled, so the name survives a change of modality (it used to be read from the form on submit).
+  const [name, setName] = useState('');
   const [total, setTotal] = useState('');
   const [heads, setHeads] = useState('');
   const [byTotal, setByTotal] = useState(true);
@@ -37,37 +43,66 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
   const [cadence, setCadence] = useState<Cadence>('MONTHLY');
   const [periods, setPeriods] = useState('4');
   const [start, setStart] = useState(inAWeek);
+  // The review card, not the form: the data stays in the fields above, so "Editar" gives it back intact.
+  const [phase, setPhase] = useState<'details' | 'review'>('details');
+  const [showAccount, setShowAccount] = useState(false);
+  const today = todayMx(Date.now());
+  const activeAccount = accounts.find((a) => a.codiStatus === 'ACTIVE');
   const n = Number(heads);
-  const split = kind === 'fixed' && byTotal ? splitTotal(Number(total), n) : null;
+  const totalNum = parseAmount(total);
+  const eachNum = parseAmount(each);
   const pays = Number(periods);
+  const input: VaquitaFormInput = { kind: kind === 'choose' ? 'fixed' : kind, name, total, each, byTotal, heads, mode, cadence, periods, start, hours };
+  const ready = formReady(input, today);
+  const split = kind === 'fixed' && byTotal ? splitTotal(totalNum, n) : null;
   // The same words the public page and the board will show.
   const preview = split?.each
-    ? fullEquation({ name: 'x', mode, heads: n, total: Number(total), each: split.each, periods: mode === 'TANDA' && pays >= 2 ? pays : 1 })
+    ? fullEquation({ name: 'x', mode, heads: n, total: totalNum, each: split.each, periods: mode === 'TANDA' && pays >= 2 ? pays : 1 })
     : '';
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const name = String(new FormData(e.currentTarget as HTMLFormElement).get('name') || '');
+  // The same input the old submit sent, now built from the state so the review card can check it first.
+  const createInput = (): Parameters<typeof onCreateProject>[0] => {
     if (kind === 'open') {
-      onCreateProject({ name, heads: 0, mode, total: Number(total), signupHours: Number(hours), cadence, periods: pays, start });
-      return;
+      return { name: name.trim(), heads: 0, mode, total: totalNum, signupHours: Number(hours), cadence, periods: pays, start };
     }
-    onCreateProject({
-      name,
+    return {
+      name: name.trim(),
       heads: n,
       mode,
-      total: byTotal ? Number(total) : undefined,
-      each: byTotal ? undefined : Number(each),
+      total: byTotal ? totalNum : undefined,
+      each: byTotal ? undefined : eachNum,
       cadence,
       periods: pays,
       start,
-    });
+    };
   };
+  // The form only goes to the review card; only "Crear vaquita" there creates anything.
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!ready.ok || busy) return;
+    setPhase('review');
+  };
+  const create = () => {
+    if (activeAccount && !busy && !createPending) onCreateProject(createInput());
+  };
+  // A completed step goes back without losing what was typed: step 1 shows the receiving account here,
+  // step 2 goes back to the form.
+  const stepBack = (step: number) => {
+    if (step === 1) { if (phase === 'review') setPhase('details'); setShowAccount((v) => !v); return; }
+    if (step === 2) setPhase('details');
+  };
+  const accountBlock = activeAccount && showAccount ? (
+    <div className="stat">
+      <p><strong>Cuenta receptora:</strong> {maskedAccount(activeAccount)}</p>
+      <p className="hint">Ahí llegará el dinero de esta vaquita.</p>
+    </div>
+  ) : null;
 
   // 1. The account that receives the money has to exist and be active in Pey before anyone is asked to pay.
   if (!accounts.length) {
     return (
       <section className="stack">
+        <Steps n={1} total={3} labels={STEP_LABELS} />
         <Title kicker="Nueva vaquita">Antes, tu cuenta</Title>
         <p className="lead">Las vaquitas se cobran con CoDi. Agrega la cuenta donde quieres recibir el dinero; Pey la revisa y la activa.</p>
         <Choice primary icon={<IcoBank />} label="Agregar cuenta" hint="Nombre, CLABE y titular" onClick={() => onView({ id: 'add-account' })} />
@@ -79,6 +114,7 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
     const pending = accounts.find((a) => a.peyId) ?? accounts[0];
     return (
       <section className="stack">
+        <Steps n={1} total={3} labels={STEP_LABELS} />
         <Title kicker="Nueva vaquita">Tu cuenta aún no está lista</Title>
         <p className="lead">Pey la está revisando; casi siempre tarda unos minutos y esta pantalla se actualiza sola.</p>
         {pending.peyId && (checks[pending.id] ?? 0) >= MANUAL_CHECKS_BEFORE_NOTICE ? <Alert>A veces Pey tarda hasta 5 días hábiles en activarla. Seguimos revisando por ti.</Alert> : null}
@@ -100,8 +136,11 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
   if (kind === 'choose') {
     return (
       <section className="stack">
+        <Steps n={2} total={3} labels={STEP_LABELS} onStep={stepBack} />
+        {accountBlock}
         <Title kicker="Nueva vaquita">¿Cómo la armamos?</Title>
         <Choice primary mark="🔗" label="Que se apunten con un link" hint="Hago un QR y un enlace. El total se reparte entre quienes se apunten a tiempo." onClick={() => setKind('open')} />
+        <p className="hint">Si todavía no sabes quiénes participarán, elige la primera opción.</p>
         <Choice mark="✍️" label="Ya tengo los datos" hint="Escribo el monto y cuántas personas son." onClick={() => setKind('fixed')} />
         {projects.length ? <Choice label="Volver" onClick={() => onView({ id: 'projects' })} /> : null}
       </section>
@@ -124,21 +163,79 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
             </select>
           </Field>
           <Field label="Cuántos pagos"><input inputMode="numeric" value={periods} onChange={(ev) => setPeriods(ev.target.value)} /></Field>
-          <Field label="Primer día de pago"><input type="date" value={start} onChange={(ev) => setStart(ev.target.value)} /></Field>
+          <Field label="Primer día de pago"><input type="date" value={start} min={today} onChange={(ev) => setStart(ev.target.value)} /></Field>
         </>
       ) : null}
     </>
   );
   const back = <Choice label="Cambiar la forma de armarla" onClick={() => setKind('choose')} />;
 
+  // 3. The review card: what will be created, with the receiving account masked. Nothing is created
+  // until "Crear vaquita" is tapped; "Editar" goes back to the form with the data intact.
+  if (phase === 'review') {
+    const built = kind === 'fixed'
+      ? buildVaquita({ name: name.trim(), heads: n, mode, total: byTotal ? totalNum : undefined, each: byTotal ? undefined : eachNum, cadence, periods: pays, start }, today)
+      : null;
+    const v = built && built.ok ? built.vaquita : null;
+    const firstShare = v ? personShare(v, 0) : 0;
+    const lastShare = v ? personShare(v, v.heads - 1) : 0;
+    const cadenceLabel = cadence === 'WEEKLY' ? 'cada semana' : cadence === 'BIWEEKLY' ? 'cada dos semanas' : 'cada mes';
+    const hourLabel = HOURS.find((h) => String(h.v) === hours)?.label ?? '';
+    return (
+      <section className="stack">
+        <Steps n={3} total={3} labels={STEP_LABELS} onStep={stepBack} />
+        <Title kicker="Nueva vaquita">Revisa tu vaquita</Title>
+        <p className="lead">Esta información se usará para crear el cobro y compartir el enlace.</p>
+        {formError ? <Alert>{formError}</Alert> : null}
+        {kind === 'fixed' && !v ? (
+          <Alert>Algo cambió en los datos. Vuelve al formulario y revísalos.</Alert>
+        ) : (
+          <div className="stat" role="status">
+            <p><strong>Nombre:</strong> {name.trim()}</p>
+            {kind === 'open' ? (
+              <>
+                <p><strong>Total a repartir:</strong> {pesos(totalNum)}</p>
+                <p><strong>Tiempo para apuntarse:</strong> {hourLabel}</p>
+                <p><strong>Aportación por persona:</strong> Se reparte entre quienes se apunten.</p>
+              </>
+            ) : v ? (
+              <>
+                <p><strong>Total a juntar:</strong> {pesos(plannedTotal(v).total)}</p>
+                <p><strong>Personas:</strong> {v.heads}</p>
+                <p><strong>Aportación por persona:</strong> {mode === 'ONCE' ? pesos(v.each) : `${pesos(v.each)} en cada pago`}</p>
+              </>
+            ) : null}
+            <p><strong>Modalidad:</strong> {kind === 'open'
+              ? (mode === 'ONCE' ? 'Un pago' : `Tanda · ${pays} pagos, ${cadenceLabel}`)
+              : v ? (mode === 'ONCE' ? 'Un pago' : `Tanda · ${scheduleLabel(v)}`) : ''}</p>
+            <p><strong>Cuenta receptora:</strong> {activeAccount ? maskedAccount(activeAccount) : 'Sin cuenta activa'}</p>
+          </div>
+        )}
+        {v && lastShare !== firstShare ? <p className="hint">La última persona aporta {pesos(lastShare)} en total y las demás {pesos(firstShare)}, para que todo sume exacto.</p> : null}
+        {!activeAccount ? <Alert>No hay una cuenta activa para recibir el dinero, así que esta vaquita no se puede crear todavía.</Alert> : null}
+        {createPending ? (
+          <>
+            <Alert>No pudimos confirmar si la vaquita se creó. No se creó otra: revisa antes de intentarlo de nuevo.</Alert>
+            <Choice primary label={busy ? 'Un momento…' : 'Revisar si se creó'} onClick={() => onCheckCreate?.()} />
+          </>
+        ) : null}
+        <Choice primary label={busy ? 'Un momento…' : 'Crear vaquita'} disabled={!activeAccount || busy || (kind === 'fixed' && !v) || createPending} onClick={create} />
+        <Choice label="Editar" hint="Vuelve al formulario con los datos intactos" onClick={() => setPhase('details')} />
+        <Choice label="Cancelar" hint="Vuelve a elegir cómo armarla, sin borrar lo escrito" onClick={() => { setKind('choose'); setPhase('details'); }} />
+      </section>
+    );
+  }
+
   if (kind === 'open') {
     return (
       <section className="stack">
+        <Steps n={2} total={3} labels={STEP_LABELS} onStep={stepBack} />
+        {accountBlock}
         <Title kicker="Nueva vaquita">Se apuntan con un link</Title>
         <p className="lead">Pones el total y cuánto tiempo hay para apuntarse. Al terminar, el total se divide entre quienes se apuntaron y a cada quien le llega su cobro.</p>
         <form className="stack" onSubmit={submit}>
           {formError ? <Alert>{formError}</Alert> : null}
-          <Field label="Nombre"><input name="name" required placeholder="Ej.: Pizzas del viernes" autoComplete="off" /></Field>
+          <Field label="Nombre"><input value={name} onChange={(ev) => setName(ev.target.value)} required placeholder="Ej.: Pizzas del viernes" autoComplete="off" /></Field>
           <Field label="Total a repartir"><input inputMode="decimal" value={total} onChange={(ev) => setTotal(ev.target.value)} placeholder="Ej.: 1080" /></Field>
           <Field label="Tiempo para apuntarse">
             <select value={hours} onChange={(ev) => setHours(ev.target.value)}>
@@ -146,7 +243,8 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
             </select>
           </Field>
           {payments}
-          <Choice primary type="submit" label={busy ? 'Un momento…' : 'Abrir la inscripción'} />
+          {!ready.ok ? <p className="hint">Te falta: {ready.missing.join(', ')}.</p> : null}
+          <Choice primary type="submit" label={busy ? 'Un momento…' : 'Revisar la vaquita'} disabled={!ready.ok || busy} />
         </form>
         {back}
       </section>
@@ -155,10 +253,12 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
 
   return (
     <section className="stack">
+      <Steps n={2} total={3} labels={STEP_LABELS} onStep={stepBack} />
+      {accountBlock}
       <Title kicker="Nueva vaquita">Ya tengo los datos</Title>
       <form className="stack" onSubmit={submit}>
         {formError ? <Alert>{formError}</Alert> : null}
-        <Field label="Nombre"><input name="name" required placeholder="Ej.: Pizzas del viernes" autoComplete="off" /></Field>
+        <Field label="Nombre"><input value={name} onChange={(ev) => setName(ev.target.value)} required placeholder="Ej.: Pizzas del viernes" autoComplete="off" /></Field>
         <div className="dock-row">
           <button type="button" className={byTotal ? 'choice primary' : 'choice'} onClick={() => setByTotal(true)}>Dividir un total</button>
           <button type="button" className={byTotal ? 'choice' : 'choice primary'} onClick={() => setByTotal(false)}>Cuota por persona</button>
@@ -171,7 +271,8 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
         <Field label="Número de personas"><input inputMode="numeric" value={heads} onChange={(ev) => setHeads(ev.target.value)} placeholder="Ej.: 6" /></Field>
         {preview ? <p className="eq">{preview}</p> : null}
         {payments}
-        <Choice primary type="submit" label={busy ? 'Un momento…' : 'Crear la vaquita'} />
+        {!ready.ok ? <p className="hint">Te falta: {ready.missing.join(', ')}.</p> : null}
+        <Choice primary type="submit" label={busy ? 'Un momento…' : 'Revisar la vaquita'} disabled={!ready.ok || busy} />
       </form>
       {back}
     </section>
