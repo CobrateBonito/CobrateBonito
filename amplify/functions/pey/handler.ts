@@ -10,6 +10,35 @@ import { peyQrBody } from '../../../src/personalPay';
 const PEY = 'https://api.pey.mx';
 
 type Handler = Schema['peyAction']['functionHandler'];
+type Client = ReturnType<typeof generateClient<Schema>>;
+
+// Rate limits for Pey actions, per signed-in owner per hour. The key names the owner and the action, never the record,
+// so one person's flood cannot eat another person's budget. Thresholds are pending confirmation by the team
+// (see docs/RATE-LIMITS.md); they follow the scale of the limits that already exist (register: 6 POST/h/IP,
+// share push: 3/h per charge).
+const PEY_LIMITS: Record<string, number> = {
+  checkClabe: 20, // typed while filling the account form
+  registerAccount: 5, // registers the bank account in Pey; rare by design
+  refreshAccount: 10, // the manual "Consultar estado"; the scheduled job does the routine checks
+  requestCodi: 10, // sends a CoDi request to a phone
+  requestQr: 10, // mints a CoDi QR
+  checkCharge: 30, // asks Pey whether a charge was paid
+};
+
+/** End of the current hour window (UTC), as ISO: a counter stops counting then. */
+const windowEndIso = () => new Date(Math.floor(Date.now() / 3600000) * 3600000 + 3600000).toISOString();
+
+/** Counts one use in a stored counter (same RegAttempt pattern as register/share). Returns false once the limit is reached. */
+async function underLimit(client: Client, key: string, max: number): Promise<boolean> {
+  const prev = await client.models.RegAttempt.get({ key });
+  const expired = !!prev.data?.expiresAt && Date.parse(prev.data.expiresAt) <= Date.now();
+  const count = !prev.data || expired ? 0 : prev.data.count;
+  if (count >= max) return false;
+  const expiresAt = windowEndIso();
+  if (prev.data) await client.models.RegAttempt.update({ key, count: count + 1, expiresAt });
+  else await client.models.RegAttempt.create({ key, count: 1, expiresAt });
+  return true;
+}
 
 // A pasted key often carries a trailing space/newline or a "Bearer " prefix; clean it.
 const apiKey = () => (env.PEY_API_KEY ?? "").trim().replace(/^Bearer\s+/i, "");
@@ -51,6 +80,13 @@ export const handler: Handler = async (event) => {
   const { action, id } = event.arguments;
   const sub = (event.identity as { sub?: string } | null)?.sub;
   if (!sub) throw new Error('Not signed in');
+  // Limit first, so a flood never reaches Pey or the tables. The answer is generic on purpose: it says nothing
+  // about which limit, whose records, or how many attempts are left.
+  const hour = new Date().toISOString().slice(0, 13);
+  if (!(await underLimit(client, `pey:${sub}:${action}:${hour}`, PEY_LIMITS[action] ?? 10))) {
+    console.error('pey rate limited', action);
+    throw new Error('Demasiados intentos. Inténtalo más tarde.');
+  }
   const mine = (owner?: string | null) => !!owner && owner.startsWith(sub);
 
   // "Not found" only when the row is really not there or belongs to someone else. A read that FAILS says so,

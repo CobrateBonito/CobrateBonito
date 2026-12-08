@@ -86,6 +86,7 @@ const empty = new URLSearchParams(location.search).has('empty');
 function start(): View {
   switch (first) {
     case 'danger': return { id: 'danger' };
+    case 'links': return { id: 'links' };
     case 'end': return { id: 'end-project' };
     case 'security': return { id: 'security' };
     case 'projects': return { id: 'projects' };
@@ -212,6 +213,11 @@ function Demo() {
         onGroupLink={async () => 'https://demo.invalid/?t=demo-demo-demo-demo-demo-demo'}
         onToggleOpen={noop}
         onToggleNames={noop}
+        onListLinks={async () => [
+          { id: 'l1', kind: 'PAY', title: 'Elena Ruiz', description: 'Código para pagar $130.00', expiresAt: new Date(Date.now() + 86_400_000).toISOString(), createdAt: new Date().toISOString() },
+          { id: 'l2', kind: 'GROUP', title: 'Pizzas del viernes', description: 'Quién ya pagó y el enlace de cada quien.', expiresAt: new Date(Date.now() + 20 * 86_400_000).toISOString(), createdAt: new Date(Date.now() - 3_600_000).toISOString() },
+        ]}
+        onRevokeLink={async () => ''}
         onArchive={noop}
         onDeleteProject={noop}
         onSendCode={async () => ''}

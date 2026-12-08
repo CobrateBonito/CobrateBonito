@@ -14,6 +14,7 @@ import { legacyPlan, parsePlans, serializePlans, onlyPending } from './plans';
 import { isValidClabe } from './clabe';
 import { buildOpenVaquita, buildVaquita, MAX_HEADS, parseVaquita, pesos } from './vaquita';
 import { closeSignup, type CloseStore } from './closeSignup';
+import { useStepUp } from './StepUpDialog';
 import { checkProjectCreated, createProjectOnce, newCreateKey, type CreateCheck, type CreateOutcome, type CreateStore, type ProjectCreateInput } from './createProject';
 import { chargeKind, thisMonth, CASH_ONLY } from './model';
 import { feedback } from './feedback';
@@ -24,6 +25,7 @@ import { GROUP_DAYS, existingGroupLink } from './groupLink';
 import QRCode from 'qrcode';
 import { Alert, Choice, LeaveGuard, Shell, useLeaveGuard } from './ui';
 import { ProjectBar, ProjectMenu } from './ProjectBar';
+import type { LinkRow } from './linkList.ts';
 import outputs from '../amplify_outputs.json';
 
 const shareUrl = (outputs as { custom?: { shareUrl?: string } }).custom?.shareUrl ?? '';
@@ -182,6 +184,9 @@ export default function App({ signOut }: { signOut?: () => void }) {
   const [createPending, setCreatePending] = useState(false);
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);
+  // Step-up for sensitive actions (see stepUp.ts): a pending action is stored here and only runs
+  // after Cognito accepted a fresh code. Navigating away cancels it.
+  const { stepUpDialog, requestStepUp, cancelStepUp, stepUpPending } = useStepUp();
   // Adding a person would change the amounts while payment codes are still valid: waiting for the organizer's decision.
   const [warnAdd, setWarnAdd] = useState<{ input?: NewPerson; many?: NewPerson[]; count: number; until?: Date } | null>(null);
   const retryRef = useRef<(() => void) | null>(null);
@@ -285,6 +290,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
   }, [problem]);
 
   function go(next: View) {
+    cancelStepUp();
     setProblem(null);
     setFormError('');
     setNote('');
@@ -298,6 +304,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
   }
 
   function pickProject(id: string) {
+    cancelStepUp();
     setProjectId(id);
     setProblem(null);
     setFormError('');
@@ -307,6 +314,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
   }
 
   function back() {
+    cancelStepUp();
     if (menu) { setMenu(false); return; }
     if (guard.asking) { guard.stay(); return; }
     if (problem) { setProblem(null); return; }
@@ -360,6 +368,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
   });
 
   function land(next: View, message: string) {
+    cancelStepUp();
     setProblem(null);
     setFormError('');
     setNote(message);
@@ -395,6 +404,15 @@ export default function App({ signOut }: { signOut?: () => void }) {
       busyRef.current = false;
       setBusy(false);
     }
+  }
+
+  /**
+   * Runs a task behind the step-up (see stepUp.ts): the same arguments as run(), plus the short
+   * phrase the dialog shows ("eliminar la cuenta"). The task only runs after Cognito accepted a
+   * fresh code — or at once, when a step-up passed in the last ten minutes.
+   */
+  function runSensitive(label: string, task: () => Promise<void>, done?: () => void, topic: Topic = 'charge', onFail?: (e: Error) => void) {
+    requestStepUp(label, () => { void run(task, done, topic, onFail); });
   }
 
   /** Checks whether the vaquita of the pending creation actually exists, and lands on it when it does. */
@@ -667,6 +685,8 @@ export default function App({ signOut }: { signOut?: () => void }) {
         />
       ) : null}
       {/* The screen stays mounted under the menu, so nothing typed is lost by opening it. */}
+      {/* The step-up dialog asks for the code before a sensitive action runs; the screens below stay hidden meanwhile. */}
+      {stepUpDialog}
       {warnAdd ? (
         <section className="stack">
           <h1>Hay códigos de pago vigentes</h1>
@@ -675,7 +695,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
           <Choice primary label="Mejor esperar" hint={warnAdd.until ? `Los códigos caducan ${untilWords(warnAdd.until)}` : 'Hasta que caduquen los códigos'} onClick={() => setWarnAdd(null)} />
         </section>
       ) : null}
-      <div hidden={(menu && inProject) || !!warnAdd}>
+      <div hidden={(menu && inProject) || !!warnAdd || stepUpPending}>
       <LeaveGuard guard={guard}>
         <Stage
           view={view}
@@ -710,7 +730,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
             if (clabe.length !== 18) { setFormError('La CLABE debe tener 18 números.'); return; }
             if (!isValidClabe(clabe)) { setFormError('Revisa la CLABE: algún número no coincide. Cópiala otra vez de tu banco.'); return; }
             if (!input.alias.trim() || !input.legalName.trim()) { setFormError('Escribe el nombre corto y el nombre de quien es la cuenta.'); return; }
-            void run(async () => {
+            runSensitive('guardar la cuenta', async () => {
               const ok = await client.mutations.peyAction({ action: 'checkClabe', id: clabe });
               if (ok.errors?.length) throw failed(ok.errors);
               if (ok.data !== 'OK') throw new Error('Clabe not authorized');
@@ -888,6 +908,8 @@ export default function App({ signOut }: { signOut?: () => void }) {
               return 'No se pudo mandar el código. Intenta de nuevo en un momento.';
             }
           }}
+          // Borrar todo ya verifica un código fresco del correo por su cuenta (DangerZone):
+          // pedir el step-up aquí sería pedir el mismo código dos veces.
           onWipe={async (code) => {
             try {
               await confirmUserAttribute({ userAttributeKey: 'email', confirmationCode: code.trim() });
@@ -1038,7 +1060,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
               setNote('Esta cuenta tiene cobros esperando pago. Espera a que paguen y vuelve a intentarlo.');
               return;
             }
-            void run(async () => {
+            runSensitive('eliminar la cuenta', async () => {
               for (const j of projects.filter((x) => x.accountId === id)) {
                 const u = await client.models.Project.update({ id: j.id, accountId: null });
                 if (u.errors?.length) throw new Error('project');
@@ -1108,6 +1130,24 @@ export default function App({ signOut }: { signOut?: () => void }) {
               await load();
               setProjectId(null); setHist([]); setView({ id: 'projects' });
             }, () => setNote('Proyecto borrado, con sus personas y cobros.'));
+          }}
+          onListLinks={async () => {
+            // Only the columns the list shows: the pictures behind each link are large.
+            const rows = await listAll<LinkRow>((o) => client.models.Share.list({
+              ...o, selectionSet: ['id', 'kind', 'title', 'description', 'expiresAt', 'revokedAt', 'createdAt'],
+            }) as unknown as Promise<{ data: LinkRow[]; nextToken?: string | null; errors?: readonly { message: string }[] }>);
+            return rows;
+          }}
+          onRevokeLink={async (id) => {
+            try {
+              const r = await client.models.Share.update({ id, revokedAt: new Date().toISOString() });
+              if (r.errors?.length) return 'No se pudo cancelar el enlace. Inténtalo de nuevo.';
+              // A revoked group page must not be handed out again from the copy kept in memory.
+              groupLinks.current.clear();
+              return '';
+            } catch {
+              return 'No se pudo cancelar el enlace. Revisa tu conexión e inténtalo de nuevo.';
+            }
           }}
           onToggleNames={() => {
             if (!project) return;
