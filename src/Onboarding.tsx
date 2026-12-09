@@ -4,8 +4,6 @@ import { Choice, Status } from './ui';
 /**
  * Guía inicial (Punto 6a): lo que se puede hacer con la app y la elección de
  * experiencia (libre o guiada). También se vuelve a ver con el botón «?» (Punto 6b).
- *
- * Los textos de esta guía son un borrador: los escribe/aprueba Miss.
  */
 
 export type Experiencia = 'libre' | 'guiada';
