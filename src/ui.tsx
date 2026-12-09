@@ -69,6 +69,16 @@ export function VistaSwitch({ vista, onVista }: { vista: Vista; onVista: (next: 
   );
 }
 
+/** Mientras alguien configura con ayuda en la vista completa: un camino claro de regreso a la vista guiada. */
+export function AyudaBanner({ onFin }: { onFin: () => void }) {
+  return (
+    <section className="stack">
+      <p className="overline">Configurando con ayuda</p>
+      <Choice primary mark="✅" label="Ya terminamos" hint="Volver a la vista guiada" onClick={onFin} />
+    </section>
+  );
+}
+
 /** An emoji with a picture in the icon set shows the picture; a project icon passes its own picture. Hidden from screen readers. */
 export function Glyph({ g, img, className }: { g: string; img?: string; className?: string }) {
   const url = img ? iconUrl(img) : emojiIconUrl(g);

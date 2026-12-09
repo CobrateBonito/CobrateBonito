@@ -74,7 +74,7 @@ export function Guia({ paso, repaso, onPaso, onEmpezar, onVolver }: {
           {/* BORRADOR: texto pendiente de aprobación de Miss */}
           <li>Cobrar a quien te debe.</li>
           {/* BORRADOR: texto pendiente de aprobación de Miss */}
-          <li>Armar vaquitas entre amigos.</li>
+          <li>Armar una lista de cobros entre amigos.</li>
           {/* BORRADOR: texto pendiente de aprobación de Miss */}
           <li>Ver quién falta de pagar.</li>
           {/* BORRADOR: texto pendiente de aprobación de Miss */}

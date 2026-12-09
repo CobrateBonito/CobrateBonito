@@ -64,3 +64,9 @@ esta lista en un iPhone o Android real.
   `tests/vista.test.ts` y `tests/guion.test.ts`.
 - Conteo estático de tests (ver README del paquete).
 - Que no queden marcadores de conflicto y que el árbol esté limpio.
+
+## Configurar con ayuda
+
+Sin cuenta, proyecto o personas, la vista guiada no tiene cómo darlos de alta. Muestra «Configurar con ayuda»: abre el flujo completo directo en lo que falta, con un aviso fijo «Ya terminamos» que regresa a la vista guiada. La vista completa no se guarda durante la ayuda.
+
+Verificación manual: con una cuenta nueva y la guía en «Guiada», tocar «Configurar con ayuda», crear cuenta, proyecto y persona, y tocar «Ya terminamos». Debe quedar en el inicio de la vista guiada con «Cobrar» y «Ver quién falta».

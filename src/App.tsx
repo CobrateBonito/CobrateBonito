@@ -26,7 +26,7 @@ import { explainProblem, type Problem, type Topic } from './problems';
 import { shareLink, shortLinksWork } from './links';
 import { GROUP_DAYS, existingGroupLink } from './groupLink';
 import QRCode from 'qrcode';
-import { Alert, Choice, LeaveGuard, Shell, useLeaveGuard } from './ui';
+import { Alert, AyudaBanner, Choice, LeaveGuard, Shell, useLeaveGuard } from './ui';
 import { ProjectBar, ProjectMenu } from './ProjectBar';
 import type { LinkRow } from './linkList.ts';
 import outputs from '../amplify_outputs.json';
@@ -221,7 +221,11 @@ export default function App({ signOut }: { signOut?: () => void }) {
   const [vista, setVista] = useState<Vista>(() => loadVista());
   // El atributo en la raíz sigue al estado, para que el CSS lea la vista actual.
   useEffect(() => { applyVista(vista); }, [vista]);
+  // Configurar con ayuda: la vista completa se usa solo mientras alguien arma los cobros; no se guarda,
+  // así que al recargar se vuelve a la vista guiada elegida.
+  const [ayuda, setAyuda] = useState(false);
   function changeVista(next: Vista) {
+    setAyuda(false);
     setVista(next);
     saveVista(next);
     setNote(next === 'simplificada' ? 'Vista guiada activada.' : 'Vista completa activada.');
@@ -769,6 +773,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
         </section>
       ) : null}
       <div hidden={(menu && inProject) || !!warnAdd || stepUpPending}>
+      {ayuda && vista === 'completa' ? <AyudaBanner onFin={() => { setAyuda(false); setVista('simplificada'); setHist([]); setView({ id: 'home' }); setNote('Vista guiada activada.'); }} /> : null}
       <LeaveGuard guard={guard}>
         <Stage
           view={view}
@@ -784,6 +789,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
           problem={problem}
           vista={vista}
           onVista={changeVista}
+          onAyuda={(to) => { setAyuda(true); setVista('completa'); setHist([]); setView(to); }}
           onView={go}
           // Guide (Punto 6): changing steps replaces the view instead of stacking history,
           // so «Volver» in review goes back to the screen where «?» was tapped.

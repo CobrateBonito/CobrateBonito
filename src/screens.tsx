@@ -122,7 +122,15 @@ export type StageProps = {
   /** La vista actual (completa o simplificada) y el cambio desde el interruptor. */
   vista: Vista;
   onVista: (next: Vista) => void;
+  /** Vista guiada sin alta completa: pasa al flujo completo para que alguien de confianza configure los proyectos. */
+  onAyuda: (to: View) => void;
 };
+
+/** Qué falta armar, en el orden del flujo completo: cuenta, proyecto, personas. */
+function destinoAyuda(accounts: Acc[], project: StageProps['project'], hasAccount: boolean): View {
+  if (!project) return accounts.length ? { id: 'new-project' } : { id: 'add-account' };
+  return hasAccount ? { id: 'add-person' } : { id: 'add-account' };
+}
 
 const busyLabel = 'Un momento…';
 
@@ -212,7 +220,7 @@ export function Stage(p: StageProps) {
   return <NewCharge {...p} personId={v.personId} />;
 }
 
-function Home({ accounts, people, charges, project, onView, signOut, vista, onVista }: StageProps) {
+function Home({ accounts, people, charges, project, onView, signOut, vista, onVista, onAyuda }: StageProps) {
   // La presentación reducida se deriva de la vista; la lógica no cambia.
   const simple = vista === 'simplificada';
   const month = thisMonth();
@@ -251,7 +259,10 @@ function Home({ accounts, people, charges, project, onView, signOut, vista, onVi
         <p className="hint">Ver el reporte del mes</p>
       </button>
       {simple && !simpleHome ? (
-        <p className="lead" data-falta-alta>Todavía falta armar tu lista de cobros. Eso se hace en la vista completa: toca el interruptor de arriba y apaga la vista guiada.</p>
+        <>
+          <p className="lead" data-falta-alta>Todavía falta configurar tus cobros. Pide ayuda a alguien de confianza para hacerlo.</p>
+          <Choice primary mark="🤝" label="Configurar con ayuda" hint="Ahí se arma tu lista de cobros" onClick={() => onAyuda(destinoAyuda(accounts, project, hasAccount))} />
+        </>
       ) : simpleHome ? (
         <>
           <p className="lead">¿Qué quieres hacer?</p>
@@ -274,7 +285,7 @@ function Home({ accounts, people, charges, project, onView, signOut, vista, onVi
   );
 }
 
-function ProjectsView({ projects, totals, onPickProject, onView, signOut, vista, onVista }: StageProps) {
+function ProjectsView({ projects, totals, accounts, onPickProject, onView, signOut, vista, onVista, onAyuda }: StageProps) {
   const month = monthName(thisMonth()).toLowerCase();
   if (!projects.length) {
     return (
@@ -282,7 +293,8 @@ function ProjectsView({ projects, totals, onPickProject, onView, signOut, vista,
         <h1>Te damos la bienvenida</h1>
         {vista === 'simplificada' ? (
           <>
-            <p className="lead" data-falta-alta>Para armar tu primera lista de cobros, toca el interruptor de abajo y apaga la vista guiada.</p>
+            <p className="lead" data-falta-alta>Todavía falta configurar tus cobros. Pide ayuda a alguien de confianza para hacerlo.</p>
+            <Choice primary mark="🤝" label="Configurar con ayuda" hint="Ahí se arma tu lista de cobros" onClick={() => onAyuda(destinoAyuda(accounts, null, false))} />
             <VistaSwitch vista={vista} onVista={onVista} />
           </>
         ) : (

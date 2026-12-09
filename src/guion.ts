@@ -24,12 +24,12 @@ type Guion = string | ((el: Trozo) => string);
 
 export const GUION: Record<string, Guion> = {
   bienvenida: (el) => (el.querySelector('[data-falta-alta]')
-    ? 'Bienvenida. Para armar tu primera lista de cobros, toca el interruptor de abajo y apaga la vista guiada.'
+    ? 'Bienvenida. Todavía falta configurar tus cobros. Pide ayuda a alguien de confianza y toca Configurar con ayuda.'
     : 'Bienvenida. Para empezar, toca Crear nuevo proyecto.'),
   proyectos: 'Estos son tus proyectos. Toca el nombre del que quieres abrir.',
 
   inicio: (el) => el.querySelector('[data-falta-alta]')
-    ? 'Todavía falta armar tu lista de cobros. Eso se hace en la vista completa: toca el interruptor de arriba y apaga la vista guiada.'
+    ? 'Todavía falta configurar tus cobros. Pide ayuda a alguien de confianza y toca Configurar con ayuda.'
     : el.querySelector('.choice.attention')
     ? 'Hay un cobro que se pagó dos veces. Toca Revisar pago doble para verlo.'
     : 'Este es tu proyecto. Aquí ves cuánto llevas cobrado este mes. Para cobrar, toca el botón que dice Cobrar.',
