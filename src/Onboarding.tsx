@@ -6,7 +6,6 @@ import { Choice, Status } from './ui';
  * experiencia (libre o guiada). También se vuelve a ver con el botón «?» (Punto 6b).
  *
  * Los textos de esta guía son un borrador: los escribe/aprueba Miss.
- * Cada texto lleva el comentario `// BORRADOR: texto pendiente de aprobación de Miss`.
  */
 
 export type Experiencia = 'libre' | 'guiada';
@@ -68,22 +67,15 @@ export function Guia({ paso, repaso, onPaso, onEmpezar, onVolver }: {
   if (p === 0) {
     return (
       <section className="stack">
-        {/* BORRADOR: texto pendiente de aprobación de Miss */}
         <h1>Qué puedes hacer con esta app</h1>
         <ul>
-          {/* BORRADOR: texto pendiente de aprobación de Miss */}
           <li>Cobrar a quien te debe.</li>
-          {/* BORRADOR: texto pendiente de aprobación de Miss */}
           <li>Armar una lista de cobros entre amigos.</li>
-          {/* BORRADOR: texto pendiente de aprobación de Miss */}
           <li>Ver quién falta de pagar.</li>
-          {/* BORRADOR: texto pendiente de aprobación de Miss */}
           <li>Mandar comprobantes por WhatsApp.</li>
         </ul>
-        {/* BORRADOR: texto pendiente de aprobación de Miss */}
         <Choice primary label="Siguiente" onClick={() => ir(1)} />
         {repaso ? (
-          /* BORRADOR: texto pendiente de aprobación de Miss */
           <Choice label="Volver" onClick={onVolver} />
         ) : null}
       </section>
@@ -93,23 +85,16 @@ export function Guia({ paso, repaso, onPaso, onEmpezar, onVolver }: {
   if (p === 1) {
     return (
       <section className="stack">
-        {/* BORRADOR: texto pendiente de aprobación de Miss */}
         <h1>Elige tu experiencia</h1>
-        {/* BORRADOR: texto pendiente de aprobación de Miss */}
         <p className="lead">Hay dos formas de usar la app. Elige la que te guste más.</p>
-        {/* BORRADOR: texto pendiente de aprobación de Miss */}
         <Choice primary={exp === 'libre'} label="Libre" hint="Ves todo y vas a tu ritmo." onClick={() => setExp('libre')} />
-        {/* BORRADOR: texto pendiente de aprobación de Miss */}
         <Choice primary={exp === 'guiada'} label="Guiada" hint="Letra grande, un paso a la vez, y la app te explica cada pantalla con voz." onClick={() => setExp('guiada')} />
         {exp ? (
           <Status kind="paid">
-            {/* BORRADOR: texto pendiente de aprobación de Miss */}
             {exp === 'guiada' ? 'Elegiste la guiada.' : 'Elegiste la libre.'}
           </Status>
         ) : null}
-        {/* BORRADOR: texto pendiente de aprobación de Miss */}
         <Choice primary label="Siguiente" disabled={!exp} onClick={() => ir(2)} />
-        {/* BORRADOR: texto pendiente de aprobación de Miss */}
         <Choice label="Atrás" onClick={() => ir(0)} />
       </section>
     );
@@ -118,20 +103,14 @@ export function Guia({ paso, repaso, onPaso, onEmpezar, onVolver }: {
   // Paso 2: confirmación.
   return (
     <section className="stack">
-      {/* BORRADOR: texto pendiente de aprobación de Miss */}
       <h1>Listo</h1>
-      {/* BORRADOR: texto pendiente de aprobación de Miss */}
       <p className="lead">{exp === 'guiada' ? 'Listo. Elegiste la experiencia guiada.' : 'Listo. Elegiste la experiencia libre.'}</p>
-      {/* BORRADOR: texto pendiente de aprobación de Miss */}
       <p className="lead">Si quieres cambiarla, toca el botón ? de arriba.</p>
       {repaso ? (
-        /* BORRADOR: texto pendiente de aprobación de Miss */
         <Choice primary label="Volver" onClick={() => { if (exp) guardarEleccion(exp, true); onVolver(); }} />
       ) : (
-        /* BORRADOR: texto pendiente de aprobación de Miss */
         <Choice primary label="Empezar" disabled={!exp} onClick={() => { if (exp) guardarEleccion(exp, false); onEmpezar(); }} />
       )}
-      {/* BORRADOR: texto pendiente de aprobación de Miss */}
       <Choice label="Atrás" onClick={() => ir(1)} />
     </section>
   );

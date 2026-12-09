@@ -35,10 +35,8 @@ export const GUION: Record<string, Guion> = {
     : 'Este es tu proyecto. Aquí ves cuánto llevas cobrado este mes. Para cobrar, toca el botón que dice Cobrar.',
 
   quien: 'Elige a quién le vas a cobrar. Toca un nombre. Arriba están quienes todavía deben.',
-  // BORRADOR: clave nueva de Cóbrate Bonito; texto pendiente de aprobación de Miss.
   cobros: (el) => `Estos son los cobros de ${nombre(el)}. Toca el que quieres cobrar.`,
   cobrar: (el) => `${nombre(el)} va a pagar${monto(el) ? ` ${monto(el)}` : ''}. Para el código, toca ${el.querySelector('[data-guiada]') ? 'Mostrar código QR' : 'Código QR'}. Si ya te dio el dinero, toca ${el.querySelector('[data-guiada]') ? 'Ya me pagó en efectivo' : 'Efectivo'}.`,
-  // BORRADOR: clave nueva de Cóbrate Bonito; texto pendiente de aprobación de Miss.
   'cobrar-efectivo': (el) => `¿Ya te dio ${nombre(el)} el dinero en la mano? Si sí, toca Sí, ya lo recibí. Si no, toca No, regresar.`,
   esperando: (el) => `Estamos esperando a que ${nombre(el)} pague. Cuando pague, aquí se marca solo. Si quieres saber ya, toca Revisar si ya pagó.`,
   pagado: (el) => `${nombre(el)} ya pagó. Si quieres avisarle, toca Enviar comprobante. Para cobrar a otra persona, toca Siguiente persona.`,
@@ -59,11 +57,8 @@ export const GUION: Record<string, Guion> = {
   'peligro-2': 'Para seguir, escribe la palabra BORRAR tal como se ve. Luego toca Mandar código.',
   'peligro-3': 'Te llegó un código al correo. Escríbelo y toca Borrar solo si de verdad quieres borrar. Si no, toca No borrar nada.',
 
-  // BORRADOR: texto pendiente de aprobación de Miss
   vaquita: 'Esta es tu vaquita: quién se apuntó y quién ya pagó. Para invitar a más gente, toca Mandar el enlace por WhatsApp.',
-  // BORRADOR: texto pendiente de aprobación de Miss
   grupo: 'Este código abre la lista de la vaquita. No es un código de pago. Para mandarlo al grupo, toca Pegar en el grupo.',
-  // BORRADOR: texto pendiente de aprobación de Miss
   'crear-proyecto': 'Arma tu vaquita: escribe el nombre, el total a repartir y cuántas personas son. Después toca Crear vaquita.',
 };
 
