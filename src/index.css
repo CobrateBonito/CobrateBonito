@@ -305,3 +305,30 @@ button.step { font: inherit; padding: 0; cursor: pointer; }
 .modal img { align-self: center; width: 160px; height: 160px; object-fit: contain; }
 .modal h2 { margin: 0; font-family: var(--font-title); font-size: 1.25rem; }
 .modal p { margin: 0; font-weight: 700; }
+
+/* Sprint 5, Punto 4: vista simplificada. Todo bajo html[data-vista="simplificada"];
+   ninguna regla existente se toca. Con la raíz al 125 % (20 px), 1rem = 20 px. */
+html[data-vista="simplificada"] { font-size: 125%; }
+html[data-vista="simplificada"] .st,
+html[data-vista="simplificada"] .hint,
+html[data-vista="simplificada"] .choice small,
+html[data-vista="simplificada"] .overline,
+html[data-vista="simplificada"] .field,
+html[data-vista="simplificada"] .tech,
+html[data-vista="simplificada"] .dock-btn,
+html[data-vista="simplificada"] .lead { font-size: 1rem; }
+html[data-vista="simplificada"] .avatar { width: 64px; height: 64px; }
+/* Contraste 7:1 o más: blanco sobre #2440B0 = 8.62:1; #8F1D16 sobre blanco = 8.92:1. */
+html[data-vista="simplificada"] .st-wait { background: #2440B0; color: #fff; }
+html[data-vista="simplificada"] .alert,
+html[data-vista="simplificada"] .choice.danger,
+html[data-vista="simplificada"] .st-bad { color: #8F1D16; }
+/* Sin animación de entrada en la vista simplificada. */
+html[data-vista="simplificada"] .panel .stack > * { animation: none; }
+
+/* Sprint 5, Punto 4 (sin el Sprint 4, Opción B): que el monto no se desborde a 320 px. */
+.amount { overflow-wrap: break-word; }
+
+/* Sprint 5, Puntos 6a/6b: el botón «?» de ayuda. 44 px en vista completa, 56 px en vista simplificada. */
+.help-btn { min-width: 44px; min-height: 44px; }
+html[data-vista="simplificada"] .help-btn { min-width: 56px; min-height: 56px; }

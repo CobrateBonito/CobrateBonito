@@ -243,6 +243,12 @@ function Demo() {
         onRetry={noop}
         onDismiss={noop}
         problem={first === 'problem' ? explainProblem('Pey 500: INTERNAL_SERVER_ERROR: Error creating CoDi push notification') : null}
+        vista="completa"
+        onVista={noop}
+        onAyuda={noop}
+        onGuiaPaso={noop}
+        onGuiaEmpezar={noop}
+        onGuiaVolver={noop}
       />
       </LeaveGuard>
       </div>

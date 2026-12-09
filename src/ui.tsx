@@ -7,6 +7,9 @@ import { emblemOf } from './emblems';
 import { EmblemMark } from './EmblemMark';
 import { fmtTel } from './payers';
 import { hideNumbers, maskTel, showNumbers, useNumbersShown } from './reveal';
+import type { Vista } from './vista';
+import { getA11y, speak, stopSpeak, unlockSpeak, updateA11y, useA11y } from './a11y';
+import { guionActual } from './guion';
 
 export function Icon({ children }: { children: ReactNode }) {
   return (
@@ -39,12 +42,41 @@ export const IcoHome = () => <Icon><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v
 export const IcoBack = () => <Icon><path d="M15 5l-7 7 7 7" /></Icon>;
 export const IcoOut = () => <Icon><path d="M10 5H6v14h4M10 12h9M16 8l4 4-4 4" /></Icon>;
 export const IcoEye = () => <Icon><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="2.5" /></Icon>;
+export const IcoListen = () => <Icon><path d="M4 10v4h3l4 3V7L7 10z" /><path d="M15 9.2a3.6 3.6 0 010 5.6M17.4 7a6.5 6.5 0 010 10" /></Icon>;
 
 const KIND_ICON = { paid: IcoCheck, wait: IcoClock, due: IcoRing, bad: IcoAlert };
 
 export function Status({ kind, children }: { kind: Kind; children: ReactNode }) {
   const Mark = KIND_ICON[kind];
   return <span className={`st st-${kind}`}><Mark /><span>{children}</span></span>;
+}
+
+/**
+ * El interruptor de la vista guiada (internamente «simplificada»): un botón con role="switch", así que
+ * funciona con teclado y anuncia su estado. El mismo componente y el mismo
+ * estado en el inicio del proyecto y en «Tus proyectos».
+ */
+export function VistaSwitch({ vista, onVista }: { vista: Vista; onVista: (next: Vista) => void }) {
+  const simple = vista === 'simplificada';
+  return (
+    <button type="button" className="choice" role="switch" aria-checked={simple} onClick={() => onVista(simple ? 'completa' : 'simplificada')}>
+      <IcoEye />
+      <span className="choice-text">
+        <span className="choice-label">Vista guiada · {simple ? 'Activada' : 'Apagada'}</span>
+        <small>Letra y botones grandes, un paso a la vez. Para adultos mayores o si prefieres menos opciones.</small>
+      </span>
+    </button>
+  );
+}
+
+/** Mientras alguien configura con ayuda en la vista completa: un camino claro de regreso a la vista guiada. */
+export function AyudaBanner({ onFin }: { onFin: () => void }) {
+  return (
+    <section className="stack">
+      <p className="overline">Configurando con ayuda</p>
+      <Choice primary mark="✅" label="Ya terminamos" hint="Volver a la vista guiada" onClick={onFin} />
+    </section>
+  );
 }
 
 /** An emoji with a picture in the icon set shows the picture; a project icon passes its own picture. Hidden from screen readers. */
@@ -175,19 +207,57 @@ export function SignOut({ signOut }: { signOut: () => void }) {
   return <Choice icon={<IcoOut />} label="Salir" onClick={() => setAsking(true)} />;
 }
 
-export function Shell({ canBack, onBack, onHome, onCharge, note, bar, children }: {
+export function Shell({ canBack, onBack, onHome, onCharge, onHelp, note, bar, children }: {
   canBack: boolean; onBack: () => void;
   /** Shortcuts of the bottom bar; absent = that button is not shown on this screen. */
   onHome?: () => void; onCharge?: () => void;
+  /** Help: opens the guide again. In the header (not the dock) so it is always visible: the dock is conditional. */
+  onHelp?: () => void;
   note?: string;
   /** Inside a project: replaces the app's logo with the project's bar. */
   bar?: ReactNode;
   children: ReactNode;
 }) {
+  // Sprint 5 L4 (voz guía): "Escuchar" y "Activar voz" / "Apagar voz" viven en la cabecera,
+  // junto al botón "?" (otra línea). Reusan .dock-btn: no se toca index.css en este sprint.
+  const voiceOn = useA11y().voice;
+  // "Escuchar" repite la pantalla actual. No enciende la guía. La llamada a speak queda
+  // dentro del tap: iPhone lo exige.
+  const listen = () => { speak(guionActual()); };
+  const toggleVoice = () => {
+    if (voiceOn) {
+      updateA11y({ voice: false });
+      stopSpeak();
+      return;
+    }
+    updateA11y({ voice: true });
+    speak(guionActual()); // dentro del tap: iPhone solo arranca la voz desde un tap
+  };
+  useEffect(() => {
+    // Un tap con la guía encendida deja que iPhone siga hablando en la siguiente pantalla.
+    const unlock = () => { if (getA11y().voice) unlockSpeak(); };
+    document.addEventListener('pointerup', unlock);
+    return () => document.removeEventListener('pointerup', unlock);
+  }, []);
   return (
     <div className="app">
       <header className="top">
         {bar ?? <Wordmark />}
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: '0.5rem' }}>
+          <button type="button" className="dock-btn" style={{ flex: 'none' }} onClick={listen}>
+            <IcoListen />
+            <span>Escuchar</span>
+          </button>
+          <button type="button" className="dock-btn" style={{ flex: 'none' }} role="switch" aria-checked={voiceOn} onClick={toggleVoice}>
+            <IcoListen />
+            <span>{voiceOn ? 'Apagar voz' : 'Activar voz'}</span>
+          </button>
+          {onHelp ? (
+            <button type="button" className="help-btn" onClick={onHelp} aria-label="Ayuda: ver la guía">
+              ?
+            </button>
+          ) : null}
+        </div>
       </header>
       <main className="panel">
         {note ? <p className="note" role="status"><IcoCheck /><span>{note}</span></p> : null}

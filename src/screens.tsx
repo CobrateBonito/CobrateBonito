@@ -4,14 +4,15 @@ import {
   accountWords, chargeKind, chargeWords, money, monthName, pageOf, parseAmount, personWords, ready, thisMonth, CASH_ONLY,
   type Acc, type Chg, type Helper, type NewPerson, type Per, type Proj, type View,
 } from './model';
-import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoClock, IcoKey, IcoPeople, IcoPhone, IcoQr, Result, SignOut, Status, Title } from './ui';
+import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoClock, IcoKey, IcoPeople, IcoPhone, IcoQr, Result, SignOut, Status, Title, VistaSwitch } from './ui';
+import type { Vista } from './vista';
 import ReceiptView from './Receipt';
 import { helpersOf } from './payers';
 import { destinations, dateTimeLabel, folioOf, maskClabe, payCardSvg, payText, type Dest } from './comprobante';
 import { PictureSend } from './Receipt';
 import { Links as SentLinks } from './SentLinks';
 import type { LinkRow } from './linkList.ts';
-import { DangerZone, EndProject, More, ReportView } from './screens2';
+import { Access, DangerZone, EndProject, More, ReportView } from './screens2';
 import { Security } from './Security';
 import { PlacesHub, PlacesSettings, RegQr, SeatDetail, Seats } from './screens3';
 import { duePlans, type Plan } from './plans';
@@ -26,6 +27,7 @@ import { canCharge } from './places';
 import { CASH_ENABLED } from './features';
 import { GroupQr, JoinSelf, VaquitaBoard, VaquitaForm } from './vaquitaScreen';
 import { canEditCharge, chargeLock, conceptLocked, paidWithOldCode, untilWords } from './chargeEdit';
+import { Guia } from './Onboarding';
 
 export type StageProps = {
   view: View;
@@ -48,6 +50,12 @@ export type StageProps = {
   onKey: (personId: string, action: KeyAction) => void;
   /** A screen with its own steps asks the bar's "Atrás" to go back inside it first (returns true when it did). */
   onInterceptBack: (fn: (() => boolean) | null) => void;
+  /** Guía inicial (Punto 6): cambiar de paso sin apilar el historial, para que «Volver» regrese a donde se estaba. */
+  onGuiaPaso: (paso: number, repaso?: boolean) => void;
+  /** Guía inicial: «Empezar» tras elegir la experiencia (primer inicio). */
+  onGuiaEmpezar: () => void;
+  /** Guía inicial en repaso: «Volver» a la pantalla de antes. */
+  onGuiaVolver: () => void;
   /** Only for the demo harness (screenshots). */
   addPersonInitial?: AddPersonInitial;
   onAddAccount: (input: { alias: string; legalName: string; clabe: string; entity: 'PERSON' | 'BUSINESS' }) => void;
@@ -111,7 +119,18 @@ export type StageProps = {
   /** Closes the error screen and stays on the screen where it happened. */
   onDismiss: () => void;
   problem: Problem | null;
+  /** La vista actual (completa o simplificada) y el cambio desde el interruptor. */
+  vista: Vista;
+  onVista: (next: Vista) => void;
+  /** Vista guiada sin alta completa: pasa al flujo completo para que alguien de confianza configure los proyectos. */
+  onAyuda: (to: View) => void;
 };
+
+/** Qué falta armar, en el orden del flujo completo: cuenta, proyecto, personas. */
+function destinoAyuda(accounts: Acc[], project: StageProps['project'], hasAccount: boolean): View {
+  if (!project) return accounts.length ? { id: 'new-project' } : { id: 'add-account' };
+  return hasAccount ? { id: 'add-person' } : { id: 'add-account' };
+}
 
 const busyLabel = 'Un momento…';
 
@@ -159,6 +178,8 @@ export function Stage(p: StageProps) {
   if (v.id === 'vaquita') return <VaquitaBoard {...p} />;
   if (v.id === 'join-self') return <JoinSelf {...p} />;
   if (v.id === 'group') return <GroupQr {...p} />;
+  // La guía no necesita proyecto: un usuario nuevo no tiene ninguno todavía.
+  if (v.id === 'guia') return <Guia paso={v.paso} repaso={v.repaso} onPaso={p.onGuiaPaso} onEmpezar={p.onGuiaEmpezar} onVolver={p.onGuiaVolver} />;
   if (v.id === 'projects' || !p.project) return <ProjectsView {...p} />;
   if (v.id === 'home') return <Home {...p} />;
   if (v.id === 'who') return <Who {...p} page={v.page} />;
@@ -175,6 +196,7 @@ export function Stage(p: StageProps) {
   if (v.id === 'more') return <More {...p} />;
   if (v.id === 'help') return <HelpView onView={p.onView} />;
   if (v.id === 'privacy') return <PrivacyView />;
+  if (v.id === 'access') return <Access />;
   if (v.id === 'danger') return <DangerZone {...p} />;
   if (v.id === 'links') return <SentLinks {...p} />;
   if (v.id === 'end-project') return <EndProject {...p} />;
@@ -198,7 +220,9 @@ export function Stage(p: StageProps) {
   return <NewCharge {...p} personId={v.personId} />;
 }
 
-function Home({ accounts, people, charges, project, onView, signOut }: StageProps) {
+function Home({ accounts, people, charges, project, onView, signOut, vista, onVista, onAyuda }: StageProps) {
+  // La presentación reducida se deriva de la vista; la lógica no cambia.
+  const simple = vista === 'simplificada';
   const month = thisMonth();
   const collected = charges.filter((c) => c.month === month && c.status === 'PAID').reduce((n, c) => n + c.amount, 0);
   // A project that charges only in cash does not need a bank account.
@@ -217,53 +241,86 @@ function Home({ accounts, people, charges, project, onView, signOut }: StageProp
     primary = <Choice primary mark="💰" label="Cobrar" hint="Elegir a quién" onClick={() => onView({ id: 'who', page: 0 })} />;
   }
 
+  // Sprint 5 L2: el recorrido simplificado solo aplica con cuenta y personas;
+  // sin ellas se muestran los pasos de alta de hoy (en simplificada el guardián
+  // de App redirige esas vistas al inicio: para dar de alta hay que volver a
+  // la vista completa con el interruptor de arriba).
+  const simpleHome = simple && hasAccount && hasPeople;
+
   return (
-    <section className="stack">
+    <section className="stack" data-guion="inicio">
       {/* The name is already on the bar above; the heading stays for screen readers. */}
       <h1 className="sr-only">{project?.name || 'Mi proyecto'}</h1>
       <p className="overline">Este mes</p>
+      <VistaSwitch vista={vista} onVista={onVista} />
       <button type="button" className="stat" onClick={() => onView({ id: 'report', month })}>
         <p><strong>Cobrado en {monthName(month).toLowerCase()}:</strong></p>
         <p className="amount">{money(collected)}</p>
         <p className="hint">Ver el reporte del mes</p>
       </button>
-      {primary}
-      {extra}
-      {twice.length ? (
-        <Choice attention icon={<span className="ico-emoji" aria-hidden="true">⚠️</span>} label={`Revisar pago doble (${twice.length})`} hint="Un cobro se pagó dos veces" onClick={() => onView({ id: 'paid', chargeId: twice[0].id })} />
-      ) : null}
-      <Choice mark="🍕" label="La vaquita" hint="Quién pagó, el enlace y los recordatorios" onClick={() => onView({ id: 'vaquita' })} />
-      <Choice icon={<IcoBank />} label="Más opciones" hint="Personas, lugares, reporte y cuentas" onClick={() => onView({ id: 'more' })} />
+      {simple && !simpleHome ? (
+        <>
+          <p className="lead" data-falta-alta>Todavía falta configurar tus cobros. Pide ayuda a alguien de confianza para hacerlo.</p>
+          <Choice primary mark="🤝" label="Configurar con ayuda" hint="Ahí se arma tu lista de cobros" onClick={() => onAyuda(destinoAyuda(accounts, project, hasAccount))} />
+        </>
+      ) : simpleHome ? (
+        <>
+          <p className="lead">¿Qué quieres hacer?</p>
+          <Choice primary mark="💰" label="Cobrar" hint="Elegir a quién" onClick={() => onView({ id: 'who', page: 0 })} />
+          <Choice label="Ver quién falta" hint="Quién pagó y quién falta" onClick={() => onView({ id: 'report', month })} />
+        </>
+      ) : (
+        <>
+          {primary}
+          {extra}
+          {!simple && twice.length ? (
+            <Choice attention icon={<span className="ico-emoji" aria-hidden="true">⚠️</span>} label={`Revisar pago doble (${twice.length})`} hint="Un cobro se pagó dos veces" onClick={() => onView({ id: 'paid', chargeId: twice[0].id })} />
+          ) : null}
+          {!simple ? <Choice mark="🍕" label="La vaquita" hint="Quién pagó, el enlace y los recordatorios" onClick={() => onView({ id: 'vaquita' })} /> : null}
+          {!simple ? <Choice icon={<IcoBank />} label="Más opciones" hint="Personas, lugares, reporte y cuentas" onClick={() => onView({ id: 'more' })} /> : null}
+        </>
+      )}
       {signOut ? <SignOut signOut={signOut} /> : null}
     </section>
   );
 }
 
-function ProjectsView({ projects, totals, onPickProject, onView, signOut }: StageProps) {
+function ProjectsView({ projects, totals, accounts, onPickProject, onView, signOut, vista, onVista, onAyuda }: StageProps) {
   const month = monthName(thisMonth()).toLowerCase();
   if (!projects.length) {
     return (
-      <section className="stack">
+      <section className="stack" data-guion="bienvenida">
         <h1>Te damos la bienvenida</h1>
-        <p className="lead">Empieza creando tu primera vaquita o proyecto de cobro.</p>
-        <Choice primary icon={<IcoPeople />} label="Crear nuevo proyecto" onClick={() => onView({ id: 'new-project' })} />
+        {vista === 'simplificada' ? (
+          <>
+            <p className="lead" data-falta-alta>Todavía falta configurar tus cobros. Pide ayuda a alguien de confianza para hacerlo.</p>
+            <Choice primary mark="🤝" label="Configurar con ayuda" hint="Ahí se arma tu lista de cobros" onClick={() => onAyuda(destinoAyuda(accounts, null, false))} />
+            <VistaSwitch vista={vista} onVista={onVista} />
+          </>
+        ) : (
+          <>
+            <p className="lead">Empieza creando tu primera vaquita o proyecto de cobro.</p>
+            <Choice primary icon={<IcoPeople />} label="Crear nuevo proyecto" onClick={() => onView({ id: 'new-project' })} />
+          </>
+        )}
         {signOut ? <SignOut signOut={signOut} /> : null}
       </section>
     );
   }
   return (
-    <section className="stack">
+    <section className="stack" data-guion="proyectos">
       <h1>Tus proyectos</h1>
       <p className="lead">Elige a cuál entrar.</p>
+      <VistaSwitch vista={vista} onVista={onVista} />
       {projects.filter((x) => !x.archived).map((x) => (
         <Choice key={x.id} primary={projects.filter((y) => !y.archived).length === 1} icon={<Glyph g={projectIcon(x, projects).glyph} img={projectIcon(x, projects).img} />} label={x.name || 'Sin nombre'} hint={`Cobrado en ${month}: ${money(totals?.[x.id] ?? 0)}`} onClick={() => onPickProject(x.id)} />
       ))}
-      <Choice icon={<IcoCash />} label="Crear nuevo proyecto" hint="Otra vaquita o cobro" onClick={() => onView({ id: 'new-project' })} />
+      {vista === 'simplificada' ? null : <Choice icon={<IcoCash />} label="Crear nuevo proyecto" hint="Otra vaquita o cobro" onClick={() => onView({ id: 'new-project' })} />}
       {projects.some((x) => x.archived) ? <p className="overline">Archivados</p> : null}
       {projects.filter((x) => x.archived).map((x) => (
         <Choice key={x.id} icon={<Glyph g={projectIcon(x, projects).glyph} img={projectIcon(x, projects).img} />} label={x.name || 'Sin nombre'} hint="Archivado: entra para reactivarlo o borrarlo" onClick={() => onPickProject(x.id)} />
       ))}
-      <Choice icon={<IcoKey />} label="Seguridad" hint="Verificación en dos pasos (opcional)" onClick={() => onView({ id: 'security' })} />
+      {vista === 'simplificada' ? null : <Choice icon={<IcoKey />} label="Seguridad" hint="Verificación en dos pasos (opcional)" onClick={() => onView({ id: 'security' })} />}
       {signOut ? <SignOut signOut={signOut} /> : null}
     </section>
   );
@@ -273,7 +330,8 @@ function NewProject(p: StageProps) {
   return <VaquitaForm {...p} />;
 }
 
-function Who({ people, charges, busy, onOpenPerson, onView, page }: StageProps & { page: number }) {
+function Who({ people, charges, busy, onOpenPerson, onView, page, vista }: StageProps & { page: number }) {
+  const simple = vista === 'simplificada';
   const month = thisMonth();
   const ranked = people
     .filter(canCharge)
@@ -286,8 +344,8 @@ function Who({ people, charges, busy, onOpenPerson, onView, page }: StageProps &
     .sort((a, b) => a.urgency - b.urgency || a.person.name.localeCompare(b.person.name, 'es'));
   const slice = pageOf(ranked, page);
   return (
-    <section className="stack">
-      <Title kicker="Cobrar">¿Quién paga?</Title>
+    <section className="stack" data-guion="quien">
+      <Title kicker="Cobrar">{simple ? '¿A quién le cobras?' : '¿Quién paga?'}</Title>
       <p className="lead" role="status">{busy ? busyLabel : ranked.length ? 'Toca el nombre.' : 'Todavía nadie puede pagar.'}</p>
       {ranked.length ? null : (
         <p className="lead">{people.length ? 'Nadie en la lista puede pagar ahora. Revisa quién tiene lugar o agrega a alguien más.' : 'Agrega a la primera persona para empezar.'}</p>
@@ -302,12 +360,13 @@ function Who({ people, charges, busy, onOpenPerson, onView, page }: StageProps &
       {slice.more ? (
         <Choice label={slice.more.label} hint={slice.more.hint} onClick={() => onView({ id: 'who', page: slice.more!.page })} />
       ) : null}
-      <Choice icon={<IcoPeople />} label="Agregar persona" hint="Nombre y WhatsApp" onClick={() => onView({ id: 'add-person' })} />
+      {simple ? null : <Choice icon={<IcoPeople />} label="Agregar persona" hint="Nombre y WhatsApp" onClick={() => onView({ id: 'add-person' })} />}
     </section>
   );
 }
 
-function PersonCharges({ people, charges, accounts, project, onCreateCharge, onView, personId, page }: StageProps & { personId: string; page: number }) {
+function PersonCharges({ people, charges, accounts, project, onCreateCharge, onView, personId, page, vista }: StageProps & { personId: string; page: number }) {
+  const simple = vista === 'simplificada';
   const person = findPerson(people, personId);
   if (!person) return <Missing onHome={() => onView({ id: 'home' })} />;
   const month = thisMonth();
@@ -340,10 +399,11 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onV
         />
       ),
     })),
-    {
+    // Sprint 5 L2: en simplificada no hay cobro extraordinario (lleva a crear).
+    ...(simple ? [] : [{
       key: 'extra',
       node: <Choice icon={<IcoCash />} label="Cobro extraordinario" hint="Por ejemplo, una cooperación" onClick={() => onView({ id: 'new-charge', personId })} />,
-    },
+    }]),
     ...mine.filter((c) => chargeKind(c) === 'paid').map(chargeRow),
     // What this person paid in earlier months: the receipt can still be sent.
     ...charges
@@ -362,17 +422,18 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onV
   ];
   const slice = pageOf(rows, page);
   return (
-    <section className="stack">
+    <section className="stack" data-guion="cobros">
       <WhoLine name={person.name} person={person} />
       <Title kicker="Su cuenta">Sus cobros de {monthName(month).toLowerCase()}</Title>
       {slice.rows.map((row) => <div key={row.key}>{row.node}</div>)}
       {slice.more ? <Choice label={slice.more.label} hint={slice.more.hint} onClick={() => onView({ id: 'person', personId, page: slice.more!.page })} /> : null}
-      <Choice icon={<IcoPeople />} label="Sus datos" hint="Corregir su nombre, su WhatsApp o su otro número" onClick={() => onView({ id: 'person-data', personId })} />
+      {simple ? null : <Choice icon={<IcoPeople />} label="Sus datos" hint="Corregir su nombre, su WhatsApp o su otro número" onClick={() => onView({ id: 'person-data', personId })} />}
     </section>
   );
 }
 
-function ChargeStep({ charge, accounts, people, busy, onShowQr, onRequest, onView }: StageProps & { charge: Chg | undefined }) {
+function ChargeStep({ charge, accounts, people, busy, onShowQr, onRequest, onView, vista }: StageProps & { charge: Chg | undefined }) {
+  const simple = vista === 'simplificada';
   if (!charge) return <Missing onHome={() => onView({ id: 'home' })} />;
   const account = findAccount(accounts, charge.accountId);
   const canCell = ready(account);
@@ -381,7 +442,8 @@ function ChargeStep({ charge, accounts, people, busy, onShowQr, onRequest, onVie
   // With registered helpers the collector chooses who gets the request today; with none it goes to the person.
   const several = !!who && helpersOf(who).length > 0;
   return (
-    <section className="stack">
+    <section className="stack" data-guion="cobrar">
+      {simple ? <span hidden data-guiada /> : null}
       <WhoLine name={name} person={findPerson(people, charge.personId)} />
       <Title kicker="Cobrar">¿Cómo paga?</Title>
       <p className="amount">{money(charge.amount)}</p>
@@ -389,8 +451,8 @@ function ChargeStep({ charge, accounts, people, busy, onShowQr, onRequest, onVie
       {chargeKind(charge) === 'wait' ? <Status kind="wait">{chargeWords(charge)}</Status> : null}
       <CashHistory charge={charge} />
       {charge.accountId === CASH_ONLY ? <p className="lead">Solo efectivo.</p> : !canCell ? <Alert>Su cuenta aún no está lista.</Alert> : null}
-      {canCell ? <Choice primary icon={<IcoQr />} label={busy ? busyLabel : 'Código QR'} onClick={() => onShowQr(charge.id)} /> : null}
-      {canCell ? (
+      {canCell ? <Choice primary icon={<IcoQr />} label={busy ? busyLabel : simple ? 'Mostrar código QR' : 'Código QR'} onClick={() => onShowQr(charge.id)} /> : null}
+      {canCell && !simple ? (
         <Choice
           icon={<IcoPhone />}
           label={busy ? busyLabel : several ? 'Pedir el pago por CoDi' : 'Pedir el pago a su celular'}
@@ -398,8 +460,8 @@ function ChargeStep({ charge, accounts, people, busy, onShowQr, onRequest, onVie
           onClick={() => (several ? onView({ id: 'charge-to', chargeId: charge.id }) : onRequest(charge.id))}
         />
       ) : null}
-      {CASH_ENABLED ? <Choice primary={!canCell} mark={!canCell ? '💵' : undefined} icon={<IcoCash />} label="Efectivo" onClick={() => onView({ id: 'cash', chargeId: charge.id })} /> : null}
-      <Choice icon={<span className="ico-emoji" aria-hidden="true">⋯</span>} label="Otras opciones" onClick={() => onView({ id: 'charge-more', chargeId: charge.id })} />
+      {CASH_ENABLED ? <Choice primary={!canCell} mark={!canCell ? '💵' : undefined} icon={<IcoCash />} label={simple ? 'Ya me pagó en efectivo' : 'Efectivo'} onClick={() => onView({ id: 'cash', chargeId: charge.id })} /> : null}
+      {simple ? null : <Choice icon={<span className="ico-emoji" aria-hidden="true">⋯</span>} label="Otras opciones" onClick={() => onView({ id: 'charge-more', chargeId: charge.id })} />}
     </section>
   );
 }
@@ -480,40 +542,44 @@ function CashHistory({ charge }: { charge: Chg }) {
   return <p className="note" role="status"><IcoClock /><span>Efectivo quitado el {day}: {last.reason === 'MISTAKE' ? 'fue un error' : 'no pagó'}.{all.length > 1 ? ` (${all.length} veces)` : ''}</span></p>;
 }
 
-function CashStep({ charge, people, busy, onCash, onView }: StageProps & { charge: Chg | undefined }) {
+function CashStep({ charge, people, busy, onCash, onView, vista }: StageProps & { charge: Chg | undefined }) {
+  const simple = vista === 'simplificada';
   if (!charge) return <Missing onHome={() => onView({ id: 'home' })} />;
   return (
-    <section className="stack">
+    <section className="stack" data-guion="cobrar-efectivo">
       <WhoLine name={charge.personName} person={findPerson(people, charge.personId)} />
       <h1>¿Recibiste {money(charge.amount)}?</h1>
       <p className="lead">Cuéntalos antes de confirmar. Es de {charge.concept}.</p>
       {chargeLock(charge).kind === 'sent' ? <Alert>Hay un código enviado. Pide que no lo paguen.</Alert> : null}
       <Choice primary mark="✅" label={busy ? busyLabel : 'Sí, ya lo recibí'} onClick={() => onCash(charge.id)} />
+      {simple ? <Choice label="No, regresar" hint="Volver a ¿Cómo paga?" onClick={() => onView({ id: 'charge', chargeId: charge.id })} /> : null}
     </section>
   );
 }
 
-function WaitStep({ charge, people, busy, onCheck, onShowQr, onView }: StageProps & { charge: Chg | undefined }) {
+function WaitStep({ charge, people, busy, onCheck, onShowQr, onView, vista }: StageProps & { charge: Chg | undefined }) {
+  const simple = vista === 'simplificada';
   if (!charge) return <Missing onHome={() => onView({ id: 'home' })} />;
   const who = findPerson(people, charge.personId);
   const dests = destinations(who?.tel ?? charge.tel, who ? helpersOf(who) : [], who?.sendTo, 4);
   const askedTo = charge.pushTel ? dests.find((d) => d.tel === charge.pushTel)?.label : undefined;
   return (
-    <section className="stack">
+    <section className="stack" data-guion="esperando">
       <WhoLine name={charge.personName} person={findPerson(people, charge.personId)} />
       <h1>Esperando el pago</h1>
       <p className="amount">{money(charge.amount)}</p>
       <Status kind="wait">Esperando el pago</Status>
       <p className="lead">{askedTo ? `Se pidió a ${askedTo}. ` : ''}Cuando pague, aquí se marca solo. Si ya pagó y no cambia, revisa.</p>
       <Choice primary icon={<IcoClock />} label={busy ? busyLabel : 'Revisar si ya pagó'} hint="Le preguntamos a Pey" onClick={() => onCheck(charge.id)} />
-      {dests.length > 1 ? <Choice icon={<IcoPhone />} label="Pedirlo a otra persona" hint="Si no le llegó el aviso" onClick={() => onView({ id: 'charge-to', chargeId: charge.id })} /> : null}
+      {dests.length > 1 && !simple ? <Choice icon={<IcoPhone />} label="Pedirlo a otra persona" hint="Si no le llegó el aviso" onClick={() => onView({ id: 'charge-to', chargeId: charge.id })} /> : null}
       <Choice icon={<IcoQr />} label="Mostrar el código otra vez" hint="Hace uno nuevo" onClick={() => onShowQr(charge.id)} />
       {CASH_ENABLED ? <Choice icon={<IcoCash />} label="Ya lo recibí en efectivo" hint="Si no fue por celular" onClick={() => onView({ id: 'cash', chargeId: charge.id })} /> : null}
     </section>
   );
 }
 
-function PaidStep({ charge, people, busy, onUndoCash, onSettleExtra, onReset, onView }: StageProps & { charge: Chg | undefined }) {
+function PaidStep({ charge, people, busy, onUndoCash, onSettleExtra, onReset, onView, vista }: StageProps & { charge: Chg | undefined }) {
+  const simple = vista === 'simplificada';
   const [asking, setAsking] = useState(false);
   if (!charge) return <Missing onHome={() => onReset({ id: 'home' })} />;
   const twice = charge.extraAmount != null && !charge.extraSettledAt ? charge.extraAmount : null;
@@ -534,34 +600,37 @@ function PaidStep({ charge, people, busy, onUndoCash, onSettleExtra, onReset, on
     );
   }
   return (
-    <section className="stack">
+    <section className="stack" data-guion="pagado">
       <Result kind="paid" title="Ya pagó" text={`${name} pagó ${money(charge.amount)}. ${charge.concept}.`} />
       {old ? <Alert>Pagó con un código anterior. El cobro se había corregido a {money(old.shouldBe)}, pero se pagaron {money(old.paid)}. Revisa si hay que devolver o abonar la diferencia.</Alert> : null}
       {twice != null ? (
         <>
           <Alert>También pagó {money(twice)} por celular.</Alert>
-          <Choice label={busy ? busyLabel : 'Ya lo resolví'} hint="Devolví o aboné uno" onClick={() => onSettleExtra(charge.id)} />
+          {simple ? null : <Choice label={busy ? busyLabel : 'Ya lo resolví'} hint="Devolví o aboné uno" onClick={() => onSettleExtra(charge.id)} />}
         </>
       ) : null}
       <Status kind="paid">{chargeWords(charge)}</Status>
       <CashHistory charge={charge} />
       <Choice primary mark="💬" label="Enviar comprobante" hint="Por WhatsApp" onClick={() => onView({ id: 'receipt', chargeId: charge.id })} />
       <Choice icon={<IcoPeople />} label="Siguiente persona" onClick={() => onReset({ id: 'who', page: 0 })} />
-      {charge.via === 'CASH' ? <Choice icon={<IcoCash />} label="Deshacer el efectivo" hint="Si no te pagó" onClick={() => setAsking(true)} /> : null}
+      {charge.via === 'CASH' && !simple ? <Choice icon={<IcoCash />} label="Deshacer el efectivo" hint="Si no te pagó" onClick={() => setAsking(true)} /> : null}
     </section>
   );
 }
 
-function QrStep({ charge, people, img, busy, onCheck, onView }: StageProps & { charge: Chg | undefined; img: string }) {
+function QrStep({ charge, people, img, busy, onCheck, onView, vista }: StageProps & { charge: Chg | undefined; img: string }) {
+  const simple = vista === 'simplificada';
   if (!charge) return <Missing onHome={() => onView({ id: 'home' })} />;
   return (
-    <section className="stack">
+    <section className="stack" data-guion="codigo">
       <WhoLine name={charge.personName} person={findPerson(people, charge.personId)} />
       <p className="overline">Código para pagar</p>
       <h1 className="amount">{money(charge.amount)}</h1>
       <img className="shot qr" alt={`Código para que ${charge.personName} pague ${money(charge.amount)}`} src={`data:image/png;base64,${img}`} />
+      {simple ? <p className="lead">Que lo escanee con la app de su banco.</p> : null}
       <Choice primary mark="💬" label="Mandar por WhatsApp" onClick={() => onView({ id: 'send-qr', chargeId: charge.id, img })} />
-      {CASH_ENABLED ? <Choice icon={<IcoCash />} label="Efectivo" onClick={() => onView({ id: 'cash', chargeId: charge.id })} /> : null}
+      {CASH_ENABLED && !simple ? <Choice icon={<IcoCash />} label="Efectivo" onClick={() => onView({ id: 'cash', chargeId: charge.id })} /> : null}
+      {simple ? <p className="lead">Esperando el pago. Cuando pague, aquí se marca solo.</p> : null}
       <button type="button" className="link-btn" onClick={() => onCheck(charge.id)}>{busy ? busyLabel : 'Revisar si ya pagó'}</button>
     </section>
   );
