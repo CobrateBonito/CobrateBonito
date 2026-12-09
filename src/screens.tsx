@@ -431,6 +431,7 @@ function ChargeStep({ charge, accounts, people, busy, onShowQr, onRequest, onVie
   const several = !!who && helpersOf(who).length > 0;
   return (
     <section className="stack" data-guion="cobrar">
+      {simple ? <span hidden data-guiada /> : null}
       <WhoLine name={name} person={findPerson(people, charge.personId)} />
       <Title kicker="Cobrar">¿Cómo paga?</Title>
       <p className="amount">{money(charge.amount)}</p>

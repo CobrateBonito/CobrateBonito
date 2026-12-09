@@ -37,7 +37,7 @@ export const GUION: Record<string, Guion> = {
   quien: 'Elige a quién le vas a cobrar. Toca un nombre. Arriba están quienes todavía deben.',
   // BORRADOR: clave nueva de Cóbrate Bonito; texto pendiente de aprobación de Miss.
   cobros: (el) => `Estos son los cobros de ${nombre(el)}. Toca el que quieres cobrar.`,
-  cobrar: (el) => `${nombre(el)} va a pagar${monto(el) ? ` ${monto(el)}` : ''}. Para el código, toca Código QR. Si ya te dio el dinero, toca Efectivo.`,
+  cobrar: (el) => `${nombre(el)} va a pagar${monto(el) ? ` ${monto(el)}` : ''}. Para el código, toca ${el.querySelector('[data-guiada]') ? 'Mostrar código QR' : 'Código QR'}. Si ya te dio el dinero, toca ${el.querySelector('[data-guiada]') ? 'Ya me pagó en efectivo' : 'Efectivo'}.`,
   // BORRADOR: clave nueva de Cóbrate Bonito; texto pendiente de aprobación de Miss.
   'cobrar-efectivo': (el) => `¿Ya te dio ${nombre(el)} el dinero en la mano? Si sí, toca Sí, ya lo recibí. Si no, toca No, regresar.`,
   esperando: (el) => `Estamos esperando a que ${nombre(el)} pague. Cuando pague, aquí se marca solo. Si quieres saber ya, toca Revisar si ya pagó.`,
@@ -67,7 +67,7 @@ export const GUION: Record<string, Guion> = {
   'crear-proyecto': 'Arma tu vaquita: escribe el nombre, el total a repartir y cuántas personas son. Después toca Crear vaquita.',
 };
 
-const RESPALDO = 'Mira esta pantalla. El botón morado es el que sigue.';
+const RESPALDO = 'Mira esta pantalla. Toca el botón grande de abajo, o toca Escuchar para que te la lea otra vez.';
 
 function frase(id: string, el: Trozo): string {
   const g = GUION[id];
