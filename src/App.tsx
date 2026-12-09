@@ -18,7 +18,10 @@ import { useStepUp } from './StepUpDialog';
 import { checkProjectCreated, createProjectOnce, newCreateKey, type CreateCheck, type CreateOutcome, type CreateStore, type ProjectCreateInput } from './createProject';
 import { chargeKind, thisMonth, CASH_ONLY } from './model';
 import { feedback } from './feedback';
+import { getA11y, reloadA11y, speak } from './a11y';
+import { guionActual } from './guion';
 import { Stage } from './screens';
+import { applyVista, loadVista, saveVista, type Vista } from './vista';
 import { explainProblem, type Problem, type Topic } from './problems';
 import { shareLink, shortLinksWork } from './links';
 import { GROUP_DAYS, existingGroupLink } from './groupLink';
@@ -29,6 +32,18 @@ import type { LinkRow } from './linkList.ts';
 import outputs from '../amplify_outputs.json';
 
 const shareUrl = (outputs as { custom?: { shareUrl?: string } }).custom?.shareUrl ?? '';
+
+/** Sprint 5 L2, Punto 3: vistas que no existen en la vista simplificada.
+    Navegar a una redirige al inicio (ver `go`). `key-tap` (entrada por llavero
+    NFC), `guia` y `access` no se bloquean. */
+const HIDDEN_IN_SIMPLE: ReadonlySet<string> = new Set([
+  'more', 'danger', 'end-project', 'links', 'security', 'accounts', 'account',
+  'add-account', 'people', 'person-data', 'person-edit', 'charge-to',
+  'charge-more', 'charge-edit', 'new-charge', 'add-person', 'places', 'seats',
+  'seat', 'reg-qr', 'places-settings', 'keyring-hub', 'keyrings', 'keyring',
+  'keyring-help', 'keyring-write', 'vaquita', 'group', 'new-project',
+  'join-self',
+]);
 
 const client = generateClient<Schema>();
 
@@ -202,6 +217,15 @@ export default function App({ signOut }: { signOut?: () => void }) {
   const createKeyRef = useRef<string | null>(null);
   const [createPending, setCreatePending] = useState(false);
   const [note, setNote] = useState('');
+  // La vista (completa o simplificada): se lee de este navegador y se guarda al cambiar.
+  const [vista, setVista] = useState<Vista>(() => loadVista());
+  // El atributo en la raíz sigue al estado, para que el CSS lea la vista actual.
+  useEffect(() => { applyVista(vista); }, [vista]);
+  function changeVista(next: Vista) {
+    setVista(next);
+    saveVista(next);
+    setNote(next === 'simplificada' ? 'Vista guiada activada.' : 'Vista completa activada.');
+  }
   const [problem, setProblem] = useState<Problem | null>(null);
   // Step-up for sensitive actions (see stepUp.ts): a pending action is stored here and only runs
   // after Cognito accepted a fresh code. Navigating away cancels it.
@@ -249,7 +273,14 @@ export default function App({ signOut }: { signOut?: () => void }) {
   function openFirst(d: { people: Per[]; projects: Proj[] }) {
     const code = tapCode.current;
     tapCode.current = null;
-    if (!code) { setView((v) => (v.id === 'loading' ? firstView() : v)); return; }
+    // The keychain tap wins: the guide must never catch that entry.
+    if (!code) {
+      // First start only: a new user sees the guide instead of the project list.
+      let seen = false;
+      try { seen = localStorage.getItem('cb-bienvenida') === '1'; } catch { /* private mode */ }
+      setView((v) => (v.id === 'loading' ? (seen ? firstView() : { id: 'guia', paso: 0 }) : v));
+      return;
+    }
     // The code does not stay in the address bar (history, screenshots, a refresh that would reopen it).
     const clean = new URL(location.href);
     clean.searchParams.delete(KEY_PARAM);
@@ -304,6 +335,20 @@ export default function App({ signOut }: { signOut?: () => void }) {
     if (view.id === 'paid') feedback('ok');
   }, [view]);
 
+  // Sprint 5 L4 (voz guía): con la voz encendida, cada pantalla se explica sola al abrirse.
+  // Solo habla; el botón "Escuchar" (ui.tsx) es el que repite la pantalla sin encender la guía.
+  const lastSpoken = useRef('');
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      if (!getA11y().voice) return;
+      const text = guionActual();
+      if (!text || text === lastSpoken.current) return;
+      lastSpoken.current = text;
+      speak(text);
+    }, 180);
+    return () => window.clearTimeout(t);
+  }, [view]);
+
   useEffect(() => {
     if (problem) feedback('error');
   }, [problem]);
@@ -313,6 +358,14 @@ export default function App({ signOut }: { signOut?: () => void }) {
     setProblem(null);
     setFormError('');
     setNote('');
+    // Sprint 5 L2: en vista simplificada, una vista oculta redirige al inicio
+    // en vez de abrirse (sin esto, «Atrás» podría dejar a alguien en
+    // «Más opciones» o «Zona de peligro» estando en simplificada).
+    if (vista === 'simplificada' && HIDDEN_IN_SIMPLE.has(next.id)) {
+      setHist([]);
+      setView({ id: 'home' });
+      return;
+    }
     if (next.id === 'home') {
       setHist([]);
       setView({ id: 'home' });
@@ -685,6 +738,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
       onBack={back}
       onHome={project && view.id !== 'loading' && view.id !== 'projects' && (view.id !== 'home' || !!problem) ? () => guard.guard(() => go({ id: 'home' })) : undefined}
       onCharge={project && (accounts.length || project.plans.some((x) => x.accountId === CASH_ONLY)) && people.length && !['loading', 'projects', 'home', 'who'].includes(view.id) ? () => guard.guard(() => land({ id: 'who', page: 0 }, '')) : undefined}
+      onHelp={() => go({ id: 'guia', paso: 0, repaso: true })}
       note={note}
     >
       {menu && inProject ? (
@@ -728,7 +782,14 @@ export default function App({ signOut }: { signOut?: () => void }) {
           totals={totals}
           signOut={signOut}
           problem={problem}
+          vista={vista}
+          onVista={changeVista}
           onView={go}
+          // Guide (Punto 6): changing steps replaces the view instead of stacking history,
+          // so «Volver» in review goes back to the screen where «?» was tapped.
+          onGuiaPaso={(paso, repaso) => setView({ id: 'guia', paso, ...(repaso ? { repaso: true } : {}) })}
+          onGuiaEmpezar={() => { setHist([]); setVista(loadVista()); reloadA11y(); setView(firstView()); }}
+          onGuiaVolver={() => { setVista(loadVista()); reloadA11y(); goBack(); }}
           onReset={(next) => {
             setProblem(null);
             setFormError('');

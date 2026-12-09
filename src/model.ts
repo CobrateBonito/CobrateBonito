@@ -142,6 +142,7 @@ export type View =
   | { id: 'account'; accountId: string }
   | { id: 'add-account' }
   | { id: 'more'; page?: number }
+  | { id: 'access' }
   | { id: 'danger' }
   | { id: 'links' }
   | { id: 'end-project' }
@@ -163,6 +164,7 @@ export type View =
   | { id: 'key-tap'; kind: 'off' | 'unknown' | 'gone'; personId?: string }
   | { id: 'vaquita' }
   | { id: 'group' }
+  | { id: 'guia'; paso: number; repaso?: boolean }
   | { id: 'loading' };
 
 export type Kind = 'paid' | 'wait' | 'due' | 'bad';

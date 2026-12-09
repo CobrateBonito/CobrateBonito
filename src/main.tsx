@@ -10,7 +10,11 @@ import Inscripcion from './Inscripcion';
 import favicon from './assets/favicon.png';
 import { BrandMark } from './brand';
 import './index.css';
+// Sprint 5 L4 (voz guía): el módulo aplica data-contrast / data-text en la raíz al cargarse,
+// antes de renderizar, para que no parpadee la vista guardada.
+import './a11y';
 import { showEnvironment } from './entorno';
+import { applyVista, loadVista } from './vista';
 
 function AuthLogo() {
   return (
@@ -94,6 +98,9 @@ document.addEventListener('invalid', (e) => {
 }, true);
 document.addEventListener('input', (e) => { (e.target as HTMLInputElement).setCustomValidity?.(''); }, true);
 document.documentElement.lang = 'es-MX';
+// La vista guardada se pone en la raíz antes de renderizar, para no parpadear
+// con la completa al abrir con la simplificada guardada.
+applyVista(loadVista());
 document.title = 'Cóbrate bonito';
 const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
 if (icon) icon.href = favicon;
