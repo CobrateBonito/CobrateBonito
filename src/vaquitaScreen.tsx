@@ -410,7 +410,7 @@ export function VaquitaBoard(p: StageProps) {
             {people.some((x) => x.self) ? null : <Choice label="Sumarme a la vaquita" hint="Si tú también aportas" onClick={() => onView({ id: 'join-self' })} />}
             {sure ? (
               <div className="stack">
-                <Alert>{enrolled.length ? `Se dejará de aceptar gente y el total se dividirá entre las ${enrolled.length} personas que ya se apuntaron.` : 'Todavía nadie se apuntó. Si cierras ahora, la vaquita queda vacía.'}</Alert>
+                <Alert>{enrolled.length ? (enrolled.length === 1 ? 'Se dejará de aceptar gente y el total se cobrará a la única persona que ya se apuntó.' : `Se dejará de aceptar gente y el total se dividirá entre las ${enrolled.length} personas que ya se apuntaron.`) : 'Todavía nadie se apuntó. Si cierras ahora, la vaquita queda vacía.'}</Alert>
                 <Choice danger label={p.busy ? 'Un momento…' : 'Sí, cerrar y repartir'} onClick={() => { setSure(false); closeSignup(true); }} />
                 <Choice label="No, seguir esperando" onClick={() => setSure(false)} />
               </div>

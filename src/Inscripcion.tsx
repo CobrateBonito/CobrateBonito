@@ -11,6 +11,7 @@ import { money, type Helper } from './model';
 import { pesos } from './vaquita';
 import { digits, fmtTel, payProblem, type PayMode } from './payers';
 import { PayersFields, PictureStep, SendToChoice, Steps, usePayers, usePicture } from './pickers';
+import { PrivacyView } from './PrivacyView';
 import { Alert, Choice, Field, IcoCheck, IcoClock, IcoPeople, IcoPhone, IcoAlert, Shell, Title } from './ui';
 
 /** What the project charges, as the signup page receives it. */
@@ -33,6 +34,16 @@ function Costs({ plans }: { plans: PublicPlan[] }) {
   );
 }
 
+/** Para qué se usa el WhatsApp, junto al campo donde se pide. */
+function PhoneNote({ onPrivacy }: { onPrivacy: () => void }) {
+  return (
+    <p className="hint">
+      Solo lo usa quien organiza para recordarte tu pago y mandarte tus comprobantes por WhatsApp. No se cobra por ahí.{' '}
+      <button type="button" className="link-btn" onClick={onPrivacy}>Aviso de privacidad</button>
+    </p>
+  );
+}
+
 export default function Inscripcion({ token, registerUrl, initial }: {
   token: string;
   registerUrl: string;
@@ -47,6 +58,8 @@ export default function Inscripcion({ token, registerUrl, initial }: {
   const [accept, setAccept] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // El aviso de privacidad se abre aquí mismo: esta página no tiene cuenta ni menú, y lo escrito no se pierde.
+  const [showPrivacy, setShowPrivacy] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [detail, setDetail] = useState(''); // technical reason from the server, shown small so a failure can be diagnosed
 
@@ -184,6 +197,15 @@ export default function Inscripcion({ token, registerUrl, initial }: {
     );
   }
 
+  if (showPrivacy) {
+    return (
+      <Shell canBack onBack={() => setShowPrivacy(false)}>
+        <PrivacyView />
+        <Choice primary label="Volver a apuntarme" onClick={() => setShowPrivacy(false)} />
+      </Shell>
+    );
+  }
+
   if (info.vaquita) {
     const v = info.vaquita;
     const sendJoin = (e: FormEvent) => {
@@ -236,6 +258,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
           ) : <p className="hint">Ya no quedan personajes libres; te asignaremos uno.</p>}
           {picture.offered.length ? <Choice icon={<IcoClock />} label="Ver otros" onClick={() => { picture.setEmblem(''); picture.offer(info?.taken ?? []); }} /> : null}
           <Field label="Tu WhatsApp (10 números)"><input value={tel} onChange={(e) => setTel(e.target.value)} inputMode="numeric" autoComplete="tel" required /></Field>
+          <PhoneNote onPrivacy={() => setShowPrivacy(true)} />
           <label className="check">
             <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
             <span>{v.until ? 'Quiero apuntarme. Pagaré mi parte cuando cierre la lista y sepa cuánto me toca.' : `Acepto unirme y pagar ${pesos(v.each)}. ${v.schedule}.`}</span>
@@ -268,6 +291,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
           <form className="stack" onSubmit={next}>
             <h1>Tu WhatsApp</h1>
             <Field label="Tu WhatsApp (10 números)"><input value={tel} onChange={(e) => setTel(e.target.value)} inputMode="numeric" autoComplete="tel" required /></Field>
+            <PhoneNote onPrivacy={() => setShowPrivacy(true)} />
 
             {info.plans?.length ? <Costs plans={info.plans} /> : null}
 
