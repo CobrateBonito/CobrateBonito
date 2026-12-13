@@ -183,7 +183,7 @@ function Demo() {
   const [menu, setMenu] = useState(new URLSearchParams(location.search).has('menu'));
   const inProject = !empty && !['projects', 'new-project', 'key-tap'].includes(view.id);
   return (
-    <Shell bar={inProject ? <ProjectBar project={project} projects={projects} open={menu} onToggle={() => setMenu(!menu)} /> : undefined} canBack={view.id !== 'home'} onBack={() => (guard.asking ? guard.stay() : guard.guard(() => setView({ id: 'home' })))} onHome={view.id !== 'home' ? () => guard.guard(() => setView({ id: 'home' })) : undefined} onCharge={view.id !== 'home' && view.id !== 'who' ? () => guard.guard(() => setView({ id: 'who', page: 0 })) : undefined}>
+    <Shell onHelp={() => {}} bar={inProject ? <ProjectBar project={project} projects={projects} open={menu} onToggle={() => setMenu(!menu)} /> : undefined} canBack={view.id !== 'home'} onBack={() => (guard.asking ? guard.stay() : guard.guard(() => setView({ id: 'home' })))} onHome={view.id !== 'home' ? () => guard.guard(() => setView({ id: 'home' })) : undefined} onCharge={view.id !== 'home' && view.id !== 'who' ? () => guard.guard(() => setView({ id: 'who', page: 0 })) : undefined}>
       {menu ? <ProjectMenu project={project} projects={projects} onPick={() => setMenu(false)} onAll={() => { setMenu(false); setView({ id: 'projects' }); }} onIcon={() => setMenu(false)} /> : null}
       <div hidden={menu}>
       <LeaveGuard guard={guard}>

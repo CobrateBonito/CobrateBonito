@@ -263,6 +263,21 @@ button.step { font: inherit; padding: 0; cursor: pointer; }
   html:not([data-vista="simplificada"]) .top-btn:not(.help-btn) { width: auto; height: auto; padding: 0 var(--space-4); font-size: 0.95rem; }
   html:not([data-vista="simplificada"]) .top-btn:not(.help-btn) .top-btn-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; }
 }
+/* Phone, inside a project: two rows. Drawing, name and «?» above; «Mis vaquitas» and the voice buttons below. */
+@media (max-width: 39.99rem) {
+  .top:has(> .where) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .top > .where,
+  .top:has(> .where) > .top-actions { display: contents; }
+  .top .where-ico { grid-area: 1 / 1; }
+  .top .where-name { grid-area: 1 / 2 / 2 / 4; min-width: 0; }
+  .top .help-btn { grid-area: 1 / 4; justify-self: end; }
+  .top .where-switch { grid-area: 2 / 1 / 3 / 3; justify-self: start; margin: 0; }
+  .top-actions > .top-btn:nth-child(1) { grid-area: 2 / 3; }
+  .top-actions > .top-btn:nth-child(2) { grid-area: 2 / 4; }
+}
+@media (max-width: 22rem) {
+  .top .where-switch { padding: 0 var(--space-2); font-size: 0.9rem; }
+}
 .brandmark { height: 3rem; width: auto; flex: none; }
 .brandmark-lg { height: 9rem; width: auto; max-width: 80%; }
 .auth-brand { display: grid; justify-items: center; gap: var(--space-2); text-align: center; }
