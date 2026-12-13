@@ -244,11 +244,16 @@ export function Shell({ canBack, onBack, onHome, onCharge, onHelp, note, bar, ch
         {bar ?? <Wordmark />}
         <div className="top-actions">
           <button type="button" className="top-btn" onClick={listen} aria-label="Escuchar" title="Escuchar">
-            <span className="top-emoji" aria-hidden="true">🔁</span>
+            <svg className="top-emoji" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" fillRule="evenodd" d="M6.2 2.2h11.6a4 4 0 0 1 4 4v11.6a4 4 0 0 1-4 4H6.2a4 4 0 0 1-4-4V6.2a4 4 0 0 1 4-4zm.6 6.2h6.1l-1.7-1.7 1.3-1.3 3.6 3.6-3.6 3.6-1.3-1.3 1.7-1.7H6.8V8.4zm10.4 7.2h-6.1l1.7 1.7-1.3 1.3-3.6-3.6 3.6-3.6 1.3 1.3-1.7 1.7h6.1v1.2z" />
+            </svg>
             <span className="top-btn-label">Escuchar</span>
           </button>
           <button type="button" className={voiceOn ? 'top-btn is-on' : 'top-btn is-off'} role="switch" aria-checked={voiceOn} aria-label={voiceLabel} title={voiceLabel} onClick={toggleVoice}>
-            <span className="top-emoji" aria-hidden="true">🗣️</span>
+            <svg className="top-emoji" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M3.1 17.6c1.15-2.3 2.15-3.3 3.5-3.9-1.55-1-2.5-2.55-2.5-4.5C4.1 5.7 6.4 3.4 9.3 3.4c2.15 0 3.9 1.15 4.7 2.9.55.2 1.15.75 1.05 1.45-.1.65-.7 1.15-1.35 1.15.5.6.8 1.35.7 2.15-.2 1.35-1.35 2.35-2.7 2.55.95 1.15 1.9 2.7 1.55 4.4H8.5c.4-1.35 0-2.5-.75-3.3-1.5 1.15-3.4 1.5-4.65 1.9z" />
+              <path d="M16.7 8.7c1.05 1.25 1.05 3.3 0 4.6M18.7 6.9c1.85 2.1 1.85 6 0 8.3" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+            </svg>
             <span className="top-btn-label">{voiceLabel}</span>
           </button>
           {onHelp ? (

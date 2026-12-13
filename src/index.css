@@ -252,9 +252,9 @@ button.step { font: inherit; padding: 0; cursor: pointer; }
 .top > .where { width: auto; min-width: min(100%, 16rem); max-width: 100%; }
 .top .wordmark-name { min-width: 0; line-height: 1.15; }
 .top-actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); flex: none; }
-/* Icon buttons: 48px touch target on a light pill so the color emoji stays clear. The words stay for screen readers, tooltips, and wide headers. */
+/* Icon buttons: 48px touch target. Black glyphs, same weight as the «?», on a light pill. */
 .top-btn { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); box-sizing: border-box; width: 48px; height: 48px; min-width: 48px; min-height: 48px; padding: 0; border: var(--border-w); border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font-weight: 800; font-size: 26px; line-height: 1; }
-.top-emoji { font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', emoji, sans-serif; font-size: 26px; font-weight: 400; line-height: 1; }
+.top-emoji { width: 26px; height: 26px; flex: none; display: block; }
 .top-btn.is-off .top-emoji { opacity: 0.4; }
 .top-btn.is-on { background: var(--lime); }
 .top-btn-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
