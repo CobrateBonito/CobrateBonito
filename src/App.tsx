@@ -18,10 +18,10 @@ import { useStepUp } from './StepUpDialog';
 import { checkProjectCreated, createProjectOnce, newCreateKey, type CreateCheck, type CreateOutcome, type CreateStore, type ProjectCreateInput } from './createProject';
 import { chargeKind, thisMonth, CASH_ONLY } from './model';
 import { feedback } from './feedback';
-import { getA11y, reloadA11y, speak } from './a11y';
+import { getA11y, reloadA11y, speak, stopSpeak, updateA11y } from './a11y';
 import { guionActual } from './guion';
 import { Stage } from './screens';
-import { applyVista, loadVista, saveVista, type Vista } from './vista';
+import { applyVista, loadVista, saveVista, sirveEnGuiada, type Vista } from './vista';
 import { explainProblem, type Problem, type Topic } from './problems';
 import { shareLink, shortLinksWork } from './links';
 import { GROUP_DAYS, existingGroupLink } from './groupLink';
@@ -216,10 +216,18 @@ export default function App({ signOut }: { signOut?: () => void }) {
   // así que al recargar se vuelve a la vista guiada elegida.
   const [ayuda, setAyuda] = useState(false);
   function changeVista(next: Vista) {
-    setAyuda(false);
-    setVista(next);
-    saveVista(next);
-    setNote(next === 'simplificada' ? 'Vista guiada activada.' : 'Vista completa activada.');
+    const apply = () => {
+      setAyuda(false);
+      setVista(next);
+      saveVista(next);
+      // The voice buttons only exist in the guided view: leaving it must not leave the app talking.
+      if (next === 'completa') { updateA11y({ voice: false }); stopSpeak(); }
+      setNote(next === 'simplificada' ? 'Vista guiada activada.' : 'Vista completa activada.');
+    };
+    // The guided view has no setup screens: from one of them, go home (asking first if something was typed).
+    if (next === 'simplificada' && !sirveEnGuiada(view.id)) {
+      guard.guard(() => { apply(); setHist([]); setView(project ? { id: 'home' } : { id: 'projects' }); });
+    } else apply();
   }
   const [problem, setProblem] = useState<Problem | null>(null);
   // Step-up for sensitive actions (see stepUp.ts): a pending action is stored here and only runs
@@ -335,7 +343,8 @@ export default function App({ signOut }: { signOut?: () => void }) {
   const lastSpoken = useRef('');
   useEffect(() => {
     const t = window.setTimeout(() => {
-      if (!getA11y().voice) return;
+      // While someone helps to set up, the full view is shown and there are no voice buttons: stay quiet.
+      if (!getA11y().voice || ayuda) return;
       const text = guionActual();
       if (!text || text === lastSpoken.current) return;
       lastSpoken.current = text;
@@ -734,6 +743,8 @@ export default function App({ signOut }: { signOut?: () => void }) {
       onHome={project && view.id !== 'loading' && view.id !== 'projects' && (view.id !== 'home' || !!problem) ? () => guard.guard(() => go({ id: 'home' })) : undefined}
       onCharge={project && (accounts.length || project.plans.some((x) => x.accountId === CASH_ONLY)) && people.length && !['loading', 'projects', 'home', 'who'].includes(view.id) ? () => guard.guard(() => land({ id: 'who', page: 0 }, '')) : undefined}
       onHelp={() => go({ id: 'guia', paso: 0, repaso: true })}
+      vista={vista}
+      onVista={view.id === 'loading' || view.id === 'guia' ? undefined : changeVista}
       note={note}
     >
       {menu && inProject ? (
@@ -779,8 +790,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
           signOut={signOut}
           problem={problem}
           vista={vista}
-          onVista={changeVista}
-          onAyuda={(to) => { setAyuda(true); setVista('completa'); setHist([]); setView(to); }}
+          onAyuda={(to) => { stopSpeak(); setAyuda(true); setVista('completa'); setHist([]); setView(to); }}
           onView={go}
           // Guide (Punto 6): changing steps replaces the view instead of stacking history,
           // so «Volver» in review goes back to the screen where «?» was tapped.

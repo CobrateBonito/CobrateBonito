@@ -40,6 +40,14 @@ export function saveVista(vista: Vista, store: Store | null = defaultStore()): v
   }
 }
 
+// Las pantallas que la vista guiada sí recorre. Las demás son de configuración.
+const EN_GUIADA = new Set(['home', 'projects', 'who', 'person', 'charge', 'charge-more', 'cash', 'wait', 'qr', 'send-qr', 'paid', 'receipt', 'report']);
+
+/** Si al activar la vista guiada se puede seguir en esta pantalla. */
+export function sirveEnGuiada(viewId: string): boolean {
+  return EN_GUIADA.has(viewId);
+}
+
 /** Escribe la vista en la raíz del documento, para que el CSS la lea. */
 export function applyVista(vista: Vista): void {
   document.documentElement.setAttribute('data-vista', vista);

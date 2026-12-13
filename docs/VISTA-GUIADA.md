@@ -7,8 +7,8 @@ cambia ningún dato ni ninguna lógica de cobro**: solo cómo se ve.
 
 ## Cómo se cambia de vista
 
-- Interruptor «Vista guiada» en el inicio del proyecto y en «Tus
-  proyectos» (en «Tus proyectos» solo se ve con dos o más proyectos).
+- Interruptor «Vista guiada» en la cabecera de todas las pantallas (menos la guía
+  inicial). Si se activa desde una pantalla de configuración, lleva al inicio.
 - Al activarlo, la pantalla cambia sin recargar; al recargar o cerrar y abrir,
   sigue activado (se guarda en `cb-vista`).
 - La primera vez que se entra a la app aparece la **guía** (3 pasos): qué se
@@ -20,8 +20,9 @@ cambia ningún dato ni ninguna lógica de cobro**: solo cómo se ve.
 
 ## Voz y «Ver mejor»
 
-- Cabecera: **Escuchar** (lee la pantalla actual) y **Activar voz / Apagar
-  voz** (interruptor; en iPhone la voz arranca desde el tap).
+- Cabecera, **solo en la vista guiada**: **Escuchar** (lee la pantalla actual) y
+  **Activar voz / Apagar voz** (interruptor; en iPhone la voz arranca desde el
+  tap). Al volver a la vista completa la voz se apaga.
 - **Más → Ver mejor**: voz, letra grande, colores fuertes y sonido (4
   interruptores). Se guarda en `cb-a11y`.
 - La voz guía lee cada pantalla según su `data-guion`. Las pantallas del

@@ -1,5 +1,6 @@
 import type { KeyboardEvent as ReactKeyboardEvent, ReactElement, ReactNode } from 'react';
 import { Children, cloneElement, isValidElement, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Kind } from './model';
 import { Wordmark } from './brand';
 import { emojiIconUrl, iconUrl } from './iconos';
@@ -91,7 +92,7 @@ export function VistaSwitch({ vista, onVista }: { vista: Vista; onVista: (next: 
         <IcoEye />
         <span>Vista guiada</span>
       </button>
-      {open ? (
+      {open ? createPortal(
         // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions, jsx-a11y/no-noninteractive-element-interactions -- the backdrop only closes the dialog on a pointer tap; the keyboard closes it with Esc.
         <div className="modal-back" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }} onKeyDown={onDialogKey}>
           <div className="modal vista-dialog" ref={modalRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={textId}>
@@ -115,7 +116,8 @@ export function VistaSwitch({ vista, onVista }: { vista: Vista; onVista: (next: 
             <Choice label="Cancelar" onClick={() => setOpen(false)} />
             <Choice primary label="Aceptar" onClick={() => { setOpen(false); onVista(next); }} />
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </>
   );
@@ -259,18 +261,21 @@ export function SignOut({ signOut }: { signOut: () => void }) {
   return <Choice icon={<IcoOut />} label="Salir" onClick={() => setAsking(true)} />;
 }
 
-export function Shell({ canBack, onBack, onHome, onCharge, onHelp, note, bar, children }: {
+export function Shell({ canBack, onBack, onHome, onCharge, onHelp, vista, onVista, note, bar, children }: {
   canBack: boolean; onBack: () => void;
   /** Shortcuts of the bottom bar; absent = that button is not shown on this screen. */
   onHome?: () => void; onCharge?: () => void;
   /** Help: opens the guide again. In the header (not the dock) so it is always visible: the dock is conditional. */
   onHelp?: () => void;
+  /** The current view and how to change it: the switch goes in the header. The voice buttons exist only in the guided view. */
+  vista?: Vista;
+  onVista?: (next: Vista) => void;
   note?: string;
   /** Inside a project: replaces the app's logo with the project's bar. */
   bar?: ReactNode;
   children: ReactNode;
 }) {
-  // "Escuchar" y "Activar voz" / "Apagar voz" viven en la cabecera, junto al botón "?".
+  // "Escuchar" y "Activar voz" / "Apagar voz" viven en la cabecera, solo en la vista guiada.
   // En pantallas angostas son solo ícono (el texto sigue en aria-label y title) para no tapar el nombre.
   const voiceOn = useA11y().voice;
   const voiceLabel = voiceOn ? 'Apagar voz' : 'Activar voz';
@@ -306,7 +311,8 @@ export function Shell({ canBack, onBack, onHome, onCharge, onHelp, note, bar, ch
       <header className="top">
         {bar ?? <Wordmark />}
         <div className="top-actions">
-          <button type="button" className="top-btn" onClick={listen} aria-label="Escuchar" title="Escuchar">
+          {vista === 'simplificada' ? (<>
+          <button type="button" className="top-btn listen-btn" onClick={listen} aria-label="Escuchar" title="Escuchar">
             {/* Lucide rotate-ccw, MIT. Flaticon devolvió 403 sin sesión. */}
             <svg className="top-emoji" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
@@ -314,7 +320,7 @@ export function Shell({ canBack, onBack, onHome, onCharge, onHelp, note, bar, ch
             </svg>
             <span className="top-btn-label">Escuchar</span>
           </button>
-          <button type="button" className={voiceOn ? 'top-btn is-on' : 'top-btn is-off'} role="switch" aria-checked={voiceOn} aria-label={voiceLabel} title={voiceLabel} onClick={toggleVoice}>
+          <button type="button" className={voiceOn ? 'top-btn voice-btn is-on' : 'top-btn voice-btn is-off'} role="switch" aria-checked={voiceOn} aria-label={voiceLabel} title={voiceLabel} onClick={toggleVoice}>
             {/* Lucide speech, MIT: perfil hablando. */}
             <svg className="top-emoji" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M8.8 20v-4.1l1.9.2a2.3 2.3 0 0 0 2.164-2.1V8.3A5.37 5.37 0 0 0 2 8.25c0 2.8.656 3.054 1 4.55a5.8 5.8 0 0 1 .029 2.758L2 20" />
@@ -323,12 +329,14 @@ export function Shell({ canBack, onBack, onHome, onCharge, onHelp, note, bar, ch
             </svg>
             <span className="top-btn-label">{voiceLabel}</span>
           </button>
+          </>) : null}
           {onHelp ? (
             <button type="button" className="top-btn help-btn" onClick={onHelp} aria-label="Ayuda: ver la guía" title="Ayuda: ver la guía">
               ?
             </button>
           ) : null}
         </div>
+        {vista && onVista ? <VistaSwitch vista={vista} onVista={onVista} /> : null}
       </header>
       <main className="panel">
         {note ? <p className="note" role="status"><IcoCheck /><span>{note}</span></p> : null}
