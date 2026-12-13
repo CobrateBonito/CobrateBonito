@@ -42,9 +42,28 @@ export const IcoHome = () => <Icon><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v
 export const IcoBack = () => <Icon><path d="M15 5l-7 7 7 7" /></Icon>;
 export const IcoOut = () => <Icon><path d="M10 5H6v14h4M10 12h9M16 8l4 4-4 4" /></Icon>;
 export const IcoEye = () => <Icon><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="2.5" /></Icon>;
-export const IcoListen = () => <Icon><path d="M4 10v4h3l4 3V7L7 10z" /><path d="M15 9.2a3.6 3.6 0 010 5.6M17.4 7a6.5 6.5 0 010 10" /></Icon>;
-/** Bocina tachada: la voz guía está apagada. El mismo trazo que IcoListen. */
-export const IcoMute = () => <Icon><path d="M4 10v4h3l4 3V7L7 10z" /><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" /></Icon>;
+/** Silueta en el color del botón (blanco sobre oscuro, tinta sobre lima). */
+function Mark({ children }: { children: ReactNode }) {
+  return <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">{children}</svg>;
+}
+
+/** Flecha circular hacia atrás: «Escuchar» vuelve a leer la pantalla. */
+export const IcoRepeat = () => (
+  <Mark>
+    <path d="M15.2 6.2A6.2 6.2 0 1 0 16.4 15" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" />
+    <path d="M7.6 4.2 13.2 7.1 8.2 9.6z" fill="currentColor" />
+  </Mark>
+);
+
+/** Perfil hablando. Apagado: la boca queda tachada, sin ondas. */
+export const IcoVoice = ({ muted = false }: { muted?: boolean }) => (
+  <Mark>
+    <path fill="currentColor" d="M3 17.5c1.2-2.4 2.2-3.4 3.6-4-1.6-1-2.6-2.6-2.6-4.6C4 5.6 6.4 3.2 9.4 3.2c2.2 0 4 1.2 4.8 3 .6.2 1.2.8 1.1 1.5 0 .7-.7 1.2-1.4 1.2.5.6.8 1.4.7 2.2-.2 1.4-1.4 2.4-2.8 2.6 1 1.2 2 2.8 1.6 4.6H8.6c.4-1.4 0-2.6-.8-3.4C6.2 16.8 4.2 17.2 3 17.5z" />
+    {muted
+      ? <path d="M15.6 7.2 21.2 14.4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      : <path d="M16.5 8.6c1.1 1.3 1.1 3.4 0 4.8M18.6 6.8c1.9 2.2 1.9 6.2 0 8.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />}
+  </Mark>
+);
 
 const KIND_ICON = { paid: IcoCheck, wait: IcoClock, due: IcoRing, bad: IcoAlert };
 
@@ -248,11 +267,11 @@ export function Shell({ canBack, onBack, onHome, onCharge, onHelp, note, bar, ch
         {bar ?? <Wordmark />}
         <div className="top-actions">
           <button type="button" className="top-btn" onClick={listen} aria-label="Escuchar" title="Escuchar">
-            <IcoListen />
+            <IcoRepeat />
             <span className="top-btn-label">Escuchar</span>
           </button>
           <button type="button" className={voiceOn ? 'top-btn is-on' : 'top-btn'} role="switch" aria-checked={voiceOn} aria-label={voiceLabel} title={voiceLabel} onClick={toggleVoice}>
-            {voiceOn ? <IcoListen /> : <IcoMute />}
+            <IcoVoice muted={!voiceOn} />
             <span className="top-btn-label">{voiceLabel}</span>
           </button>
           {onHelp ? (
