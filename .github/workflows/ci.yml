@@ -20,8 +20,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # Igual que amplify.yml: `npm ci` no acepta este package-lock.json.
-      - run: npm install --no-audit --no-fund
+      # `npm ci` instala exactamente lo del lockfile y falla si no coincide con package.json.
+      - run: npm ci --no-audit --no-fund
       # Accesibilidad estática (Sprint 4, punto 1): oxlint con el plugin jsx-a11y
       # incorporado, configurado en .oxlintrc.json. No necesita la app servida ni
       # navegador; revisa el JSX en el código. Las reglas son avisos, no errores.
