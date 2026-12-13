@@ -244,15 +244,19 @@ export function Shell({ canBack, onBack, onHome, onCharge, onHelp, note, bar, ch
         {bar ?? <Wordmark />}
         <div className="top-actions">
           <button type="button" className="top-btn" onClick={listen} aria-label="Escuchar" title="Escuchar">
-            <svg className="top-emoji" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="currentColor" fillRule="evenodd" d="M6.2 2.2h11.6a4 4 0 0 1 4 4v11.6a4 4 0 0 1-4 4H6.2a4 4 0 0 1-4-4V6.2a4 4 0 0 1 4-4zm.6 6.2h6.1l-1.7-1.7 1.3-1.3 3.6 3.6-3.6 3.6-1.3-1.3 1.7-1.7H6.8V8.4zm10.4 7.2h-6.1l1.7 1.7-1.3 1.3-3.6-3.6 3.6-3.6 1.3 1.3-1.7 1.7h6.1v1.2z" />
+            {/* Lucide rotate-ccw, MIT. Flaticon devolvió 403 sin sesión. */}
+            <svg className="top-emoji" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
             </svg>
             <span className="top-btn-label">Escuchar</span>
           </button>
           <button type="button" className={voiceOn ? 'top-btn is-on' : 'top-btn is-off'} role="switch" aria-checked={voiceOn} aria-label={voiceLabel} title={voiceLabel} onClick={toggleVoice}>
-            <svg className="top-emoji" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="currentColor" d="M3.1 17.6c1.15-2.3 2.15-3.3 3.5-3.9-1.55-1-2.5-2.55-2.5-4.5C4.1 5.7 6.4 3.4 9.3 3.4c2.15 0 3.9 1.15 4.7 2.9.55.2 1.15.75 1.05 1.45-.1.65-.7 1.15-1.35 1.15.5.6.8 1.35.7 2.15-.2 1.35-1.35 2.35-2.7 2.55.95 1.15 1.9 2.7 1.55 4.4H8.5c.4-1.35 0-2.5-.75-3.3-1.5 1.15-3.4 1.5-4.65 1.9z" />
-              <path d="M16.7 8.7c1.05 1.25 1.05 3.3 0 4.6M18.7 6.9c1.85 2.1 1.85 6 0 8.3" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+            {/* Lucide speech, MIT: perfil hablando. */}
+            <svg className="top-emoji" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M8.8 20v-4.1l1.9.2a2.3 2.3 0 0 0 2.164-2.1V8.3A5.37 5.37 0 0 0 2 8.25c0 2.8.656 3.054 1 4.55a5.8 5.8 0 0 1 .029 2.758L2 20" />
+              <path d="M19.8 17.8a7.5 7.5 0 0 0 .003-10.603" />
+              <path d="M17 15a3.5 3.5 0 0 0-.025-4.975" />
             </svg>
             <span className="top-btn-label">{voiceLabel}</span>
           </button>

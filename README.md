@@ -73,3 +73,8 @@ Rama nueva desde `main`, commit, push y pull request. Al fusionar a `main`, Ampl
 ## Licencia
 
 [MIT](LICENSE).
+
+Los dos íconos de la cabecera («Escuchar» y «Activar voz») son de [Lucide](https://lucide.dev), también MIT, y no piden atribución. Flaticon respondió 403 al pedir el SVG sin iniciar sesión, así que no se usó. Origen de cada trazo:
+
+- Repetir: [`rotate-ccw`](https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/rotate-ccw.svg)
+- Voz: [`speech`](https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/speech.svg)
