@@ -43,6 +43,8 @@ export const IcoBack = () => <Icon><path d="M15 5l-7 7 7 7" /></Icon>;
 export const IcoOut = () => <Icon><path d="M10 5H6v14h4M10 12h9M16 8l4 4-4 4" /></Icon>;
 export const IcoEye = () => <Icon><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="2.5" /></Icon>;
 export const IcoListen = () => <Icon><path d="M4 10v4h3l4 3V7L7 10z" /><path d="M15 9.2a3.6 3.6 0 010 5.6M17.4 7a6.5 6.5 0 010 10" /></Icon>;
+/** Bocina tachada: la voz guía está apagada. El mismo trazo que IcoListen. */
+export const IcoMute = () => <Icon><path d="M4 10v4h3l4 3V7L7 10z" /><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" /></Icon>;
 
 const KIND_ICON = { paid: IcoCheck, wait: IcoClock, due: IcoRing, bad: IcoAlert };
 
@@ -218,9 +220,10 @@ export function Shell({ canBack, onBack, onHome, onCharge, onHelp, note, bar, ch
   bar?: ReactNode;
   children: ReactNode;
 }) {
-  // Sprint 5 L4 (voz guía): "Escuchar" y "Activar voz" / "Apagar voz" viven en la cabecera,
-  // junto al botón "?" (otra línea). Reusan .dock-btn: no se toca index.css en este sprint.
+  // "Escuchar" y "Activar voz" / "Apagar voz" viven en la cabecera, junto al botón "?".
+  // En pantallas angostas son solo ícono (el texto sigue en aria-label y title) para no tapar el nombre.
   const voiceOn = useA11y().voice;
+  const voiceLabel = voiceOn ? 'Apagar voz' : 'Activar voz';
   // "Escuchar" repite la pantalla actual. No enciende la guía. La llamada a speak queda
   // dentro del tap: iPhone lo exige.
   const listen = () => { speak(guionActual()); };
@@ -243,17 +246,17 @@ export function Shell({ canBack, onBack, onHome, onCharge, onHelp, note, bar, ch
     <div className="app">
       <header className="top">
         {bar ?? <Wordmark />}
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: '0.5rem' }}>
-          <button type="button" className="dock-btn" style={{ flex: 'none' }} onClick={listen}>
+        <div className="top-actions">
+          <button type="button" className="top-btn" onClick={listen} aria-label="Escuchar" title="Escuchar">
             <IcoListen />
-            <span>Escuchar</span>
+            <span className="top-btn-label">Escuchar</span>
           </button>
-          <button type="button" className="dock-btn" style={{ flex: 'none' }} role="switch" aria-checked={voiceOn} onClick={toggleVoice}>
-            <IcoListen />
-            <span>{voiceOn ? 'Apagar voz' : 'Activar voz'}</span>
+          <button type="button" className={voiceOn ? 'top-btn is-on' : 'top-btn'} role="switch" aria-checked={voiceOn} aria-label={voiceLabel} title={voiceLabel} onClick={toggleVoice}>
+            {voiceOn ? <IcoListen /> : <IcoMute />}
+            <span className="top-btn-label">{voiceLabel}</span>
           </button>
           {onHelp ? (
-            <button type="button" className="help-btn" onClick={onHelp} aria-label="Ayuda: ver la guía">
+            <button type="button" className="top-btn help-btn" onClick={onHelp} aria-label="Ayuda: ver la guía" title="Ayuda: ver la guía">
               ?
             </button>
           ) : null}
