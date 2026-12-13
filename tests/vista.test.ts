@@ -2,7 +2,7 @@
 // Run with: npm test  (Node 24 runs TypeScript directly; no extra dependency).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VISTA_KEY, applyVista, loadVista, parseVista, saveVista } from '../src/vista.ts';
+import { VISTA_KEY, applyVista, loadVista, parseVista, saveVista, sirveEnGuiada } from '../src/vista.ts';
 
 // Un localStorage de juguete: lo que se guarda se vuelve a leer.
 const store = (saved: Record<string, string> = {}) => {
@@ -79,4 +79,9 @@ test('la vista se escribe en la raíz del documento', () => {
     if (real === undefined) delete (globalThis as { document?: unknown }).document;
     else (globalThis as { document?: unknown }).document = real;
   }
+});
+
+test('al activar la vista guiada se sigue en el recorrido de cobro y se sale de la configuración', () => {
+  for (const id of ['home', 'projects', 'who', 'charge', 'qr', 'paid', 'report']) assert.equal(sirveEnGuiada(id), true, id);
+  for (const id of ['more', 'accounts', 'add-account', 'new-project', 'security', 'danger', 'vaquita']) assert.equal(sirveEnGuiada(id), false, id);
 });

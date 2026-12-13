@@ -4,7 +4,7 @@ import {
   accountWords, chargeKind, chargeWords, money, monthName, pageOf, parseAmount, personWords, ready, thisMonth, CASH_ONLY,
   type Acc, type Chg, type Helper, type NewPerson, type Per, type Proj, type View,
 } from './model';
-import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoClock, IcoKey, IcoPeople, IcoPhone, IcoQr, Result, SignOut, Status, Title, VistaSwitch } from './ui';
+import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoClock, IcoKey, IcoPeople, IcoPhone, IcoQr, Result, SignOut, Status, Title } from './ui';
 import type { Vista } from './vista';
 import ReceiptView from './Receipt';
 import { helpersOf } from './payers';
@@ -119,7 +119,6 @@ export type StageProps = {
   problem: Problem | null;
   /** La vista actual (completa o simplificada) y el cambio desde el interruptor. */
   vista: Vista;
-  onVista: (next: Vista) => void;
   /** Vista guiada sin alta completa: pasa al flujo completo para que alguien de confianza configure los proyectos. */
   onAyuda: (to: View) => void;
 };
@@ -218,7 +217,7 @@ export function Stage(p: StageProps) {
   return <NewCharge {...p} personId={v.personId} />;
 }
 
-function Home({ accounts, people, charges, project, onView, signOut, vista, onVista, onAyuda }: StageProps) {
+function Home({ accounts, people, charges, project, onView, signOut, vista, onAyuda }: StageProps) {
   // La presentación reducida se deriva de la vista; la lógica no cambia.
   const simple = vista === 'simplificada';
   const month = thisMonth();
@@ -250,7 +249,6 @@ function Home({ accounts, people, charges, project, onView, signOut, vista, onVi
       {/* The name is already on the bar above; the heading stays for screen readers. */}
       <h1 className="sr-only">{project?.name || 'Mi proyecto'}</h1>
       <p className="overline">Este mes</p>
-      <VistaSwitch vista={vista} onVista={onVista} />
       <button type="button" className="stat" onClick={() => onView({ id: 'report', month })}>
         <p><strong>Cobrado en {monthName(month).toLowerCase()}:</strong></p>
         <p className="amount">{money(collected)}</p>
@@ -283,7 +281,7 @@ function Home({ accounts, people, charges, project, onView, signOut, vista, onVi
   );
 }
 
-function ProjectsView({ projects, totals, accounts, onPickProject, onView, signOut, vista, onVista, onAyuda }: StageProps) {
+function ProjectsView({ projects, totals, accounts, onPickProject, onView, signOut, vista, onAyuda }: StageProps) {
   const month = monthName(thisMonth()).toLowerCase();
   if (!projects.length) {
     return (
@@ -293,7 +291,6 @@ function ProjectsView({ projects, totals, accounts, onPickProject, onView, signO
           <>
             <p className="lead" data-falta-alta>Todavía falta configurar tus cobros. Pide ayuda a alguien de confianza para hacerlo.</p>
             <Choice primary mark="🤝" label="Configurar con ayuda" hint="Ahí se arma tu lista de cobros" onClick={() => onAyuda(destinoAyuda(accounts, null, false))} />
-            <VistaSwitch vista={vista} onVista={onVista} />
           </>
         ) : (
           <>
@@ -309,7 +306,6 @@ function ProjectsView({ projects, totals, accounts, onPickProject, onView, signO
     <section className="stack" data-guion="proyectos">
       <h1>Tus proyectos</h1>
       <p className="lead">Elige a cuál entrar.</p>
-      <VistaSwitch vista={vista} onVista={onVista} />
       {projects.filter((x) => !x.archived).map((x) => (
         <Choice key={x.id} primary={projects.filter((y) => !y.archived).length === 1} icon={<Glyph g={projectIcon(x, projects).glyph} img={projectIcon(x, projects).img} />} label={x.name || 'Sin nombre'} hint={`Cobrado en ${month}: ${money(totals?.[x.id] ?? 0)}`} onClick={() => onPickProject(x.id)} />
       ))}
