@@ -113,8 +113,6 @@ export type StageProps = {
   onCheck: (chargeId: string) => void;
   onRegister: (accountId: string) => void;
   onRefresh: (accountId: string) => void;
-  /** How many times each account was checked by hand on this device (the 5-day notice appears after a few). */
-  checks: Record<string, number>;
   onRetry: () => void;
   /** Closes the error screen and stays on the screen where it happened. */
   onDismiss: () => void;

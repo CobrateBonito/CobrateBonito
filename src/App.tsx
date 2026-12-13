@@ -12,7 +12,7 @@ import { pickEmblems } from './emblems';
 import { KEY_PARAM, codeFromAddress, newKeyCode, resolveTap } from './keyring';
 import { legacyPlan, parsePlans, serializePlans, onlyPending } from './plans';
 import { isValidClabe } from './clabe';
-import { buildOpenVaquita, buildVaquita, MAX_HEADS, parseVaquita, pesos } from './vaquita';
+import { buildOpenVaquita, buildVaquita, MAX_HEADS, parseVaquita, PAY_SHARE_TTL_MS, pesos } from './vaquita';
 import { closeSignup, type CloseStore } from './closeSignup';
 import { useStepUp } from './StepUpDialog';
 import { checkProjectCreated, createProjectOnce, newCreateKey, type CreateCheck, type CreateOutcome, type CreateStore, type ProjectCreateInput } from './createProject';
@@ -152,15 +152,6 @@ const lockWasExpired = (c: Chg) => chargeLock(c).kind === 'expired';
 
 export default function App({ signOut }: { signOut?: () => void }) {
   const [accounts, setAccounts] = useState<Acc[]>([]);
-  // Manual taps on "Revisar" per account, kept on this device: after a few, the person is told it can take days.
-  const [checks, setChecks] = useState<Record<string, number>>(() => {
-    try { return JSON.parse(localStorage.getItem('cb-manual-checks') ?? '{}'); } catch { return {}; }
-  });
-  const bumpCheck = (id: string) => setChecks((c) => {
-    const next = { ...c, [id]: (c[id] ?? 0) + 1 };
-    try { localStorage.setItem('cb-manual-checks', JSON.stringify(next)); } catch { /* private mode */ }
-    return next;
-  });
   const [allPeople, setPeople] = useState<Per[]>([]);
   const [allCharges, setCharges] = useState<Chg[]>([]);
   const [projects, setProjects] = useState<Proj[]>([]);
@@ -1165,12 +1156,12 @@ export default function App({ signOut }: { signOut?: () => void }) {
             // The Amplify rewrite rule is shared by every branch and points at production's function, so dev/qa always use the long link.
             const short = !__ENV__ && (await shortLinksWork(location.origin));
             if (!short && !shareUrl) throw new Error('share');
-            const days = kind === 'PAY' ? 7 : kind === 'GROUP' ? 30 : 180;
+            const ttlMs = kind === 'PAY' ? PAY_SHARE_TTL_MS : (kind === 'GROUP' ? 30 : 180) * 86400000;
             const r = await client.models.Share.create({
               token, kind, title, description, image,
               projectId,
               base: short ? location.origin : undefined,
-              expiresAt: new Date(Date.now() + days * 86400000).toISOString(),
+              expiresAt: new Date(Date.now() + ttlMs).toISOString(),
               qrExpiresAt: kind === 'PAY' ? new Date(Date.now() + 86400000).toISOString() : undefined,
             });
             if (r.errors?.length) throw new Error('share');
@@ -1331,9 +1322,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
               setNote(r.data === 'PAID' ? 'Sí, ya pagó.' : 'Todavía no vemos el pago. Intenta en un momento.');
             });
           }}
-          checks={checks}
           onRefresh={(id) => {
-            bumpCheck(id);
             // The status before this check: `accounts` here is the render before `load()` ran.
             const wasActive = accounts.some((a) => a.id === id && a.codiStatus === 'ACTIVE');
             void run(async () => {
