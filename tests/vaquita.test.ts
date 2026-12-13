@@ -283,9 +283,9 @@ test('a tanda with a fee per person charges the fee in every payment', () => {
   assert.deepEqual(chargeRows(closed, '2026-06-03').map((r) => r.amount), [100, 100, 100]);
 });
 
-test('the form asks for a time limit, not a number of people, when the count is open', () => {
-  const input = { kind: 'fixed' as const, name: 'Posada', total: '', each: '150', byTotal: false, heads: '', anyHeads: true, mode: 'ONCE' as const, periods: '4', start: '2026-06-05', hours: '24' };
+test('a signup link asks for the total or for the fee, whichever was chosen', () => {
+  const input = { kind: 'open' as const, name: 'Posada', total: '', each: '150', byTotal: false, heads: '', mode: 'ONCE' as const, periods: '4', start: '2026-06-05', hours: '24' };
   assert.deepEqual(formReady(input, '2026-06-01'), { ok: true, missing: [] });
-  assert.equal(formReady({ ...input, anyHeads: false }, '2026-06-01').ok, false);
-  assert.equal(formReady({ ...input, byTotal: true, total: '300' }, '2026-06-01').ok, false);
+  assert.deepEqual(formReady({ ...input, each: '' }, '2026-06-01').missing, ['la cuota por persona']);
+  assert.deepEqual(formReady({ ...input, byTotal: true }, '2026-06-01').missing, ['el total a repartir']);
 });

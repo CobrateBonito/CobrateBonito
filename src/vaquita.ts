@@ -199,8 +199,6 @@ export type VaquitaFormInput = {
   each: string;
   byTotal: boolean;
   heads: string;
-  /** Fee per person with no set number of people: whoever signs up before the time limit. */
-  anyHeads?: boolean;
   mode: VaquitaMode;
   cadence?: Cadence;
   periods: string;
@@ -218,7 +216,11 @@ export function formReady(input: VaquitaFormInput, today: string): { ok: boolean
   const missing: string[] = [];
   if (input.name.trim().length < 2) missing.push('el nombre');
   if (input.kind === 'open') {
-    if (!(parseAmount(input.total) > 0)) missing.push('el total a repartir');
+    if (input.byTotal) {
+      if (!(parseAmount(input.total) > 0)) missing.push('el total a repartir');
+    } else if (!(parseAmount(input.each) > 0)) {
+      missing.push('la cuota por persona');
+    }
     if (!Number.isInteger(Number(input.hours)) || Number(input.hours) < 1) missing.push('el tiempo para apuntarse');
   } else {
     if (input.byTotal) {
@@ -226,12 +228,8 @@ export function formReady(input: VaquitaFormInput, today: string): { ok: boolean
     } else if (!(parseAmount(input.each) > 0)) {
       missing.push('la cuota por persona');
     }
-    if (!input.byTotal && input.anyHeads) {
-      if (!Number.isInteger(Number(input.hours)) || Number(input.hours) < 1) missing.push('el tiempo para apuntarse');
-    } else {
-      const heads = Number(input.heads);
-      if (!Number.isInteger(heads) || heads < MIN_HEADS || heads > MAX_HEADS) missing.push(`el número de personas (de ${MIN_HEADS} a ${MAX_HEADS})`);
-    }
+    const heads = Number(input.heads);
+    if (!Number.isInteger(heads) || heads < MIN_HEADS || heads > MAX_HEADS) missing.push(`el número de personas (de ${MIN_HEADS} a ${MAX_HEADS})`);
   }
   if (input.mode === 'TANDA') {
     if (input.cadence !== 'WEEKLY' && input.cadence !== 'BIWEEKLY' && input.cadence !== 'MONTHLY') missing.push('cada cuánto se paga');
