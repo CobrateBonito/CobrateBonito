@@ -35,6 +35,3 @@ export function checkDue(registeredAt: number, lastChecked: number | null, now: 
   if (gap == null) return false;
   return lastChecked == null || now - lastChecked >= gap - SLACK;
 }
-
-/** After this many manual taps on "Revisar", it is worth telling the person that it can take days. */
-export const MANUAL_CHECKS_BEFORE_NOTICE = 3;

@@ -192,3 +192,16 @@ test('a deadline in the past shows El Desaparecido; a sent request shows El Punt
   assert.match(personalPayHtml({ ...base, dueOn: '2026-12-30', now, push: { phone: '•••• 1234', notice: 'sent' } }), /billete que señala su reloj/);
   assert.match(personalPayHtml({ ...base, dueOn: '2026-12-30', now }), /cartera asustada/);
 });
+
+test('the CoDi QR request carries the charge amount, a concept of at most 40 characters and the charge id', () => {
+  const c = charge();
+  const body = peyQrBody(c, 'bank-1', '1234567');
+  assert.equal(body.concept.length, 40);
+  assert.equal(body.concept, c.concept.slice(0, 40));
+  assert.equal(body.amount, 180);
+  assert.equal(body.numRef, '1234567');
+  assert.equal(body.bankAccountId, 'bank-1');
+  assert.equal(body.generateImage, true);
+  assert.deepEqual(body.metadata, { chargeId: 'chg-current' });
+  assert.equal(body.expiration, 24 * 60 * 60);
+});
