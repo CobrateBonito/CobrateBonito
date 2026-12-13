@@ -2,7 +2,7 @@
 // Run `npm run dev` and open /demo/index.html?v=home. Views: home, more, who, person, charge, charge-more, cash, wait, qr, send-qr, paid,
 // aviso, aviso-pagado, receipt, people, add-person, new-charge, accounts, account, add-account, report, places, seats, review, seat,
 // seat-late, person-data, person-edit-own, person-edit-helpers, charge-to, reg-qr, places-settings, keyring-hub, keyrings, keyring, keyring-off, keyring-none, keyring-help, key-tap-off, key-tap-unknown, problem, and the public signup page: signup1 ... signup4, signup-done, signup-full.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import '../src/index.css';
 import { personalPayHtml, phoneHint } from '../src/personalPay';
@@ -13,6 +13,7 @@ import { LeaveGuard, Shell, useLeaveGuard } from '../src/ui';
 import { ProjectBar, ProjectMenu } from '../src/ProjectBar';
 import Inscripcion from '../src/Inscripcion';
 import { thisMonth, type Acc, type Chg, type Per, type Proj, type View } from '../src/model';
+import { applyVista, type Vista } from '../src/vista';
 import { explainProblem } from '../src/problems';
 import type { AddPersonInitial } from '../src/AddPerson';
 
@@ -175,6 +176,8 @@ const openProject: Proj = { ...project, vaquita: { name: 'Pizzas del viernes', m
 
 function Demo() {
   const [view, setView] = useState<View>(start());
+  const [vista, setVista] = useState<Vista>('completa');
+  useEffect(() => { applyVista(vista); }, [vista]);
   const noop = () => {};
   const guard = useLeaveGuard(JSON.stringify(view));
   const [menu, setMenu] = useState(new URLSearchParams(location.search).has('menu'));
@@ -243,8 +246,8 @@ function Demo() {
         onRetry={noop}
         onDismiss={noop}
         problem={first === 'problem' ? explainProblem('Pey 500: INTERNAL_SERVER_ERROR: Error creating CoDi push notification') : null}
-        vista="completa"
-        onVista={noop}
+        vista={vista}
+        onVista={setVista}
         onAyuda={noop}
         onGuiaPaso={noop}
         onGuiaEmpezar={noop}
