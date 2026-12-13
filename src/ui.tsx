@@ -9,7 +9,7 @@ import { fmtTel } from './payers';
 import { hideNumbers, maskTel, showNumbers, useNumbersShown } from './reveal';
 import type { Vista } from './vista';
 import { getA11y, speak, stopSpeak, unlockSpeak, updateA11y, useA11y } from './a11y';
-import { guionActual } from './guion';
+import { guionActual, guionLista } from './guion';
 
 export function Icon({ children }: { children: ReactNode }) {
   return (
@@ -289,8 +289,17 @@ export function Shell({ canBack, onBack, onHome, onCharge, onHelp, note, bar, ch
   useEffect(() => {
     // Un tap con la guía encendida deja que iPhone siga hablando en la siguiente pantalla.
     const unlock = () => { if (getA11y().voice) unlockSpeak(); };
+    // Con la guía encendida, al tocar una lista se dice cuál se abrió.
+    const anunciarLista = (e: Event) => {
+      const lista = e.target instanceof Element ? e.target.closest('select') : null;
+      if (lista && getA11y().voice) speak(guionLista(lista));
+    };
     document.addEventListener('pointerup', unlock);
-    return () => document.removeEventListener('pointerup', unlock);
+    document.addEventListener('click', anunciarLista);
+    return () => {
+      document.removeEventListener('pointerup', unlock);
+      document.removeEventListener('click', anunciarLista);
+    };
   }, []);
   return (
     <div className="app">

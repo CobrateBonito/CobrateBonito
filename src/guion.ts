@@ -90,7 +90,8 @@ export function guionLista(el: Element): string {
   const id = el.getAttribute('data-guion') || '';
   const propio = frase(id, el);
   if (propio) return propio;
-  const campo = el.closest('label');
-  const name = limpio(campo?.querySelector(':scope > span')?.textContent);
+  // Field (ui.tsx) puts the label next to the control, not around it.
+  const name = limpio(el.closest('.field')?.querySelector(':scope > label')?.textContent);
+  if (name.endsWith('?')) return `${name} Elige una opción de la lista.`;
   return name ? `Se abrió la lista ${name}. Elige una.` : 'Se abrió una lista. Elige una.';
 }
