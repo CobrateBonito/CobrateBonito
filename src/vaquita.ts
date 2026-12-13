@@ -20,7 +20,8 @@ export type Vaquita = {
   start?: string;
   /**
    * Open signup: the time (ISO) when the list closes. Until then nobody is charged and the number of people
-   * is unknown (`heads` is 0); at that time the total is split between whoever signed up.
+   * is unknown (`heads` is 0). At that time either the total is split between whoever signed up (`total` set),
+   * or each of them is charged the fixed fee (`each` set, no total).
    */
   signupUntil?: string;
   /** ISO time the signup list was closed and the split was made. */
@@ -71,12 +72,14 @@ export const MAX_HEADS = 100;
 export const MIN_HEADS = 2;
 
 /**
- * A vaquita whose people are not known yet: there is a total and a time limit, and whoever signs up before
- * the limit shares it. Nobody is charged until `finishSignup` closes the list.
+ * A vaquita whose people are not known yet: there is a time limit and either a total, which whoever signs up
+ * before the limit shares, or a fee per person. Nobody is charged until `finishSignup` closes the list.
  */
 export function buildOpenVaquita(input: {
   name: string;
-  total: number;
+  total?: number;
+  /** Fee per person (per payment in a tanda). Given instead of a total. */
+  each?: number;
   until: string;
   mode: VaquitaMode;
   cadence?: Cadence;
@@ -90,8 +93,14 @@ export function buildOpenVaquita(input: {
 } = {}): { ok: true; vaquita: Vaquita } | { ok: false; error: string } {
   const name = input.name.trim().replace(/\s+/g, ' ');
   if (name.length < 2) return { ok: false, error: 'Escribe el nombre de la vaquita.' };
-  if (!(input.total > 0)) return { ok: false, error: 'Escribe el total a repartir.' };
-  if (input.total > MAX_AMOUNT) return { ok: false, error: `El total no puede pasar de ${pesos(MAX_AMOUNT)}.` };
+  const fee = input.each !== undefined;
+  if (fee) {
+    if (!((input.each as number) > 0)) return { ok: false, error: 'Escribe cuánto paga cada persona.' };
+    if ((input.each as number) > MAX_AMOUNT) return { ok: false, error: `Lo que paga cada persona no puede pasar de ${pesos(MAX_AMOUNT)}.` };
+  } else {
+    if (!((input.total ?? 0) > 0)) return { ok: false, error: 'Escribe el total a repartir.' };
+    if ((input.total as number) > MAX_AMOUNT) return { ok: false, error: `El total no puede pasar de ${pesos(MAX_AMOUNT)}.` };
+  }
   if (!Number.isFinite(Date.parse(input.until))) return { ok: false, error: 'Elige cuánto tiempo hay para apuntarse.' };
   if (input.mode === 'TANDA') {
     const bad = tandaError(input, today, opts.allowPastStart);
@@ -102,9 +111,9 @@ export function buildOpenVaquita(input: {
     vaquita: {
       name,
       mode: input.mode,
-      each: 0,
+      each: fee ? (input.each as number) : 0,
       heads: 0,
-      total: input.total,
+      total: fee ? undefined : input.total,
       cadence: input.mode === 'TANDA' ? input.cadence : undefined,
       periods: input.mode === 'TANDA' ? input.periods : 1,
       start: input.mode === 'TANDA' ? input.start : undefined,
@@ -122,11 +131,11 @@ export function signupState(v: Vaquita | null | undefined, now: number): SignupS
   return now < Date.parse(v.signupUntil) ? 'open' : 'due';
 }
 
-/** The split once the list is closed: the total between whoever signed up. Null when it cannot be split. */
+/** The vaquita once the list is closed: the total split between whoever signed up, or the fee for each one. */
 export function finishSignup(v: Vaquita, joined: number, now: number): Vaquita | null {
   const closedAt = new Date(now).toISOString();
-  if (joined < 1) return { ...v, heads: 0, each: 0, closedAt };
-  const built = buildVaquita({ name: v.name, heads: joined, mode: v.mode, total: v.total, cadence: v.cadence, periods: v.periods, start: v.start }, todayMx(now), { allowPastStart: true });
+  if (joined < 1) return { ...v, heads: 0, each: v.total ? 0 : v.each, closedAt };
+  const built = buildVaquita({ name: v.name, heads: joined, mode: v.mode, total: v.total, each: v.total ? undefined : v.each, cadence: v.cadence, periods: v.periods, start: v.start }, todayMx(now), { allowPastStart: true });
   return built.ok ? { ...built.vaquita, signupUntil: v.signupUntil, closedAt } : null;
 }
 
@@ -207,7 +216,11 @@ export function formReady(input: VaquitaFormInput, today: string): { ok: boolean
   const missing: string[] = [];
   if (input.name.trim().length < 2) missing.push('el nombre');
   if (input.kind === 'open') {
-    if (!(parseAmount(input.total) > 0)) missing.push('el total a repartir');
+    if (input.byTotal) {
+      if (!(parseAmount(input.total) > 0)) missing.push('el total a repartir');
+    } else if (!(parseAmount(input.each) > 0)) {
+      missing.push('la cuota por persona');
+    }
     if (!Number.isInteger(Number(input.hours)) || Number(input.hours) < 1) missing.push('el tiempo para apuntarse');
   } else {
     if (input.byTotal) {
@@ -303,6 +316,11 @@ export function fullEquation(v: Vaquita): string {
   return n > 1 ? `${split.equation} por persona · ${pesos(split.each)} ÷ ${n} = ${pesos(v.each)}` : split.equation;
 }
 
+/** A saved open signup has a total to split, or else a fee per person. */
+const openAmount = (raw: Partial<Vaquita>) => (
+  typeof raw.total !== 'number' && Number(raw.each) > 0 ? { each: Number(raw.each) } : { total: Number(raw.total) }
+);
+
 export function parseVaquita(json: string | null | undefined, today: string = todayMx(Date.now())): Vaquita | null {
   if (!json) return null;
   try {
@@ -311,12 +329,12 @@ export function parseVaquita(json: string | null | undefined, today: string = to
       const mode = raw.mode === 'TANDA' ? 'TANDA' : 'ONCE';
       const common = { name: String(raw.name ?? ''), mode: mode as VaquitaMode, cadence: raw.cadence, periods: raw.periods, start: raw.start };
       if (!raw.closedAt) {
-        const open = buildOpenVaquita({ ...common, total: Number(raw.total), until: raw.signupUntil }, today, { allowPastStart: true });
+        const open = buildOpenVaquita({ ...common, ...openAmount(raw), until: raw.signupUntil }, today, { allowPastStart: true });
         return open.ok ? open.vaquita : null;
       }
       if (!(Number(raw.heads) >= 1)) {
         // Closed with nobody signed up: kept so the organizer sees what happened.
-        const empty = buildOpenVaquita({ ...common, total: Number(raw.total), until: raw.signupUntil }, today, { allowPastStart: true });
+        const empty = buildOpenVaquita({ ...common, ...openAmount(raw), until: raw.signupUntil }, today, { allowPastStart: true });
         return empty.ok ? { ...empty.vaquita, closedAt: raw.closedAt } : null;
       }
     }
@@ -356,10 +374,13 @@ export function schedule(v: Vaquita, today = '2026-01-01'): string[] {
 }
 
 export function scheduleLabel(v: Vaquita): string {
-  if (v.signupUntil && !v.closedAt) return 'Se reparte entre quienes se apunten';
+  const when = v.cadence === 'WEEKLY' ? 'cada semana' : v.cadence === 'BIWEEKLY' ? 'cada dos semanas' : 'cada mes';
+  if (v.signupUntil && !v.closedAt) {
+    if (v.total) return 'Se reparte entre quienes se apunten';
+    return v.mode === 'ONCE' ? `${pesos(v.each)} por persona` : `${v.periods} pagos de ${pesos(v.each)} por persona, ${when}`;
+  }
   if (v.signupUntil && v.heads < 1) return 'Nadie se apuntó';
   if (v.mode === 'ONCE') return `Un solo pago de ${pesos(v.each)}`;
-  const when = v.cadence === 'WEEKLY' ? 'cada semana' : v.cadence === 'BIWEEKLY' ? 'cada dos semanas' : 'cada mes';
   return `${v.periods} pagos de ${pesos(v.each)}, ${when}`;
 }
 

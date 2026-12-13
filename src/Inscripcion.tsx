@@ -222,7 +222,13 @@ export default function Inscripcion({ token, registerUrl, initial }: {
           <Character name="vaquita" />
           <p className="overline">Únete</p>
           <h1>{v.name}</h1>
-          {v.until ? (
+          {v.until && !v.total ? (
+            <>
+              <p className="lead">Cuota por persona</p>
+              <p className="amount">{pesos(v.each)}</p>
+              <p className="lead">{v.mode === 'TANDA' ? `${v.schedule}. ` : ''}La lista cierra el {v.untilLabel}.</p>
+            </>
+          ) : v.until ? (
             <>
               <p className="lead">Total a repartir</p>
               <p className="amount">{pesos(v.total ?? 0)}</p>
@@ -261,7 +267,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
           <PhoneNote onPrivacy={() => setShowPrivacy(true)} />
           <label className="check">
             <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
-            <span>{v.until ? 'Quiero apuntarme. Pagaré mi parte cuando cierre la lista y sepa cuánto me toca.' : `Acepto unirme y pagar ${pesos(v.each)}. ${v.schedule}.`}</span>
+            <span>{v.until && !v.total ? `Quiero apuntarme. Pagaré ${pesos(v.each)}${v.mode === 'TANDA' ? ' en cada pago' : ''} cuando cierre la lista.` : v.until ? 'Quiero apuntarme. Pagaré mi parte cuando cierre la lista y sepa cuánto me toca.' : `Acepto unirme y pagar ${pesos(v.each)}. ${v.schedule}.`}</span>
           </label>
           <Choice primary type="submit" label={busy ? 'Un momento…' : v.until ? 'Apuntarme' : 'Confirmar'} />
         </form>

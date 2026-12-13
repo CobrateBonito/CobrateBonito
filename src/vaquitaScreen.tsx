@@ -11,7 +11,7 @@ import { Alert, Choice, Field, IcoBank, IcoClock, IcoPeople, Status, Title } fro
 import { accountWords, maskedAccount, parseAmount } from './model';
 import { Steps } from './pickers';
 import {
-  buildVaquita, formReady, fullEquation, pesos, personShare, plannedTotal, progress, remindAll, remindOne, scheduleLabel, signupState, splitTotal, timeLeft, todayMx, whenLabel, type Cadence, type VaquitaFormInput, type VaquitaMode,
+  buildVaquita, formReady, MAX_HEADS, fullEquation, pesos, personShare, plannedTotal, progress, remindAll, remindOne, scheduleLabel, signupState, splitTotal, timeLeft, todayMx, whenLabel, type Cadence, type VaquitaFormInput, type VaquitaMode,
 } from './vaquita';
 
 const HOURS: { v: number; label: string }[] = [
@@ -52,6 +52,8 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
   const eachNum = parseAmount(each);
   const pays = Number(periods);
   const input: VaquitaFormInput = { kind: kind === 'choose' ? 'fixed' : kind, name, total, each, byTotal, heads, mode, cadence, periods, start, hours };
+  // A signup link with a fee per person instead of a total to split.
+  const openFee = kind === 'open' && !byTotal;
   const ready = formReady(input, today);
   const split = kind === 'fixed' && byTotal ? splitTotal(totalNum, n) : null;
   // The same words the public page and the board will show.
@@ -62,7 +64,7 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
   // The same input the old submit sent, now built from the state so the review card can check it first.
   const createInput = (): Parameters<typeof onCreateProject>[0] => {
     if (kind === 'open') {
-      return { name: name.trim(), heads: 0, mode, total: totalNum, signupHours: Number(hours), cadence, periods: pays, start };
+      return { name: name.trim(), heads: 0, mode, total: byTotal ? totalNum : undefined, each: byTotal ? undefined : eachNum, signupHours: Number(hours), cadence, periods: pays, start };
     }
     return {
       name: name.trim(),
@@ -138,7 +140,7 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
         <Steps n={2} total={3} labels={STEP_LABELS} onStep={stepBack} />
         {accountBlock}
         <Title kicker="Nueva vaquita">¿Cómo la armamos?</Title>
-        <Choice primary mark="🔗" label="Que se apunten con un link" hint="Hago un QR y un enlace. El total se reparte entre quienes se apunten a tiempo." onClick={() => setKind('open')} />
+        <Choice primary mark="🔗" label="Que se apunten con un link" hint="Hago un QR y un enlace. Repartes un total o pones una cuota por persona entre quienes se apunten a tiempo." onClick={() => setKind('open')} />
         <p className="hint">Si todavía no sabes quiénes participarán, elige la primera opción.</p>
         <Choice mark="✍️" label="Ya tengo los datos" hint="Escribo el monto y cuántas personas son." onClick={() => setKind('fixed')} />
         {projects.length ? <Choice label="Volver" onClick={() => onView({ id: 'projects' })} /> : null}
@@ -191,7 +193,14 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
         ) : (
           <div className="stat" role="status">
             <p><strong>Nombre:</strong> {name.trim()}</p>
-            {kind === 'open' ? (
+            {openFee ? (
+              <>
+                <p><strong>Personas:</strong> Todos los que se apunten (máximo {MAX_HEADS})</p>
+                <p><strong>Aportación por persona:</strong> {mode === 'ONCE' ? pesos(eachNum) : `${pesos(eachNum)} en cada pago`}</p>
+                <p><strong>Monto total esperado:</strong> Dependerá de cuántos se apunten cuando se cierre la inscripción.</p>
+                <p><strong>Tiempo para apuntarse:</strong> {hourLabel}</p>
+              </>
+            ) : kind === 'open' ? (
               <>
                 <p><strong>Total a repartir:</strong> {pesos(totalNum)}</p>
                 <p><strong>Tiempo para apuntarse:</strong> {hourLabel}</p>
@@ -231,11 +240,21 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
         <Steps n={2} total={3} labels={STEP_LABELS} onStep={stepBack} />
         {accountBlock}
         <Title kicker="Nueva vaquita">Se apuntan con un link</Title>
-        <p className="lead">Pones el total y cuánto tiempo hay para apuntarse. Al terminar, el total se divide entre quienes se apuntaron y a cada quien le llega su cobro.</p>
+        <p className="lead">{byTotal
+          ? 'Pones el total y cuánto tiempo hay para apuntarse. Al terminar, el total se divide entre quienes se apuntaron y a cada quien le llega su cobro.'
+          : `Pones la cuota y cuánto tiempo hay para apuntarse (máximo ${MAX_HEADS} personas). Al terminar, a cada quien le llega su cobro, y el total depende de cuántos se apuntaron.`}</p>
         <form className="stack" onSubmit={submit}>
           {formError ? <Alert>{formError}</Alert> : null}
           <Field label="Nombre"><input value={name} onChange={(ev) => setName(ev.target.value)} required placeholder="Ej.: Pizzas del viernes" autoComplete="off" /></Field>
-          <Field label="Total a repartir"><input inputMode="decimal" value={total} onChange={(ev) => setTotal(ev.target.value)} placeholder="Ej.: 1080" /></Field>
+          <div className="dock-row" role="group" aria-label="Cómo se reparte el monto">
+            <button type="button" className={byTotal ? 'choice primary' : 'choice'} aria-pressed={byTotal} onClick={() => setByTotal(true)}>Total a repartir</button>
+            <button type="button" className={byTotal ? 'choice' : 'choice primary'} aria-pressed={!byTotal} onClick={() => setByTotal(false)}>Cuota por persona</button>
+          </div>
+          {byTotal ? (
+            <Field label="Total a repartir"><input inputMode="decimal" value={total} onChange={(ev) => setTotal(ev.target.value)} placeholder="Ej.: 1080" /></Field>
+          ) : (
+            <Field label={mode === 'TANDA' ? 'Cuánto paga cada persona en cada pago' : 'Cuánto paga cada persona'}><input inputMode="decimal" value={each} onChange={(ev) => setEach(ev.target.value)} placeholder="Ej.: 180" /></Field>
+          )}
           <Field label="Tiempo para apuntarse">
             <select value={hours} onChange={(ev) => setHours(ev.target.value)}>
               {HOURS.map((h) => <option key={h.v} value={h.v}>{h.label}</option>)}
@@ -372,13 +391,19 @@ export function VaquitaBoard(p: StageProps) {
 
   if (v && (state === 'open' || state === 'due')) {
     const total = v.total ?? 0;
+    // No total: a fee per person, so what grows with each signup is the total.
+    const fee = v.total ? 0 : v.each;
     const guess = enrolled.length ? splitTotal(total, enrolled.length).each : 0;
+    const soFar = fee * (v.mode === 'ONCE' ? 1 : (v.periods ?? 1)) * enrolled.length;
+    const running = fee
+      ? (enrolled.length ? `Van ${pesos(soFar)} en total` : 'Todavía nadie')
+      : (guess ? `Hoy tocaría ${pesos(guess)} a cada quien` : 'Todavía nadie');
     const copy = () => { void navigator.clipboard.writeText(joinLink).then(() => setCopied(true)).catch(() => undefined); };
     return (
       <section className="stack">
         <Character name="cobrador" />
-        <Title kicker={state === 'open' ? 'Inscripción abierta' : 'Repartiendo'}>{v.name}</Title>
-        <p className="lead">Total a repartir: {pesos(total)}. Se divide entre quienes se apunten.</p>
+        <Title kicker={state === 'open' ? 'Inscripción abierta' : fee ? 'Creando cobros' : 'Repartiendo'}>{v.name}</Title>
+        <p className="lead">{fee ? `${scheduleLabel(v)}. El total depende de cuántos se apunten.` : `Total a repartir: ${pesos(total)}. Se divide entre quienes se apunten.`}</p>
         {state === 'open' ? (
           <div className="stat" role="status">
             <p><strong>Cierra en:</strong></p>
@@ -386,15 +411,15 @@ export function VaquitaBoard(p: StageProps) {
             <p className="hint">{whenLabel(v.signupUntil ?? '')}</p>
           </div>
         ) : noAccount ? null : (
-          <p className="note" role="status"><span>La lista ya cerró. Estamos repartiendo la cuenta y creando los cobros; en un momento aparece aquí.</span></p>
+          <p className="note" role="status"><span>La lista ya cerró. Estamos creando los cobros; en un momento aparece aquí.</span></p>
         )}
         {noAccount ? (
           <>
-            <Alert>Esta vaquita no tiene una cuenta activa que reciba el dinero, así que todavía no se puede repartir ni crear los cobros. Agrega o activa una cuenta y se repartirá.</Alert>
+            <Alert>Esta vaquita no tiene una cuenta activa que reciba el dinero, así que todavía no se pueden crear los cobros. Agrega o activa una cuenta y se crearán.</Alert>
             <Choice primary icon={<IcoBank />} label="Ver mis cuentas" hint="Agregar o revisar la cuenta que recibe" onClick={() => onView({ id: 'accounts', page: 0 })} />
           </>
         ) : null}
-        <p className="progress-line"><strong>Se apuntaron: {enrolled.length}</strong><span>{guess ? `Hoy tocaría ${pesos(guess)} a cada quien` : 'Todavía nadie'}</span></p>
+        <p className="progress-line"><strong>Se apuntaron: {enrolled.length}</strong><span>{running}</span></p>
         {enrolled.map((x) => (
           <div key={x.id} className="person">
             <span className="person-name">{x.name}{x.self ? ' (tú)' : ''}</span>
@@ -410,11 +435,13 @@ export function VaquitaBoard(p: StageProps) {
             {people.some((x) => x.self) ? null : <Choice label="Sumarme a la vaquita" hint="Si tú también aportas" onClick={() => onView({ id: 'join-self' })} />}
             {sure ? (
               <div className="stack">
-                <Alert>{enrolled.length ? (enrolled.length === 1 ? 'Se dejará de aceptar gente y el total se cobrará a la única persona que ya se apuntó.' : `Se dejará de aceptar gente y el total se dividirá entre las ${enrolled.length} personas que ya se apuntaron.`) : 'Todavía nadie se apuntó. Si cierras ahora, la vaquita queda vacía.'}</Alert>
-                <Choice danger label={p.busy ? 'Un momento…' : 'Sí, cerrar y repartir'} onClick={() => { setSure(false); closeSignup(true); }} />
+                <Alert>{!enrolled.length ? 'Todavía nadie se apuntó. Si cierras ahora, la vaquita queda vacía.'
+                  : fee ? `Se dejará de aceptar gente y se cobrará la cuota a ${enrolled.length === 1 ? 'la única persona que ya se apuntó' : `las ${enrolled.length} personas que ya se apuntaron`}.`
+                  : enrolled.length === 1 ? 'Se dejará de aceptar gente y el total se cobrará a la única persona que ya se apuntó.' : `Se dejará de aceptar gente y el total se dividirá entre las ${enrolled.length} personas que ya se apuntaron.`}</Alert>
+                <Choice danger label={p.busy ? 'Un momento…' : fee ? 'Sí, cerrar y cobrar' : 'Sí, cerrar y repartir'} onClick={() => { setSure(false); closeSignup(true); }} />
                 <Choice label="No, seguir esperando" onClick={() => setSure(false)} />
               </div>
-            ) : <Choice label="Cerrar la inscripción ahora" hint="Reparte entre quienes ya se apuntaron" onClick={() => setSure(true)} />}
+            ) : <Choice label="Cerrar la inscripción ahora" hint={fee ? 'Cobra a quienes ya se apuntaron' : 'Reparte entre quienes ya se apuntaron'} onClick={() => setSure(true)} />}
           </>
         ) : null}
       </section>

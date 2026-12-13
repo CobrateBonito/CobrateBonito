@@ -222,7 +222,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
           if (now && pending) notice = await sendPush(client, now, person.tel, pending.accountId);
           return redirect(`?who=${encodeURIComponent(who)}&notice=${notice}`);
         }
-        const waiting = collecting && !mineRaw.length ? { untilLabel, closed: signup === 'due', total: vq?.total } : undefined;
+        const waiting = collecting && !mineRaw.length ? { untilLabel, closed: signup === 'due', total: vq?.total, each: vq && !vq.total ? vq.each : undefined } : undefined;
         const page = !mineRaw.length
           ? { kind: 'unavailable' as const }
           : pending
@@ -239,7 +239,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
         title: row.title,
         style: STYLE,
         font: FONT,
-        summary: vq ? (vq.heads > 0 ? `${scheduleLabel(vq)}${fullEquation(vq) ? `. ${fullEquation(vq)}` : ''}` : vq.total ? `Total a repartir: ${pesos(vq.total)}. Se divide entre quienes se apunten.` : undefined) : undefined,
+        summary: vq ? (vq.heads > 0 ? `${scheduleLabel(vq)}${fullEquation(vq) ? `. ${fullEquation(vq)}` : ''}` : vq.total ? `Total a repartir: ${pesos(vq.total)}. Se divide entre quienes se apunten.` : collecting ? `${scheduleLabel(vq)}. El total depende de cuántos se apunten.` : undefined) : undefined,
         // Anyone who opens the group link can sign up while the list is open (only when the app's own address is known).
         joinUrl: signup === 'open' && row.base && BASE.test(row.base) && proj.data?.token ? `${row.base}/?i=${encodeURIComponent(proj.data.token)}` : undefined,
         note: signup === 'open' ? `Inscripción abierta hasta el ${untilLabel}. Toca tu nombre cuando cierre.` : signup === 'due' ? 'La lista ya cerró. Estamos repartiendo la cuenta.' : undefined,
