@@ -11,7 +11,7 @@ import { Alert, Choice, Field, IcoBank, IcoClock, IcoPeople, Status, Title } fro
 import { accountWords, maskedAccount, parseAmount } from './model';
 import { Steps } from './pickers';
 import {
-  buildVaquita, formReady, fullEquation, pesos, personShare, plannedTotal, progress, remindAll, remindOne, scheduleLabel, signupState, splitTotal, timeLeft, todayMx, whenLabel, type Cadence, type VaquitaFormInput, type VaquitaMode,
+  buildOpenVaquita, buildVaquita, formReady, MAX_HEADS, fullEquation, pesos, personShare, plannedTotal, progress, remindAll, remindOne, scheduleLabel, signupState, splitTotal, timeLeft, todayMx, whenLabel, type Cadence, type VaquitaFormInput, type VaquitaMode,
 } from './vaquita';
 
 const HOURS: { v: number; label: string }[] = [
@@ -38,6 +38,8 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
   const [heads, setHeads] = useState('');
   const [byTotal, setByTotal] = useState(true);
   const [each, setEach] = useState('');
+  // With a fee per person, the number of people can be left open: whoever signs up.
+  const [anyHeads, setAnyHeads] = useState(false);
   const [hours, setHours] = useState('24');
   const [cadence, setCadence] = useState<Cadence>('MONTHLY');
   const [periods, setPeriods] = useState('4');
@@ -51,7 +53,8 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
   const totalNum = parseAmount(total);
   const eachNum = parseAmount(each);
   const pays = Number(periods);
-  const input: VaquitaFormInput = { kind: kind === 'choose' ? 'fixed' : kind, name, total, each, byTotal, heads, mode, cadence, periods, start, hours };
+  const input: VaquitaFormInput = { kind: kind === 'choose' ? 'fixed' : kind, name, total, each, byTotal, heads, anyHeads, mode, cadence, periods, start, hours };
+  const openCount = kind === 'fixed' && !byTotal && anyHeads;
   const ready = formReady(input, today);
   const split = kind === 'fixed' && byTotal ? splitTotal(totalNum, n) : null;
   // The same words the public page and the board will show.
@@ -63,6 +66,9 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
   const createInput = (): Parameters<typeof onCreateProject>[0] => {
     if (kind === 'open') {
       return { name: name.trim(), heads: 0, mode, total: totalNum, signupHours: Number(hours), cadence, periods: pays, start };
+    }
+    if (openCount) {
+      return { name: name.trim(), heads: 0, mode, each: eachNum, signupHours: Number(hours), cadence, periods: pays, start };
     }
     return {
       name: name.trim(),
@@ -139,8 +145,8 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
         {accountBlock}
         <Title kicker="Nueva vaquita">¿Cómo la armamos?</Title>
         <Choice primary mark="🔗" label="Que se apunten con un link" hint="Hago un QR y un enlace. El total se reparte entre quienes se apunten a tiempo." onClick={() => setKind('open')} />
-        <p className="hint">Si todavía no sabes quiénes participarán, elige la primera opción.</p>
-        <Choice mark="✍️" label="Ya tengo los datos" hint="Escribo el monto y cuántas personas son." onClick={() => setKind('fixed')} />
+        <p className="hint">Si vas a repartir un total y todavía no sabes quiénes participarán, elige la primera opción.</p>
+        <Choice mark="✍️" label="Ya tengo los datos" hint="Escribo el monto, o la cuota de cada persona." onClick={() => setKind('fixed')} />
         {projects.length ? <Choice label="Volver" onClick={() => onView({ id: 'projects' })} /> : null}
       </section>
     );
@@ -172,7 +178,9 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
   // 3. The review card: what will be created, with the receiving account masked. Nothing is created
   // until "Crear vaquita" is tapped; "Editar" goes back to the form with the data intact.
   if (phase === 'review') {
-    const built = kind === 'fixed'
+    const built = openCount
+      ? buildOpenVaquita({ name: name.trim(), each: eachNum, until: new Date(Date.now() + Number(hours) * 3_600_000).toISOString(), mode, cadence, periods: pays, start }, today)
+      : kind === 'fixed'
       ? buildVaquita({ name: name.trim(), heads: n, mode, total: byTotal ? totalNum : undefined, each: byTotal ? undefined : eachNum, cadence, periods: pays, start }, today)
       : null;
     const v = built && built.ok ? built.vaquita : null;
@@ -197,6 +205,13 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
                 <p><strong>Tiempo para apuntarse:</strong> {hourLabel}</p>
                 <p><strong>Aportación por persona:</strong> Se reparte entre quienes se apunten.</p>
               </>
+            ) : v && openCount ? (
+              <>
+                <p><strong>Personas:</strong> Todos los que se apunten (máximo {MAX_HEADS})</p>
+                <p><strong>Aportación por persona:</strong> {mode === 'ONCE' ? pesos(v.each) : `${pesos(v.each)} en cada pago`}</p>
+                <p><strong>Monto total esperado:</strong> Dependerá de cuántos se apunten cuando se cierre la inscripción.</p>
+                <p><strong>Tiempo para apuntarse:</strong> {hourLabel}</p>
+              </>
             ) : v ? (
               <>
                 <p><strong>Total a juntar:</strong> {pesos(plannedTotal(v).total)}</p>
@@ -204,7 +219,7 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
                 <p><strong>Aportación por persona:</strong> {mode === 'ONCE' ? pesos(v.each) : `${pesos(v.each)} en cada pago`}</p>
               </>
             ) : null}
-            <p><strong>Modalidad:</strong> {kind === 'open'
+            <p><strong>Modalidad:</strong> {kind === 'open' || openCount
               ? (mode === 'ONCE' ? 'Un pago' : `Tanda · ${pays} pagos, ${cadenceLabel}`)
               : v ? (mode === 'ONCE' ? 'Un pago' : `Tanda · ${scheduleLabel(v)}`) : ''}</p>
             <p><strong>Cuenta receptora:</strong> {activeAccount ? maskedAccount(activeAccount) : 'Sin cuenta activa'}</p>
@@ -225,6 +240,14 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
     );
   }
 
+  const hoursField = (
+    <Field label="Tiempo para apuntarse">
+      <select value={hours} onChange={(ev) => setHours(ev.target.value)}>
+        {HOURS.map((h) => <option key={h.v} value={h.v}>{h.label}</option>)}
+      </select>
+    </Field>
+  );
+
   if (kind === 'open') {
     return (
       <section className="stack">
@@ -236,11 +259,7 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
           {formError ? <Alert>{formError}</Alert> : null}
           <Field label="Nombre"><input value={name} onChange={(ev) => setName(ev.target.value)} required placeholder="Ej.: Pizzas del viernes" autoComplete="off" /></Field>
           <Field label="Total a repartir"><input inputMode="decimal" value={total} onChange={(ev) => setTotal(ev.target.value)} placeholder="Ej.: 1080" /></Field>
-          <Field label="Tiempo para apuntarse">
-            <select value={hours} onChange={(ev) => setHours(ev.target.value)}>
-              {HOURS.map((h) => <option key={h.v} value={h.v}>{h.label}</option>)}
-            </select>
-          </Field>
+          {hoursField}
           {payments}
           {!ready.ok ? <p className="hint">Te falta: {ready.missing.join(', ')}.</p> : null}
           <Choice primary type="submit" label={busy ? 'Un momento…' : 'Revisar la vaquita'} disabled={!ready.ok || busy} />
@@ -267,7 +286,20 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
         ) : (
           <Field label={mode === 'TANDA' ? 'Cuánto paga cada persona en cada pago' : 'Cuánto paga cada persona'}><input inputMode="decimal" value={each} onChange={(ev) => setEach(ev.target.value)} placeholder="Ej.: 180" /></Field>
         )}
-        <Field label="Número de personas"><input inputMode="numeric" value={heads} onChange={(ev) => setHeads(ev.target.value)} placeholder="Ej.: 6" /></Field>
+        {byTotal ? null : (
+          <div className="dock-row" role="group" aria-label="Cuántas personas son">
+            <button type="button" className={anyHeads ? 'choice' : 'choice primary'} aria-pressed={!anyHeads} onClick={() => setAnyHeads(false)}>Número fijo</button>
+            <button type="button" className={anyHeads ? 'choice primary' : 'choice'} aria-pressed={anyHeads} onClick={() => setAnyHeads(true)}>Todos los que se apunten (máximo {MAX_HEADS})</button>
+          </div>
+        )}
+        {openCount ? (
+          <>
+            <p className="hint">Se apuntan con un enlace. A cada quien le llega su cobro cuando se cierre la inscripción, y el total depende de cuántos se apunten.</p>
+            {hoursField}
+          </>
+        ) : (
+          <Field label="Número de personas"><input inputMode="numeric" value={heads} onChange={(ev) => setHeads(ev.target.value)} placeholder="Ej.: 6" /></Field>
+        )}
         {preview ? <p className="eq">{preview}</p> : null}
         {payments}
         {!ready.ok ? <p className="hint">Te falta: {ready.missing.join(', ')}.</p> : null}
@@ -372,13 +404,19 @@ export function VaquitaBoard(p: StageProps) {
 
   if (v && (state === 'open' || state === 'due')) {
     const total = v.total ?? 0;
+    // No total: a fee per person, so what grows with each signup is the total.
+    const fee = v.total ? 0 : v.each;
     const guess = enrolled.length ? splitTotal(total, enrolled.length).each : 0;
+    const soFar = fee * (v.mode === 'ONCE' ? 1 : (v.periods ?? 1)) * enrolled.length;
+    const running = fee
+      ? (enrolled.length ? `Van ${pesos(soFar)} en total` : 'Todavía nadie')
+      : (guess ? `Hoy tocaría ${pesos(guess)} a cada quien` : 'Todavía nadie');
     const copy = () => { void navigator.clipboard.writeText(joinLink).then(() => setCopied(true)).catch(() => undefined); };
     return (
       <section className="stack">
         <Character name="cobrador" />
-        <Title kicker={state === 'open' ? 'Inscripción abierta' : 'Repartiendo'}>{v.name}</Title>
-        <p className="lead">Total a repartir: {pesos(total)}. Se divide entre quienes se apunten.</p>
+        <Title kicker={state === 'open' ? 'Inscripción abierta' : fee ? 'Creando cobros' : 'Repartiendo'}>{v.name}</Title>
+        <p className="lead">{fee ? `${scheduleLabel(v)}. El total depende de cuántos se apunten.` : `Total a repartir: ${pesos(total)}. Se divide entre quienes se apunten.`}</p>
         {state === 'open' ? (
           <div className="stat" role="status">
             <p><strong>Cierra en:</strong></p>
@@ -386,15 +424,15 @@ export function VaquitaBoard(p: StageProps) {
             <p className="hint">{whenLabel(v.signupUntil ?? '')}</p>
           </div>
         ) : noAccount ? null : (
-          <p className="note" role="status"><span>La lista ya cerró. Estamos repartiendo la cuenta y creando los cobros; en un momento aparece aquí.</span></p>
+          <p className="note" role="status"><span>La lista ya cerró. Estamos creando los cobros; en un momento aparece aquí.</span></p>
         )}
         {noAccount ? (
           <>
-            <Alert>Esta vaquita no tiene una cuenta activa que reciba el dinero, así que todavía no se puede repartir ni crear los cobros. Agrega o activa una cuenta y se repartirá.</Alert>
+            <Alert>Esta vaquita no tiene una cuenta activa que reciba el dinero, así que todavía no se pueden crear los cobros. Agrega o activa una cuenta y se crearán.</Alert>
             <Choice primary icon={<IcoBank />} label="Ver mis cuentas" hint="Agregar o revisar la cuenta que recibe" onClick={() => onView({ id: 'accounts', page: 0 })} />
           </>
         ) : null}
-        <p className="progress-line"><strong>Se apuntaron: {enrolled.length}</strong><span>{guess ? `Hoy tocaría ${pesos(guess)} a cada quien` : 'Todavía nadie'}</span></p>
+        <p className="progress-line"><strong>Se apuntaron: {enrolled.length}</strong><span>{running}</span></p>
         {enrolled.map((x) => (
           <div key={x.id} className="person">
             <span className="person-name">{x.name}{x.self ? ' (tú)' : ''}</span>
@@ -410,11 +448,13 @@ export function VaquitaBoard(p: StageProps) {
             {people.some((x) => x.self) ? null : <Choice label="Sumarme a la vaquita" hint="Si tú también aportas" onClick={() => onView({ id: 'join-self' })} />}
             {sure ? (
               <div className="stack">
-                <Alert>{enrolled.length ? (enrolled.length === 1 ? 'Se dejará de aceptar gente y el total se cobrará a la única persona que ya se apuntó.' : `Se dejará de aceptar gente y el total se dividirá entre las ${enrolled.length} personas que ya se apuntaron.`) : 'Todavía nadie se apuntó. Si cierras ahora, la vaquita queda vacía.'}</Alert>
-                <Choice danger label={p.busy ? 'Un momento…' : 'Sí, cerrar y repartir'} onClick={() => { setSure(false); closeSignup(true); }} />
+                <Alert>{!enrolled.length ? 'Todavía nadie se apuntó. Si cierras ahora, la vaquita queda vacía.'
+                  : fee ? `Se dejará de aceptar gente y se cobrará la cuota a ${enrolled.length === 1 ? 'la única persona que ya se apuntó' : `las ${enrolled.length} personas que ya se apuntaron`}.`
+                  : enrolled.length === 1 ? 'Se dejará de aceptar gente y el total se cobrará a la única persona que ya se apuntó.' : `Se dejará de aceptar gente y el total se dividirá entre las ${enrolled.length} personas que ya se apuntaron.`}</Alert>
+                <Choice danger label={p.busy ? 'Un momento…' : fee ? 'Sí, cerrar y cobrar' : 'Sí, cerrar y repartir'} onClick={() => { setSure(false); closeSignup(true); }} />
                 <Choice label="No, seguir esperando" onClick={() => setSure(false)} />
               </div>
-            ) : <Choice label="Cerrar la inscripción ahora" hint="Reparte entre quienes ya se apuntaron" onClick={() => setSure(true)} />}
+            ) : <Choice label="Cerrar la inscripción ahora" hint={fee ? 'Cobra a quienes ya se apuntaron' : 'Reparte entre quienes ya se apuntaron'} onClick={() => setSure(true)} />}
           </>
         ) : null}
       </section>

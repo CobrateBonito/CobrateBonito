@@ -1025,7 +1025,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
             // A signup with a time limit has no people yet; otherwise the amount and the people are typed in.
             const built = input.signupHours
               ? buildOpenVaquita({
-                  name: input.name, total: input.total ?? 0, until: new Date(Date.now() + input.signupHours * 3_600_000).toISOString(),
+                  name: input.name, total: input.total, each: input.each, until: new Date(Date.now() + input.signupHours * 3_600_000).toISOString(),
                   mode: input.mode, cadence: input.cadence, periods: input.periods, start: input.start,
                 })
               : (!Number.isInteger(input.heads) || input.heads < 2 || input.heads > MAX_HEADS
@@ -1127,7 +1127,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
               if (accountId && !fresh.data.accountId) await client.models.Project.update({ id, accountId });
               await load();
             }, () => {
-              if (failed) setNote('No se pudo repartir todavía. Revisa que tengas una cuenta activa que reciba el dinero e inténtalo de nuevo.');
+              if (failed) setNote('No se pudo cerrar la lista todavía. Revisa que tengas una cuenta activa que reciba el dinero e inténtalo de nuevo.');
               else if (force) setNote('Listo. Ya se repartió entre quienes se apuntaron.');
             });
           }}

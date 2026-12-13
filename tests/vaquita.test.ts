@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { maskedAccount } from '../src/model.ts';
 import {
-  acceptJoin, buildOpenVaquita, buildVaquita, chargeRows, formReady, fullEquation, groupPageHtml, installments, parseVaquita, payLinkState, pesos, personInstallments, personShare, plannedTotal, progress, QR_EXPIRED_COPY, QR_TTL_MS,
+  acceptJoin, buildOpenVaquita, buildVaquita, chargeRows, finishSignup, formReady, fullEquation, groupPageHtml, installments, parseVaquita, payLinkState, pesos, personInstallments, personShare, plannedTotal, progress, QR_EXPIRED_COPY, QR_TTL_MS,
   remindAll, remindOne, schedule, scheduleLabel, splitTotal, type VaquitaFormInput,
 } from '../src/vaquita.ts';
 
@@ -252,4 +252,40 @@ test('review: the card data adds up — name, total, people, share, mode and mas
   const account = { id: 'a1', alias: 'Cuenta Pey de pruebas', legalName: 'Prueba', clabe: '012180000000002429', entity: 'PERSON' as const };
   assert.equal(maskedAccount(account), 'Cuenta Pey de pruebas ••••2429');
   assert.equal(maskedAccount(account).includes('01218000000000'), false);
+});
+
+test('fee per person with no set number of people: open, then everyone who signed up pays the fee', () => {
+  const now = Date.parse('2026-06-01T12:00:00Z');
+  const until = '2026-06-02T12:00:00.000Z';
+  const open = buildOpenVaquita({ name: 'Posada', each: 150, until, mode: 'ONCE' }, '2026-06-01');
+  assert.ok(open.ok);
+  assert.equal(open.vaquita.total, undefined);
+  const saved = parseVaquita(JSON.stringify(open.vaquita), '2026-06-01')!;
+  assert.equal(saved.each, 150);
+  assert.equal(saved.heads, 0);
+  assert.equal(scheduleLabel(saved), '$150 por persona');
+
+  const closed = finishSignup(saved, 7, now)!;
+  assert.equal(closed.heads, 7);
+  assert.equal(plannedTotal(closed).total, 1050);
+  assert.equal(chargeRows(closed, '2026-06-01', 6)[0].amount, 150);
+  assert.equal(parseVaquita(JSON.stringify(closed), '2026-06-03')!.each, 150);
+
+  const nobody = finishSignup(saved, 0, now)!;
+  assert.equal(parseVaquita(JSON.stringify(nobody), '2026-06-03')!.heads, 0);
+});
+
+test('a tanda with a fee per person charges the fee in every payment', () => {
+  const open = buildOpenVaquita({ name: 'Tanda', each: 100, until: '2026-06-02T12:00:00Z', mode: 'TANDA', cadence: 'WEEKLY', periods: 3, start: '2026-06-05' }, '2026-06-01');
+  assert.ok(open.ok);
+  assert.equal(scheduleLabel(open.vaquita), '3 pagos de $100 por persona, cada semana');
+  const closed = finishSignup(open.vaquita, 4, Date.parse('2026-06-03T00:00:00Z'))!;
+  assert.deepEqual(chargeRows(closed, '2026-06-03').map((r) => r.amount), [100, 100, 100]);
+});
+
+test('the form asks for a time limit, not a number of people, when the count is open', () => {
+  const input = { kind: 'fixed' as const, name: 'Posada', total: '', each: '150', byTotal: false, heads: '', anyHeads: true, mode: 'ONCE' as const, periods: '4', start: '2026-06-05', hours: '24' };
+  assert.deepEqual(formReady(input, '2026-06-01'), { ok: true, missing: [] });
+  assert.equal(formReady({ ...input, anyHeads: false }, '2026-06-01').ok, false);
+  assert.equal(formReady({ ...input, byTotal: true, total: '300' }, '2026-06-01').ok, false);
 });
