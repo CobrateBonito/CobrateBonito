@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { GUION } from '../src/guion.ts';
+import { GUION, guionLista } from '../src/guion.ts';
 
 const frases = (s: string) => s.split(/(?<=[.!?])\s+/).filter(Boolean);
 
@@ -43,4 +43,14 @@ test('cada pantalla apunta a un guion que existe', () => {
   ids.add('peligro-2');
   ids.add('peligro-3');
   for (const id of ids) assert.ok(id in GUION, `falta el guion ${id}`);
+});
+
+test('al abrir una lista se dice su nombre, tomado de la etiqueta del campo', () => {
+  const lista = (etiqueta: string | null) => ({
+    getAttribute: () => null,
+    closest: () => etiqueta === null ? null : { querySelector: () => ({ textContent: etiqueta }) },
+  }) as unknown as Element;
+  assert.equal(guionLista(lista('Cada cuánto')), 'Se abrió la lista Cada cuánto. Elige una.');
+  assert.equal(guionLista(lista('¿A qué cuenta llega?')), '¿A qué cuenta llega? Elige una opción de la lista.');
+  assert.equal(guionLista(lista(null)), 'Se abrió una lista. Elige una.');
 });
