@@ -269,10 +269,10 @@ button.step { font: inherit; padding: 0; cursor: pointer; }
 .auth-brand .wordmark-name { font-size: 1.6rem; }
 .wordmark-name { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
 .joined { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; font-weight: 700; }
-.where { width: 100%; display: flex; align-items: center; gap: var(--space-3); }
+.where { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .where-ico { flex: none; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border: var(--border-w); border-radius: 50%; background: var(--pink); font-size: 1.6rem; }
-.where-name { flex: 1; min-width: 0; font-size: 0.95rem; font-weight: 600; line-height: 1.25; overflow-wrap: break-word; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.where-switch { flex: none; min-height: 3rem; padding: 0 var(--space-4); border: var(--border-w); border-radius: var(--r-pill); background: var(--surface); font-weight: 800; }
+.where-name { flex: 1 1 7rem; min-width: min(7rem, 100%); font-size: 0.95rem; font-weight: 600; line-height: 1.25; }
+.where-switch { flex: none; white-space: nowrap; margin-left: auto; min-height: 3rem; padding: 0 var(--space-3); border: var(--border-w); border-radius: var(--r-pill); background: var(--surface); font-weight: 800; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .character-box { display: flex; justify-content: center; }
@@ -292,6 +292,7 @@ button.step { font: inherit; padding: 0; cursor: pointer; }
 
 @keyframes pop { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 .panel .stack > * { animation: pop 0.32s ease-out backwards; }
+.panel .stack > .modal-back { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -350,3 +351,48 @@ html[data-vista="simplificada"] .panel .stack > * { animation: none; }
 .help-btn { min-width: 44px; min-height: 44px; }
 html[data-vista="simplificada"] .help-btn,
 html[data-vista="simplificada"] .top-btn { width: 56px; height: 56px; min-width: 56px; min-height: 56px; }
+
+/* Botón delgado de la vista guiada: una sola línea, ojo y título. */
+.vista-switch { width: 100%; display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-4); border: var(--border-w); border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font-weight: 800; text-align: left; }
+.vista-switch .ico { width: 1.35rem; height: 1.35rem; }
+.vista-dialog { max-width: 28rem; text-align: left; }
+.vista-dialog p { margin: 0; font-weight: 700; }
+.vista-dialog h2 { text-align: left; }
+
+/* Vista guiada: paleta cálida (Pantone). La vista normal no se toca.
+   Texto navy sobre ecru = 8.09:1; blanco sobre navy = 10.17:1; navy sobre ámbar = 5.56:1;
+   ecru sobre bosque = 8.38:1; vino sobre ecru = 7.45:1. */
+html[data-vista="simplificada"] {
+  --bg: #F0E4CE;
+  --bone: #F0E4CE;
+  --surface: #FFFBF6;
+  --ink: #344350;
+  --dark: #344350;
+  --soft: #39413B;
+  --yellow: #E0B898;
+  --lime: #E0B898;
+  --pink: #B7A6C6;
+  --blue: #344350;
+  --bad: #643A48;
+  --white: #FFFBF6;
+}
+html[data-vista="simplificada"] body,
+html[data-vista="simplificada"] { background: #F0E4CE; color: #344350; }
+html[data-vista="simplificada"] .overline { background: #643A48; color: #F0E4CE; border-color: #344350; }
+html[data-vista="simplificada"] .choice.primary { box-shadow: 5px 5px 0 #9C543A; }
+html[data-vista="simplificada"] .dock-btn { background: #F0E4CE; color: #344350; }
+html[data-vista="simplificada"] .dock-btn.main { background: #E0B898; color: #344350; }
+html[data-vista="simplificada"] .top-btn.is-on { background: #39413B; color: #F0E4CE; }
+html[data-vista="simplificada"] .st-wait { background: #344350; color: #F0E4CE; }
+html[data-vista="simplificada"] .alert,
+html[data-vista="simplificada"] .choice.danger,
+html[data-vista="simplificada"] .st-bad,
+html[data-vista="simplificada"] .seal.bad,
+html[data-vista="simplificada"] .field-error { color: #643A48; }
+html[data-vista="simplificada"] .choice.danger { border-color: #643A48; box-shadow: 3px 3px 0 #643A48; }
+html[data-vista="simplificada"] .st-bad,
+html[data-vista="simplificada"] .seal.bad { border-color: #643A48; }
+html[data-vista="simplificada"] .vista-switch { background: #E0B898; }
+html[data-vista="simplificada"] input::placeholder { color: #9C543A; }
+/* En la vista guiada el monto es más grande: se achica para seguir en una línea. */
+html[data-vista="simplificada"] .stat .amount { font-size: clamp(1.65rem, 10.5vw, 2.6rem); white-space: nowrap; }

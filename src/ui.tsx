@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, ReactElement, ReactNode } from 'react';
 import { Children, cloneElement, isValidElement, useEffect, useId, useRef, useState } from 'react';
 import type { Kind } from './model';
 import { Wordmark } from './brand';
@@ -50,20 +50,74 @@ export function Status({ kind, children }: { kind: Kind; children: ReactNode }) 
 }
 
 /**
- * El interruptor de la vista guiada (internamente «simplificada»): un botón con role="switch", así que
- * funciona con teclado y anuncia su estado. El mismo componente y el mismo
- * estado en el inicio del proyecto y en «Tus proyectos».
+ * Botón delgado de la vista guiada: solo el ojo y el título. El cambio no ocurre al tocarlo:
+ * abre un aviso que explica qué va a pasar, y «Aceptar» es el que cambia la vista.
  */
 export function VistaSwitch({ vista, onVista }: { vista: Vista; onVista: (next: Vista) => void }) {
   const simple = vista === 'simplificada';
+  const [open, setOpen] = useState(false);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const textId = useId();
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    modalRef.current?.querySelector('button')?.focus();
+    return () => { prev?.focus(); };
+  }, [open]);
+  function onDialogKey(e: ReactKeyboardEvent<HTMLDivElement>) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); return; }
+    if (e.key !== 'Tab') return;
+    const focusable = [...(modalRef.current?.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])') ?? [])]
+      .filter((el) => !(el as HTMLElement).hasAttribute('disabled')) as HTMLElement[];
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+  const heading = simple ? '¿Volver a la vista normal?' : '¿Pasar a la vista guiada?';
+  const next: Vista = simple ? 'completa' : 'simplificada';
   return (
-    <button type="button" className="choice" role="switch" aria-checked={simple} onClick={() => onVista(simple ? 'completa' : 'simplificada')}>
-      <IcoEye />
-      <span className="choice-text">
-        <span className="choice-label">Vista guiada · {simple ? 'Activada' : 'Apagada'}</span>
-        <small>Letra y botones grandes, un paso a la vez. Para adultos mayores o si prefieres menos opciones.</small>
-      </span>
-    </button>
+    <>
+      <button
+        type="button"
+        className="vista-switch"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={simple ? 'Vista guiada, activada. Abrir la explicación para volver a la vista normal.' : 'Vista guiada, apagada. Abrir la explicación para activarla.'}
+        onClick={() => setOpen(true)}
+      >
+        <IcoEye />
+        <span>Vista guiada</span>
+      </button>
+      {open ? (
+        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions, jsx-a11y/no-noninteractive-element-interactions -- the backdrop only closes the dialog on a pointer tap; the keyboard closes it with Esc.
+        <div className="modal-back" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }} onKeyDown={onDialogKey}>
+          <div className="modal vista-dialog" ref={modalRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={textId}>
+            <h2 id={titleId}>{heading}</h2>
+            <div id={textId}>
+              {simple ? (
+                <>
+                  <p>Vuelves a la vista de siempre. La letra y los botones recuperan su tamaño.</p>
+                  <p>Aparecen otra vez todas las opciones: la vaquita, más opciones, la seguridad y la configuración.</p>
+                  <p>Los colores vuelven al amarillo, el rosa y el verde de Cóbrate bonito.</p>
+                </>
+              ) : (
+                <>
+                  <p>La letra y los botones se hacen más grandes, y ves un paso a la vez: cobrar y quién falta.</p>
+                  <p>Se ocultan la vaquita detallada, más opciones y la configuración. Si hace falta dar de alta algo, se pide ayuda.</p>
+                  <p>Los colores pasan a tonos cálidos, para que se note que estás en la vista guiada.</p>
+                </>
+              )}
+              <p>Tus vaquitas, personas y cobros no cambian.</p>
+            </div>
+            <Choice label="Cancelar" onClick={() => setOpen(false)} />
+            <Choice primary label="Aceptar" onClick={() => { setOpen(false); onVista(next); }} />
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
 

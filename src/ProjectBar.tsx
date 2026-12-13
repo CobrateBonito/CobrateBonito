@@ -1,4 +1,4 @@
-// The top of every screen inside a project: its drawing and name on the left, and a discreet "Cambiar" on the right.
+// The top of every screen inside a project: its drawing and name on the left, and "Mis vaquitas" on the right.
 import { useState } from 'react';
 import type { Proj } from './model';
 import { iconChoices, projectIcon } from './projectIcons';
@@ -10,8 +10,8 @@ export function ProjectBar({ project, projects, open, onToggle }: { project: Pro
       <span className="where-ico" aria-hidden="true"><Glyph g={projectIcon(project, projects).glyph} img={projectIcon(project, projects).img} /></span>
       <span className="where-name">{project.name || 'Mi proyecto'}</span>
       <span className="sr-only">Cóbrate bonito</span>
-      <button type="button" className="where-switch" aria-expanded={open} onClick={onToggle}>
-        {open ? 'Cerrar ▴' : 'Cambiar ▾'}
+      <button type="button" className="where-switch" aria-expanded={open} aria-label={open ? 'Cerrar' : 'Mis vaquitas'} title={open ? 'Cerrar' : 'Mis vaquitas'} onClick={onToggle}>
+        {open ? 'Cerrar ▴' : 'Mis vaquitas ▾'}
       </button>
     </div>
   );
