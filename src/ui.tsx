@@ -42,8 +42,6 @@ export const IcoHome = () => <Icon><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v
 export const IcoBack = () => <Icon><path d="M15 5l-7 7 7 7" /></Icon>;
 export const IcoOut = () => <Icon><path d="M10 5H6v14h4M10 12h9M16 8l4 4-4 4" /></Icon>;
 export const IcoEye = () => <Icon><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="2.5" /></Icon>;
-export const IcoListen = () => <Icon><path d="M4 10v4h3l4 3V7L7 10z" /><path d="M15 9.2a3.6 3.6 0 010 5.6M17.4 7a6.5 6.5 0 010 10" /></Icon>;
-
 const KIND_ICON = { paid: IcoCheck, wait: IcoClock, due: IcoRing, bad: IcoAlert };
 
 export function Status({ kind, children }: { kind: Kind; children: ReactNode }) {
@@ -218,9 +216,10 @@ export function Shell({ canBack, onBack, onHome, onCharge, onHelp, note, bar, ch
   bar?: ReactNode;
   children: ReactNode;
 }) {
-  // Sprint 5 L4 (voz guía): "Escuchar" y "Activar voz" / "Apagar voz" viven en la cabecera,
-  // junto al botón "?" (otra línea). Reusan .dock-btn: no se toca index.css en este sprint.
+  // "Escuchar" y "Activar voz" / "Apagar voz" viven en la cabecera, junto al botón "?".
+  // En pantallas angostas son solo ícono (el texto sigue en aria-label y title) para no tapar el nombre.
   const voiceOn = useA11y().voice;
+  const voiceLabel = voiceOn ? 'Apagar voz' : 'Activar voz';
   // "Escuchar" repite la pantalla actual. No enciende la guía. La llamada a speak queda
   // dentro del tap: iPhone lo exige.
   const listen = () => { speak(guionActual()); };
@@ -243,17 +242,26 @@ export function Shell({ canBack, onBack, onHome, onCharge, onHelp, note, bar, ch
     <div className="app">
       <header className="top">
         {bar ?? <Wordmark />}
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: '0.5rem' }}>
-          <button type="button" className="dock-btn" style={{ flex: 'none' }} onClick={listen}>
-            <IcoListen />
-            <span>Escuchar</span>
+        <div className="top-actions">
+          <button type="button" className="top-btn" onClick={listen} aria-label="Escuchar" title="Escuchar">
+            {/* Lucide rotate-ccw, MIT. Flaticon devolvió 403 sin sesión. */}
+            <svg className="top-emoji" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            <span className="top-btn-label">Escuchar</span>
           </button>
-          <button type="button" className="dock-btn" style={{ flex: 'none' }} role="switch" aria-checked={voiceOn} onClick={toggleVoice}>
-            <IcoListen />
-            <span>{voiceOn ? 'Apagar voz' : 'Activar voz'}</span>
+          <button type="button" className={voiceOn ? 'top-btn is-on' : 'top-btn is-off'} role="switch" aria-checked={voiceOn} aria-label={voiceLabel} title={voiceLabel} onClick={toggleVoice}>
+            {/* Lucide speech, MIT: perfil hablando. */}
+            <svg className="top-emoji" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M8.8 20v-4.1l1.9.2a2.3 2.3 0 0 0 2.164-2.1V8.3A5.37 5.37 0 0 0 2 8.25c0 2.8.656 3.054 1 4.55a5.8 5.8 0 0 1 .029 2.758L2 20" />
+              <path d="M19.8 17.8a7.5 7.5 0 0 0 .003-10.603" />
+              <path d="M17 15a3.5 3.5 0 0 0-.025-4.975" />
+            </svg>
+            <span className="top-btn-label">{voiceLabel}</span>
           </button>
           {onHelp ? (
-            <button type="button" className="help-btn" onClick={onHelp} aria-label="Ayuda: ver la guía">
+            <button type="button" className="top-btn help-btn" onClick={onHelp} aria-label="Ayuda: ver la guía" title="Ayuda: ver la guía">
               ?
             </button>
           ) : null}
