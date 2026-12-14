@@ -2,7 +2,7 @@
 
 Todos los umbrales de esta página son **propuestas razonables, pendientes de confirmar por el equipo**.
 Se eligieron en la escala de los límites que ya existían (inscripción: 6 POST/h por IP,
-40/h por token, 30 GET/h por IP; envío CoDi: 3/h por cobro; `who` desconocido: 20/h por
+40/h por token, 30 GET/h por IP; envío CoDi: 6/h por cobro; `who` desconocido: 20/h por
 enlace), no como valores definitivos. Si el equipo cambia un número, cambia solo la
 constante en el handler indicado; la clave y la ventana no cambian.
 
@@ -29,17 +29,19 @@ constante en el handler indicado; la clave y la ventana no cambian.
 | Página pública de pago/recibo/grupo (GET, HEAD y POST) | `page:<token16>:<hora>` | 200 | `amplify/functions/share/handler.ts` (`PAGE_PER_LINK_PER_HOUR`) | página de enlace vencido (404) |
 | Página pública, por IP (todos los enlaces) | `pageip:<hashIP>:<hora>` | 600 | `share/handler.ts` (`PAGE_PER_IP_PER_HOUR`) | página de enlace vencido (404) |
 | `who` desconocido en página de grupo | `who:<token16>:<hora>` | 20 | `share/handler.ts` (`missLimited`, `WHO_MISS_MAX` en `src/personalPay.ts`) | página de enlace vencido (404) |
-| Envío CoDi a un teléfono (push) | `push:<chargeId>:<hora>` | 3 | `share/handler.ts` (`PUSH_PER_HOUR` en `src/personalPay.ts`) | aviso `limited`, no se envía nada |
+| Envío CoDi a un teléfono (push) | `push:<chargeId>:<hora>` | 6 | `share/handler.ts` (`PUSH_PER_HOUR` en `src/personalPay.ts`) | aviso `limited`, no se envía nada |
 | `peyAction` checkClabe | `pey:<sub>:checkClabe:<hora>` | 20 | `amplify/functions/pey/handler.ts` (`PEY_LIMITS`) | error genérico |
 | `peyAction` registerAccount | `pey:<sub>:registerAccount:<hora>` | 5 | `pey/handler.ts` (`PEY_LIMITS`) | error genérico |
 | `peyAction` refreshAccount («Consultar estado») | `pey:<sub>:refreshAccount:<hora>` | 10 | `pey/handler.ts` (`PEY_LIMITS`) | error genérico |
-| `peyAction` requestCodi | `pey:<sub>:requestCodi:<hora>` | 10 | `pey/handler.ts` (`PEY_LIMITS`) | error genérico |
+| `peyAction` requestCodi | `pey:<sub>:requestCodi:<hora>` | 50 | `pey/handler.ts` (`PEY_LIMITS`) | error genérico |
 | `peyAction` requestQr | `pey:<sub>:requestQr:<hora>` | 10 | `pey/handler.ts` (`PEY_LIMITS`) | error genérico |
 | `peyAction` checkCharge | `pey:<sub>:checkCharge:<hora>` | 30 | `pey/handler.ts` (`PEY_LIMITS`) | error genérico |
 
 Notas sobre los valores elegidos:
 
-- `requestCodi` / `requestQr` en 10/h por persona: enviar un cobro es la acción más
+- `requestCodi` en 50/h por persona (quien da un taller pide el pago a muchos alumnos seguidos) y
+  6/h por cobro en la página de quien paga (la solicitud se pierde si no está dentro de la app del
+  banco). `requestQr` en 10/h por persona: enviar un cobro es la acción más
   sensible y la que más cuesta en Pey; 10 cubre reintentos legítimos (QR vencido, número
   equivocado) sin dejar pedir en bucle.
 - `refreshAccount` en 10/h: la revisión rutinaria la hace el job programado
