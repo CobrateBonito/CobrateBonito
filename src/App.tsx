@@ -40,7 +40,7 @@ const shareUrl = (outputs as { custom?: { shareUrl?: string } }).custom?.shareUr
 const HIDDEN_IN_SIMPLE: ReadonlySet<string> = new Set([
   'more', 'danger', 'end-project', 'links', 'security', 'accounts', 'account',
   'add-account', 'people', 'person-data', 'person-edit',
-  'charge-more', 'charge-edit', 'new-charge', 'add-person', 'places', 'seats',
+  'charge-more', 'charge-edit', 'add-person', 'places', 'seats',
   'seat', 'reg-qr', 'places-settings', 'keyring-hub', 'keyrings', 'keyring',
   'keyring-help', 'keyring-write', 'vaquita', 'group', 'new-project',
   'join-self',

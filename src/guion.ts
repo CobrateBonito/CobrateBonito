@@ -45,6 +45,7 @@ export const GUION: Record<string, Guion> = {
     const efectivo = CASH_ENABLED ? ` Si ya te dio el dinero, toca ${guiada ? 'Ya me pagó en efectivo' : 'Efectivo'}.` : '';
     return `${nombre(el)} va a pagar${monto(el) ? ` ${monto(el)}` : ''}. Para el código, toca ${codigo}.${pedir}${efectivo}`;
   },
+  extraordinario: 'Escribe para qué es el cobro y cuánto. Luego toca Crear cobro.',
   pedir: 'Toca el nombre de quien va a recibir el aviso en su celular.',
   'cobrar-efectivo': (el) => `¿Ya te dio ${nombre(el)} el dinero en la mano? Si sí, toca Sí, ya lo recibí. Si no, toca No, regresar.`,
   esperando: (el) => `Estamos esperando a que ${nombre(el)} pague. Cuando pague, aquí se marca solo. Si quieres saber ya, toca Revisar si ya pagó.`,
