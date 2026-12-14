@@ -193,6 +193,13 @@ export function Stage(p: StageProps) {
   if (v.id === 'owing') return <GroupOwing {...p} page={v.page} />;
   // La guía no necesita proyecto: un usuario nuevo no tiene ninguno todavía.
   if (v.id === 'guia') return <Guia paso={v.paso} repaso={v.repaso} onPaso={p.onGuiaPaso} onEmpezar={p.onGuiaEmpezar} onVolver={p.onGuiaVolver} />;
+  // Settings of the account, not of a project: a brand new user has none yet, so these come before the welcome.
+  if (v.id === 'settings') return <Settings {...p} />;
+  if (v.id === 'help') return <HelpView onView={p.onView} />;
+  if (v.id === 'privacy') return <PrivacyView />;
+  if (v.id === 'access') return <Access />;
+  if (v.id === 'danger') return <DangerZone {...p} />;
+  if (v.id === 'security') return <Security />;
   if (v.id === 'projects' || !p.project) return <ProjectsView {...p} />;
   if (v.id === 'home') return <Home {...p} />;
   if (v.id === 'who') return <Who {...p} page={v.page} />;
@@ -207,14 +214,8 @@ export function Stage(p: StageProps) {
   if (v.id === 'paid') return <PaidStep {...p} charge={findCharge(p.charges, v.chargeId)} />;
   if (v.id === 'receipt') return <ReceiptStep {...p} charge={findCharge(p.charges, v.chargeId)} />;
   if (v.id === 'more') return <More {...p} />;
-  if (v.id === 'settings') return <Settings {...p} />;
-  if (v.id === 'help') return <HelpView onView={p.onView} />;
-  if (v.id === 'privacy') return <PrivacyView />;
-  if (v.id === 'access') return <Access />;
-  if (v.id === 'danger') return <DangerZone {...p} />;
   if (v.id === 'links') return <SentLinks {...p} />;
   if (v.id === 'end-project') return <EndProject {...p} />;
-  if (v.id === 'security') return <Security />;
   if (v.id === 'places') return <PlacesHub {...p} />;
   if (v.id === 'seats') return <Seats {...p} page={v.page} only={v.only} />;
   if (v.id === 'seat') return <SeatDetail {...p} personId={v.personId} />;
