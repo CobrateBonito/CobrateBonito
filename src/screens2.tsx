@@ -35,6 +35,7 @@ export function Settings(p: StageProps) {
   return (
     <section className="stack">
       <Title kicker="Tu cuenta">Más opciones</Title>
+      <Choice icon={<IcoBank />} label="Cuenta que recibe" hint="A dónde llega el dinero" onClick={() => onView({ id: 'accounts', page: 0 })} />
       <Choice icon={<IcoKey />} label="Seguridad" hint="Verificación en dos pasos (opcional)" onClick={() => onView({ id: 'security' })} />
       <Choice icon={<IcoKey />} label="Aviso de privacidad" hint="Qué datos tratamos y qué puedes pedir" onClick={() => onView({ id: 'privacy' })} />
       <Choice mark="❓" label="Ayuda" hint="Qué es CoDi y qué revisa Pey" onClick={() => onView({ id: 'help' })} />

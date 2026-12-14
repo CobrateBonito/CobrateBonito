@@ -30,6 +30,7 @@ function AuthLogo() {
 I18n.putVocabularies(translations);
 // The built-in Spanish uses "usted"; the whole app speaks to the person as "tú".
 I18n.putVocabulariesForLanguage('es', {
+  Email: 'Correo',
   'Enter your Email': 'Escribe tu correo',
   'Enter your email': 'Escribe tu correo',
   'Enter your Password': 'Escribe tu contraseña',

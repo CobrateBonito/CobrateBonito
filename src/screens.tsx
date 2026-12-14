@@ -320,6 +320,7 @@ function ProjectsView(p: StageProps) {
             <Choice primary icon={<IcoPeople />} label="Crear nuevo proyecto" onClick={() => onView({ id: 'new-project' })} />
           </>
         )}
+        {vista === 'simplificada' ? null : <Choice icon={<IcoBank />} label="Más opciones" hint="Cuenta que recibe, seguridad y ayuda" onClick={() => onView({ id: 'settings' })} />}
         <SampleButton {...p} />
         <Choice icon={<IcoKey />} label="Aviso de privacidad" hint="Qué datos tratamos: léelo antes de empezar" onClick={() => onView({ id: 'privacy' })} />
         {signOut ? <SignOut signOut={signOut} /> : null}
@@ -338,7 +339,7 @@ function ProjectsView(p: StageProps) {
       {projects.filter((x) => x.archived).map((x) => (
         <Choice key={x.id} icon={<Glyph g={projectIcon(x, projects).glyph} img={projectIcon(x, projects).img} />} label={x.name || 'Sin nombre'} hint="Archivado: entra para reactivarlo o borrarlo" onClick={() => onPickProject(x.id)} />
       ))}
-      {vista === 'simplificada' ? null : <Choice icon={<IcoKey />} label="Más opciones" hint="Seguridad, privacidad, ayuda y ver mejor" onClick={() => onView({ id: 'settings' })} />}
+      {vista === 'simplificada' ? null : <Choice icon={<IcoKey />} label="Más opciones" hint="Cuenta que recibe, seguridad y ayuda" onClick={() => onView({ id: 'settings' })} />}
       <SampleButton {...p} />
       <p className="hint"><button type="button" className="link-btn" onClick={() => onView({ id: 'privacy' })}>Aviso de privacidad</button></p>
       {signOut ? <SignOut signOut={signOut} /> : null}
@@ -829,7 +830,7 @@ function AccountStep({ account, busy, project, projects, people: crew, charges, 
   );
 }
 
-function AddAccount({ busy, formError, onAddAccount, onView, project }: StageProps) {
+function AddAccount({ accounts, busy, formError, onAddAccount, onView, project }: StageProps) {
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
@@ -861,7 +862,7 @@ function AddAccount({ busy, formError, onAddAccount, onView, project }: StagePro
           </select>
         </Field>
         <Choice primary type="submit" label={busy ? busyLabel : 'Guardar'} />
-        <Choice label="Volver" onClick={() => onView(project ? { id: 'accounts', page: 0 } : { id: 'new-project' })} />
+        <Choice label="Volver" onClick={() => onView(project || accounts.length ? { id: 'accounts', page: 0 } : { id: 'new-project' })} />
       </form>
     </section>
   );
