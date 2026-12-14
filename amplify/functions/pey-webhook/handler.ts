@@ -28,12 +28,13 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     payload = new Webhook(secret).verify(raw, headers);
   } catch (e) {
     // The library message names the failure (e.g. no matching signature) and never contains the secret.
+    console.warn('rejected notice:', (e as Error).message);
     return reply(401, 'invalid signature: ' + (e as Error).message);
   }
 
   const evt = payload?.data ?? payload; // tolerate both wrapped and flat shapes
   const type: string = payload?.type ?? evt?.type ?? '';
-  if (!/payment_received$/.test(type)) return reply(200, 'ignored');
+  if (!/payment_received$/.test(type)) { console.warn('ignored notice of type', String(type).slice(0, 80)); return reply(200, 'ignored'); }
 
   const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
   Amplify.configure(resourceConfig, libraryOptions);

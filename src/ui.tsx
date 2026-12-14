@@ -313,10 +313,9 @@ export function Shell({ canBack, onBack, onHome, onCharge, onHelp, vista, onVist
         <div className="top-actions">
           {vista === 'simplificada' ? (<>
           <button type="button" className="top-btn listen-btn" onClick={listen} aria-label="Escuchar" title="Escuchar">
-            {/* Lucide rotate-ccw, MIT. Flaticon devolvió 403 sin sesión. */}
-            <svg className="top-emoji" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-              <path d="M3 3v5h5" />
+            {/* Triángulo de «play»: la flecha en círculo se confundía con actualizar. */}
+            <svg className="top-emoji" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M7.5 5v14l11.5-7z" />
             </svg>
             <span className="top-btn-label">Escuchar</span>
           </button>
