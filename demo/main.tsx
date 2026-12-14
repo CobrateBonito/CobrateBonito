@@ -214,6 +214,8 @@ function Demo() {
         onDeleteAccount={noop}
         onCloseSignup={noop}
         onSelfPaid={noop}
+        onCreateGroup={noop}
+        onStartNow={noop}
         onShareLink={async ({ image }) => { console.log('SHARE_SIZE', image.length); return 'https://demo.invalid/?t=demo-demo-demo-demo-demo-demo'; }}
         onGroupLink={async () => 'https://demo.invalid/?t=demo-demo-demo-demo-demo-demo'}
         onToggleOpen={noop}

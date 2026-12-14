@@ -9,6 +9,7 @@ import { TEL10, overflowIds, takesPlaceByStatus } from '../../../src/places';
 import { isEmblemId, pickEmblems } from '../../../src/emblems';
 import { legacyPlan, parsePlans } from '../../../src/plans';
 import { listAll } from '../../../src/listAll';
+import { firstMonth, groupPlan, missingCharges } from '../../../src/group';
 import { acceptJoin, chargeRows, fullEquation, parseVaquita, scheduleLabel, signupState, todayMx, whenLabel } from '../../../src/vaquita';
 
 // Public join. A person who accepts is added straight away: no approval queue.
@@ -61,7 +62,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
 
   try {
     let token = '';
-    let body: { name?: unknown; tel?: unknown; helpers?: unknown; consent?: unknown; emblem?: unknown; photo?: unknown; photoConsent?: unknown; sendTo?: unknown; accept?: unknown } = {};
+    let body: { name?: unknown; tel?: unknown; helpers?: unknown; consent?: unknown; emblem?: unknown; photo?: unknown; photoConsent?: unknown; sendTo?: unknown; accept?: unknown; startNow?: unknown } = {};
     if (method === 'GET') {
       token = event.queryStringParameters?.token ?? '';
     } else if (method === 'POST') {
@@ -93,7 +94,11 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     // What the project charges, shown before the person decides: amounts and timing only (never the account).
     const saved = parsePlans(project.plansJson);
     const plans = (saved.length ? saved : legacyPlan(project.monthlyAmount, project.monthlyConcept, project.accountId, new Date()))
-      .map((p) => ({ concept: p.concept, amount: p.amount, kind: p.kind, months: p.months ?? null, start: p.start ?? null }));
+      .map((p) => ({ concept: p.concept, amount: p.amount, kind: p.kind, months: p.months ?? null, start: p.start ?? null, dueDay: p.dueDay ?? null }));
+    // A group with a monthly fee: its link works for the whole cycle and not after.
+    const group = groupPlan(saved);
+    const today = todayMx(Date.now());
+    const cycleOver = !!group && !firstMonth(group, today);
     const vaquita = parseVaquita(project.vaquitaJson);
     // An open signup takes names until its time is up; nobody is charged until the list closes (see close-signup).
     const signup = signupState(vaquita, Date.now());
@@ -107,7 +112,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
       until: signup === 'open' ? vaquita.signupUntil ?? null : null,
       untilLabel: signup === 'open' && vaquita.signupUntil ? whenLabel(vaquita.signupUntil) : null,
     } : null;
-    const listed = project.open && signup !== 'due' && signup !== 'closed';
+    const listed = project.open && signup !== 'due' && signup !== 'closed' && !cycleOver;
     // Names only (never phones), and only when the organizer chose to show them; otherwise just how many. Oldest first.
     const showNames = project.showNames === true;
     const joined = vaquita && showNames
@@ -180,7 +185,9 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     }
     if (!photo && emblem && taken.includes(emblem)) return json(200, { status: 'taken' });
 
+    const startMonth = group ? firstMonth(group, today, body.startNow === true) : undefined;
     const created = await client.models.Person.create({
+      ...(startMonth ? { startMonth } : {}),
       name,
       tel,
       helpers,
@@ -225,6 +232,13 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
         // Without charges the person could not pay: undo the signup so they can try again.
         await client.models.Person.delete({ id: me.id });
         throw e;
+      }
+    }
+    if (group && status === 'ENROLLED') {
+      // The scheduled job writes whatever fails here, so a problem does not undo the signup.
+      for (const r of missingCharges(saved, [{ id: me.id, name, tel, status, startMonth, joinedAt: now }], [], today)) {
+        const res = await client.models.Charge.create({ ...r, status: 'PENDING', projectId: project.id, owner: project.owner });
+        if (res.errors?.length) console.warn('group charge not written', res.errors[0].message.slice(0, 120));
       }
     }
     return json(200, { status: status === 'WAITLIST' ? 'waitlist' : 'registered' });

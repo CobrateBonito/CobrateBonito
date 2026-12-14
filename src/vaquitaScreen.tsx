@@ -7,6 +7,7 @@ import { whatsappUrl } from './comprobante';
 import { signupLink, whatsappShareUrl } from './links';
 import { personalLink } from './groupLink';
 import { Character } from './brand';
+import { GroupForm } from './GroupForm';
 import { Alert, Choice, Field, IcoBank, IcoClock, IcoPeople, Status, Title } from './ui';
 import { accountWords, maskedAccount, parseAmount } from './model';
 import { Steps } from './pickers';
@@ -28,9 +29,9 @@ const inAWeek = () => {
 /** The three steps of creating a vaquita: the account that receives the money, the details, and the people with the review. */
 const STEP_LABELS = ['Cuenta receptora', 'Detalles', 'Personas + revisión'];
 
-export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefresh, projects, accounts, createPending, onCheckCreate }: StageProps) {
+export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, onView, onRefresh, projects, accounts, createPending, onCheckCreate }: StageProps) {
   // Which way to build it: open a signup (link + QR, closes at a time limit) or type the amount and the people.
-  const [kind, setKind] = useState<'choose' | 'open' | 'fixed'>('choose');
+  const [kind, setKind] = useState<'choose' | 'open' | 'fixed' | 'group'>('choose');
   const [mode, setMode] = useState<VaquitaMode>('ONCE');
   // Controlled, so the name survives a change of modality (it used to be read from the form on submit).
   const [name, setName] = useState('');
@@ -51,7 +52,7 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
   const totalNum = parseAmount(total);
   const eachNum = parseAmount(each);
   const pays = Number(periods);
-  const input: VaquitaFormInput = { kind: kind === 'choose' ? 'fixed' : kind, name, total, each, byTotal, heads, mode, cadence, periods, start, hours };
+  const input: VaquitaFormInput = { kind: kind === 'open' ? 'open' : 'fixed', name, total, each, byTotal, heads, mode, cadence, periods, start, hours };
   // A signup link with a fee per person instead of a total to split.
   const openFee = kind === 'open' && !byTotal;
   const ready = formReady(input, today);
@@ -143,9 +144,14 @@ export function VaquitaForm({ busy, formError, onCreateProject, onView, onRefres
         <Choice primary mark="🔗" label="Que se apunten con un link" hint="Hago un QR y un enlace. Repartes un total o pones una cuota por persona entre quienes se apunten a tiempo." onClick={() => setKind('open')} />
         <p className="hint">Si todavía no sabes quiénes participarán, elige la primera opción.</p>
         <Choice mark="✍️" label="Ya tengo los datos" hint="Escribo el monto y cuántas personas son." onClick={() => setKind('fixed')} />
+        <Choice mark="🗓️" label="Grupo con cuota mensual" hint="Un taller o ciclo: se apuntan cuando quieran y pagan cada mes." onClick={() => setKind('group')} />
         {projects.length ? <Choice label="Volver" onClick={() => onView({ id: 'projects' })} /> : null}
       </section>
     );
+  }
+
+  if (kind === 'group') {
+    return <GroupForm busy={busy} formError={formError} account={activeAccount ? maskedAccount(activeAccount) : ''} onCreate={onCreateGroup} onBack={() => setKind('choose')} />;
   }
 
   const payments = (

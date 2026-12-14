@@ -5,6 +5,7 @@ import type { StageProps } from './screens';
 import { CASH_ENABLED } from './features';
 import { money, monthName, pageOf, parseAmount, shiftMonth, thisMonth, ready, type Kind, type Per, CASH_ONLY } from './model';
 import { emblemOf } from './emblems';
+import { groupPlan, keepsPhone } from './group';
 import { MAX_PLANS, cycleEnd, cycleStart, duePlans, type Plan } from './plans';
 import { Alert, Avatar, WhoLine, Choice, Field, IcoAlert, IcoCash, IcoCheck, IcoPeople, IcoPhone, IcoQr, IcoClock, RevealNumbers, Status, Tel } from './ui';
 import { signupState } from './vaquita';
@@ -149,7 +150,7 @@ export function SeatDetail({ project, people, charges, accounts, personId, busy,
       ) : null}
       {leaving ? (
         <div className="stack">
-          <Alert>Se borran su foto, sus teléfonos y sus notas. Solo queda “{person.name.trim().split(' ')[0]} (baja)” con sus cobros. Si regresa, tiene que inscribirse de nuevo.</Alert>
+          <Alert>{keepsPhone(project?.plans ?? [], charges, person.id) ? 'Todavía debe: se conserva su WhatsApp para recordarle. Se borran su foto, sus notas y sus otros números.' : 'Se borran su foto, sus teléfonos y sus notas.'} Solo queda “{person.name.trim().split(' ')[0]} (baja)” con sus cobros. Si regresa, tiene que inscribirse de nuevo.</Alert>
           <Choice danger label={busy ? busyLabel : 'Sí, dar de baja'} onClick={() => onSeat(person.id, 'release')} />
           <Choice label="No" onClick={() => setLeaving(false)} />
         </div>
@@ -174,7 +175,8 @@ export function RegQr({ project, busy, onView, onToggleOpen, onToggleNames, onRo
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [link]);
-  if (!placesOn(project)) {
+  // A group with a monthly fee can be joined with or without a limit of places.
+  if (!project || (!groupPlan(project.plans) && !placesOn(project))) {
     return (
       <section className="stack">
         <h1>Código para inscribir</h1>
@@ -219,8 +221,8 @@ export function RegQr({ project, busy, onView, onToggleOpen, onToggleNames, onRo
     <section className="stack">
       <h1>Código para apuntarse</h1>
       <p className="who-line">{project.name || 'Mi proyecto'}</p>
-      {failed ? <Alert>No se pudo hacer el código. Intenta de nuevo.</Alert> : img ? <img className="shot" alt="Código QR para apuntarse a la vaquita" src={img} /> : null}
-      <p className="lead">Quien lo escanee se apunta a esta vaquita.</p>
+      {failed ? <Alert>No se pudo hacer el código. Intenta de nuevo.</Alert> : img ? <img className="shot" alt={`Código QR para apuntarse ${groupPlan(project.plans) ? 'al grupo' : 'a la vaquita'}`} src={img} /> : null}
+      <p className="lead">Quien lo escanee se apunta a {groupPlan(project.plans) ? 'este grupo' : 'esta vaquita'}.</p>
       <div className="linkbox">
         <p><strong>O manda este enlace:</strong></p>
         <p className="link-text">{link}</p>
@@ -239,12 +241,12 @@ ${link}`), '_blank', 'noopener')} />
   );
 }
 
-type Slot = { kind: 'ONCE' | 'MONTHLY'; concept: string; amount: string; accountId: string; start: string; months: string };
+type Slot = { kind: 'ONCE' | 'MONTHLY'; concept: string; amount: string; accountId: string; start: string; months: string; id?: string; dueDay?: number };
 
 const emptySlot = (): Slot => ({ kind: 'ONCE', concept: '', amount: '', accountId: '', start: cycleStart(new Date()), months: '' });
 
 function toSlot(p: Plan): Slot {
-  return { kind: p.kind, concept: p.concept, amount: String(p.amount), accountId: p.accountId, start: p.start ?? cycleStart(new Date()), months: String(p.months ?? 10) };
+  return { kind: p.kind, concept: p.concept, amount: String(p.amount), accountId: p.accountId, start: p.start ?? cycleStart(new Date()), months: String(p.months ?? 10), id: p.id, dueDay: p.dueDay };
 }
 
 export function PlacesSettings({ project, accounts, busy, formError, onSaveProject }: StageProps) {
@@ -253,9 +255,13 @@ export function PlacesSettings({ project, accounts, busy, formError, onSaveProje
   const [slots, setSlots] = useState<Slot[]>(initial);
   const [shown, setShown] = useState(project?.plans.length ? Math.max(1, project.plans.length) : 1);
   const [error, setError] = useState('');
+  // A group with a monthly fee may have no limit of places.
+  const group = !!groupPlan(project?.plans ?? []);
   const set = (i: number, patch: Partial<Slot>) => setSlots(slots.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const base = cycleStart(new Date());
-  const startOptions = Array.from({ length: 15 }, (_, k) => shiftMonth(base, k - 2));
+  const around = Array.from({ length: 15 }, (_, k) => shiftMonth(base, k - 2));
+  // A group that started long ago keeps its first month on the list.
+  const startOptions = [...new Set([...initial.map((s) => s.start), ...around])].sort();
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -275,15 +281,15 @@ export function PlacesSettings({ project, accounts, busy, formError, onSaveProje
       if (s.kind === 'MONTHLY' && !(months >= 1 && months <= 24)) { setError(`En el cobro ${i + 1}, los meses van de 1 a 24.`); return; }
       const concept = s.concept.trim() || (s.kind === 'ONCE' ? 'Inscripción' : 'Mensualidad');
       plans.push(s.kind === 'ONCE'
-        ? { id: `p${i + 1}`, kind: 'ONCE', concept, amount, accountId: s.accountId }
-        : { id: `p${i + 1}`, kind: 'MONTHLY', concept, amount, accountId: s.accountId, start: s.start, months });
+        ? { id: s.id ?? `p${i + 1}`, kind: 'ONCE', concept, amount, accountId: s.accountId }
+        : { id: s.id ?? `p${i + 1}`, kind: 'MONTHLY', concept, amount, accountId: s.accountId, start: s.start, months, dueDay: s.dueDay });
     }
     if (new Set(plans.map((p) => p.concept.toLowerCase())).size < plans.length) { setError('Cada cobro necesita un nombre distinto.'); return; }
     setError('');
     onSaveProject({
       name: String(d.get('name') || '').trim(),
       // Strict: "abc" or "-5" are not numbers (stripping the symbols would turn "-5" into 5).
-      capacity: /^\s*\d+\s*$/.test(String(d.get('capacity') || '')) ? Number(String(d.get('capacity')).trim()) : Number.NaN,
+      capacity: group && !String(d.get('capacity') || '').trim() ? 0 : /^\s*\d+\s*$/.test(String(d.get('capacity') || '')) ? Number(String(d.get('capacity')).trim()) : Number.NaN,
       holdDays: !String(d.get('hold') || '').trim() ? 5 : /^\s*\d+\s*$/.test(String(d.get('hold'))) ? Number(String(d.get('hold')).trim()) : Number.NaN,
       plans,
     });
@@ -294,7 +300,7 @@ export function PlacesSettings({ project, accounts, busy, formError, onSaveProje
       <h1>Lugares y cobros</h1>
       <form className="stack" onSubmit={submit}>
         <Field label="Nombre del proyecto"><input name="name" defaultValue={project?.name ?? ''} autoComplete="off" placeholder="Ej. Cena de cumpleaños" /></Field>
-        <Field label="¿Cuántos lugares hay?"><input name="capacity" required inputMode="numeric" defaultValue={project?.capacity ? String(project.capacity) : ''} placeholder="Ej. 12" /></Field>
+        <Field label="¿Cuántos lugares hay?"><input name="capacity" required={!group} inputMode="numeric" defaultValue={project?.capacity ? String(project.capacity) : ''} placeholder={group ? 'Sin límite' : 'Ej. 12'} /></Field>
         <Field label="¿Cuántos días se aparta un lugar?"><input name="hold" inputMode="numeric" defaultValue={project?.capacity ? String(project.holdDays) : ''} placeholder="Ej. 5" /></Field>
         <p className="hint">El apartado solo vence para quien se inscribió por el código, y aún no paga.</p>
 

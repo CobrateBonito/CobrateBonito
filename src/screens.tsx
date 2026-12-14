@@ -16,6 +16,8 @@ import { Access, DangerZone, EndProject, More, ReportView } from './screens2';
 import { Security } from './Security';
 import { PlacesHub, PlacesSettings, RegQr, SeatDetail, Seats } from './screens3';
 import { duePlans, type Plan } from './plans';
+import { groupPlan, startOf } from './group';
+import { todayMx } from './vaquita';
 import { projectIcon } from './projectIcons';
 import { accountErrorWords, type Problem } from './problems';
 import { AddPerson, type AddPersonInitial } from './AddPerson';
@@ -72,6 +74,10 @@ export type StageProps = {
   createPending?: boolean;
   /** Checks whether the pending vaquita was actually created. */
   onCheckCreate?: () => void;
+  /** Creates a group with a monthly fee. The plans come without account: the app sets the active one. */
+  onCreateGroup: (input: { name: string; capacity: number; plans: Plan[] }) => void;
+  /** In a group, charge someone the current month too (they were going to start the next one). */
+  onStartNow: (personId: string) => void;
   /** Closes an open signup: splits the total between whoever signed up and creates their charges. `force` closes before the time limit. */
   onCloseSignup: (force: boolean) => void;
   /** The organizer marks (or unmarks) their own share as paid, without CoDi. */
@@ -226,6 +232,7 @@ function Home({ accounts, people, charges, project, onView, signOut, vista, onAy
   const hasAccount = accounts.length > 0 || !!project?.plans.some((x) => x.accountId === CASH_ONLY);
   const hasPeople = people.length > 0;
   const twice = charges.filter((c) => c.extraAmount != null && !c.extraSettledAt);
+  const isGroup = !!groupPlan(project?.plans ?? []);
 
   let primary: ReactNode;
   let extra: ReactNode = null;
@@ -233,7 +240,7 @@ function Home({ accounts, people, charges, project, onView, signOut, vista, onAy
     primary = <Choice primary mark="🏦" label="Agregar cuenta" hint="Ahí llega el dinero" onClick={() => onView({ id: 'add-account' })} />;
   } else if (!hasPeople) {
     primary = <Choice primary mark="👤" label="Agregar persona" hint="Nombre y WhatsApp" onClick={() => onView({ id: 'add-person' })} />;
-    extra = <Choice mark="🐮" label="Crear otra vaquita" hint="Con otro monto u otro grupo" onClick={() => onView({ id: 'new-project' })} />;
+    extra = isGroup ? null : <Choice mark="🐮" label="Crear otra vaquita" hint="Con otro monto u otro grupo" onClick={() => onView({ id: 'new-project' })} />;
   } else {
     primary = <Choice primary mark="💰" label="Cobrar" hint="Elegir a quién" onClick={() => onView({ id: 'who', page: 0 })} />;
   }
@@ -272,7 +279,9 @@ function Home({ accounts, people, charges, project, onView, signOut, vista, onAy
           {!simple && twice.length ? (
             <Choice attention icon={<span className="ico-emoji" aria-hidden="true">⚠️</span>} label={`Revisar pago doble (${twice.length})`} hint="Un cobro se pagó dos veces" onClick={() => onView({ id: 'paid', chargeId: twice[0].id })} />
           ) : null}
-          {!simple ? <Choice mark="🍕" label="La vaquita" hint="Quién pagó, el enlace y los recordatorios" onClick={() => onView({ id: 'vaquita' })} /> : null}
+          {simple ? null : isGroup
+            ? <Choice mark="🔗" label="Enlace para apuntarse" hint="El QR y el enlace del grupo" onClick={() => onView({ id: 'reg-qr' })} />
+            : <Choice mark="🍕" label="La vaquita" hint="Quién pagó, el enlace y los recordatorios" onClick={() => onView({ id: 'vaquita' })} />}
           {!simple ? <Choice icon={<IcoBank />} label="Más opciones" hint="Personas, lugares, reporte y cuentas" onClick={() => onView({ id: 'more' })} /> : null}
         </>
       )}
@@ -359,12 +368,16 @@ function Who({ people, charges, busy, onOpenPerson, onView, page, vista }: Stage
   );
 }
 
-function PersonCharges({ people, charges, accounts, project, onCreateCharge, onView, personId, page, vista }: StageProps & { personId: string; page: number }) {
+function PersonCharges({ people, charges, accounts, project, onCreateCharge, onStartNow, onView, personId, page, vista }: StageProps & { personId: string; page: number }) {
   const simple = vista === 'simplificada';
   const person = findPerson(people, personId);
   if (!person) return <Missing onHome={() => onView({ id: 'home' })} />;
   const month = thisMonth();
   const mine = charges.filter((c) => c.personId === personId && c.month === month);
+  // In a group, what was not paid in earlier months is still owed, so it stays on top.
+  const group = groupPlan(project?.plans ?? []);
+  const owed = group ? charges.filter((c) => c.personId === personId && (c.month ?? '') < month && chargeKind(c) !== 'paid').sort((a, b) => (a.month ?? '').localeCompare(b.month ?? '')) : [];
+  const starts = group ? startOf(group, { startMonth: person.startMonth, joinedAt: person.regAt ?? person.createdAt }, todayMx(Date.now())) : '';
   type Row = { key: string; node: ReactNode };
   const chargeRow = (c: Chg): Row => ({
     key: c.id,
@@ -379,7 +392,12 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onV
   // Order: what is waiting for payment, what the project charges (set in its settings), an extraordinary one, then what is already paid.
   const due = duePlans(project?.plans ?? [], personId, charges, month).filter((d) => d.plan.accountId === CASH_ONLY || accounts.some((x) => x.id === d.plan.accountId));
   const rows: Row[] = [
+    ...owed.map((c) => chargeRow({ ...c, concept: `${c.concept} · ${monthName(c.month)}` })),
     ...mine.filter((c) => chargeKind(c) !== 'paid').map(chargeRow),
+    ...(starts > month && !simple && !person.self ? [{
+      key: 'starts',
+      node: <Choice icon={<IcoCash />} label="Cobrar también este mes" hint={`Su primer mes es ${monthName(starts).toLowerCase()}`} onClick={() => onStartNow(personId)} />,
+    }] : []),
     ...due.map((d): Row => ({
       key: 'plan-' + d.plan.id,
       node: (

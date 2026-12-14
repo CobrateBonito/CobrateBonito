@@ -11,8 +11,9 @@ import { planAddPerson, sentWarning, whyNotAdd, type AddPlan } from './addToVaqu
 import { pickEmblems } from './emblems';
 import { KEY_PARAM, codeFromAddress, newKeyCode, resolveTap } from './keyring';
 import { legacyPlan, parsePlans, serializePlans, onlyPending } from './plans';
+import { firstMonth, groupPlan, keepsPhone, missingCharges } from './group';
 import { isValidClabe } from './clabe';
-import { buildOpenVaquita, buildVaquita, MAX_HEADS, parseVaquita, PAY_SHARE_TTL_MS, pesos } from './vaquita';
+import { buildOpenVaquita, buildVaquita, MAX_HEADS, parseVaquita, PAY_SHARE_TTL_MS, pesos, todayMx } from './vaquita';
 import { closeSignup, type CloseStore } from './closeSignup';
 import { useStepUp } from './StepUpDialog';
 import { checkProjectCreated, createProjectOnce, newCreateKey, type CreateCheck, type CreateOutcome, type CreateStore, type ProjectCreateInput } from './createProject';
@@ -115,6 +116,8 @@ function mapPerson(p: Person): Per | null {
     keyOn: p.keyOn,
     keyAt: p.keyAt,
     self: p.self,
+    startMonth: p.startMonth,
+    createdAt: p.createdAt,
   };
 }
 
@@ -585,6 +588,22 @@ export default function App({ signOut }: { signOut?: () => void }) {
 
   const inProject = !!project && !['loading', 'projects', 'new-project', 'key-tap'].includes(view.id);
 
+  // In a group with a monthly fee the charges write themselves. The scheduled job does it too; doing it here
+  // means a person added by hand shows what they owe at once. Each id is tried once per visit.
+  const triedCharges = useRef(new Set<string>());
+  useEffect(() => {
+    if (!project || project.archived || !groupPlan(project.plans)) return;
+    const members = people.filter((x) => x.projectId === project.id).map((x) => ({ ...x, joinedAt: x.regAt ?? x.createdAt }));
+    const rows = missingCharges(project.plans, members, charges, todayMx(Date.now())).filter((r) => !triedCharges.current.has(r.id));
+    if (!rows.length) return;
+    for (const r of rows) triedCharges.current.add(r.id);
+    void (async () => {
+      // A refused create means another writer made it first; the reload shows whatever is there.
+      for (const r of rows) await client.models.Charge.create({ ...r, status: 'PENDING', projectId: project.id });
+      await load();
+    })().catch(() => { /* offline: the scheduled job writes them */ });
+  }, [project, people, charges, load]);
+
   /** Adds a person by hand. In a vaquita split by a total it also recalculates what everyone pays (see addToVaquita.ts). */
   /** The first check, with what this screen knows: in a vaquita with a total, one more person changes what everyone pays. */
   function firstCheck(force?: boolean) {
@@ -968,7 +987,8 @@ export default function App({ signOut }: { signOut?: () => void }) {
             }, () => land({ id: 'account', accountId: id }, 'Listo. Ya la mandamos a revisar.'), 'account');
           }}
           onSaveProject={(input) => {
-            if (!(input.capacity >= 1 && input.capacity <= 200)) { setFormError('Escribe cuántos lugares hay, de 1 a 200.'); return; }
+            const noLimit = input.capacity === 0 && !!groupPlan(input.plans);
+            if (!noLimit && !(input.capacity >= 1 && input.capacity <= 200)) { setFormError('Escribe cuántos lugares hay, de 1 a 200.'); return; }
             if (!(input.holdDays >= 1 && input.holdDays <= 60)) { setFormError('Los días de apartado van de 1 a 60.'); return; }
             const fields = {
               name: input.name,
@@ -1090,6 +1110,42 @@ export default function App({ signOut }: { signOut?: () => void }) {
           }}
           createPending={createPending}
           onCheckCreate={checkCreate}
+          onCreateGroup={(input) => {
+            const account = accounts.find((x) => x.codiStatus === 'ACTIVE')?.id ?? '';
+            if (!account) { setFormError('Tu cuenta todavía no está activa en Pey. Revísala antes de crear el grupo.'); return; }
+            const key = createKeyRef.current ?? (createKeyRef.current = newCreateKey());
+            const projectInput: ProjectCreateInput = {
+              id: key,
+              name: input.name,
+              capacity: input.capacity,
+              holdDays: 5,
+              open: true,
+              token: newToken(),
+              plansJson: serializePlans(input.plans.map((x) => ({ ...x, accountId: account }))),
+              accountId: account,
+            };
+            void run(async () => {
+              if (await createProjectOnce(projectStore, projectInput) !== 'created') throw new Error('create');
+              await load();
+              setProjectId(key);
+            }, () => {
+              createKeyRef.current = null;
+              land({ id: 'reg-qr' }, 'Listo. Manda el enlace o el QR para que se apunten.');
+            }, 'charge', () => {
+              // The same key stays: trying again never makes a second group.
+              setFormError('No pudimos confirmar que el grupo se creó. Tus datos siguen aquí; vuelve a intentarlo.');
+            });
+          }}
+          onStartNow={(personId) => {
+            const plan = groupPlan(project?.plans ?? []);
+            if (!plan) return;
+            const month = firstMonth(plan, todayMx(Date.now()), true);
+            void run(async () => {
+              const r = await client.models.Person.update({ id: personId, startMonth: month });
+              if (r.errors?.length) throw new Error('person');
+              await load();
+            }, () => setNote('Listo. También se le cobra este mes.'));
+          }}
           onSelfPaid={(id, paid) => {
             void run(async () => {
               const cur = await client.models.Charge.get({ id });
@@ -1267,6 +1323,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
               if (action === 'release') {
                 // A person with no charges just disappears. One with charges stays only as "Name (baja)" so the
                 // money records keep their meaning; everything else about them (photo, phones, notes) is erased.
+                // In a group, someone who still owes keeps their WhatsApp so they can be reminded.
                 const person = people.find((x) => x.id === personId);
                 if (!person) return;
                 const mine = charges.filter((c) => c.personId === personId);
@@ -1275,12 +1332,13 @@ export default function App({ signOut }: { signOut?: () => void }) {
                   if (d.errors?.length) throw new Error('seat');
                 } else {
                   const label = `${person.name.trim().split(/\s+/)[0]} (baja)`;
+                  const tel = keepsPhone(project?.plans ?? [], mine, personId) ? person.tel : 'baja';
                   for (let i = 0; i < mine.length; i += 10) {
-                    const rs = await Promise.all(mine.slice(i, i + 10).map((c) => client.models.Charge.update({ id: c.id, personName: label, tel: 'baja' })));
+                    const rs = await Promise.all(mine.slice(i, i + 10).map((c) => client.models.Charge.update({ id: c.id, personName: label, tel })));
                     if (rs.some((x) => x.errors?.length)) throw new Error('seat');
                   }
                   const u = await client.models.Person.update({
-                    id: personId, name: label, tel: 'baja', status: 'RELEASED', note: null, helpers: [], emblem: null, photo: null,
+                    id: personId, name: label, tel, status: 'RELEASED', note: null, helpers: [], helperNames: [], helperRels: [], sendTo: null, emblem: null, photo: null,
                     photoConsent: false, consentShared: false, heldOn: null, regAt: null, via: null,
                     keyCode: null, keyOn: null, keyAt: null, // a keychain of someone dada de baja must never open anything again
                   });

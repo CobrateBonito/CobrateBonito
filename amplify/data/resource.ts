@@ -31,6 +31,7 @@ const schema = a
       via: a.enum(['QR', 'MANUAL']),
       helpers: a.string().array(), // 10-digit WhatsApp numbers of whoever helps pay (1 to 3)
       regAt: a.string(), // ISO time of the QR signup
+      startMonth: a.string(), // groups with a monthly fee: first month (YYYY-MM) this person pays
       emblem: a.string(), // picture chosen from the bank (src/emblems.ts); unique among people who hold a place
       photo: a.string(), // small JPEG data URL, only when the person agreed (photoConsent)
       photoConsent: a.boolean(),

@@ -20,7 +20,9 @@ export type ProjectCreateInput = {
   holdDays: number;
   open: boolean;
   token: string;
-  vaquitaJson: string;
+  /** A vaquita has this; a group with a monthly fee has `plansJson` instead. */
+  vaquitaJson?: string;
+  plansJson?: string;
   accountId: string;
 };
 
