@@ -4,6 +4,7 @@ import {
   accountWords, chargeKind, chargeWords, money, monthName, pageOf, parseAmount, personWords, ready, thisMonth, CASH_ONLY,
   type Acc, type Chg, type Helper, type NewPerson, type Per, type Proj, type View,
 } from './model';
+import { waitStage, waitWords } from './accountCheck';
 import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoClock, IcoKey, IcoPeople, IcoPhone, IcoQr, Result, SignOut, Status, Title } from './ui';
 import type { Vista } from './vista';
 import ReceiptView from './Receipt';
@@ -805,7 +806,13 @@ function AccountStep({ account, busy, project, projects, people: crew, charges, 
       ) : null}
       {account.peyId && !active && (account.lastCheckedAt ?? account.registeredAt) ? <p className="lead">Última revisión: {dateTimeLabel((account.lastCheckedAt ?? account.registeredAt)!)}.</p> : null}
       {/* The 5-business-day expectation, from the start (§7.4): it used to appear only after 3 manual taps. */}
-      {account.peyId && !active ? <Alert>Casi siempre tarda unos minutos, pero Pey puede tardar hasta 5 días hábiles en activarla. Seguimos revisando por ti.</Alert> : null}
+      {account.peyId && !active && account.codiStatus !== 'ERROR' ? (
+        <>
+          <Alert>{waitWords(account.registeredAt, Date.now())}</Alert>
+          {waitStage(account.registeredAt, Date.now()) !== 'normal' ? <p className="lead">Si tu banco dice que sí, avísanos: <a className="link-btn" href="mailto:maripily.pc@comunidad.unam.mx">escríbenos</a>.</p> : null}
+        </>
+      ) : null}
+      {!account.peyId ? <p className="lead">Antes de registrarla, revisa en la app de tu banco que la cuenta tenga CoDi habilitado.</p> : null}
       {!account.peyId ? (
         <Choice primary icon={<IcoBank />} label={busy ? busyLabel : 'Registrar para cobrar'} hint="La revisa el banco" onClick={() => onRegister(account.id)} />
       ) : null}
@@ -853,7 +860,7 @@ function AddAccount({ accounts, busy, formError, onAddAccount, onView, project }
         <Field label="Nombre de quien es la cuenta"><input name="legal" required autoComplete="name" /></Field>
         <p className="hint">Escríbelo tal como aparece en tu banco.</p>
         <Field label="CLABE, 18 números"><input name="clabe" required inputMode="numeric" autoComplete="off" /></Field>
-        <p className="hint">Son 18 números, sin espacios.</p>
+        <p className="hint">Son 18 números, sin espacios. La cuenta debe tener CoDi habilitado en tu banco.</p>
         <p className="note">Tu CLABE se usa para registrar la cuenta receptora. En la app mostraremos solo los últimos cuatro dígitos.</p>
         <Field label="¿De quién es la cuenta?">
           <select name="entity" defaultValue="PERSON">

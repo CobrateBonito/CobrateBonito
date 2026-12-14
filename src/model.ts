@@ -237,7 +237,9 @@ export function chargeWords(c: Chg): string {
 export function accountWords(a: Acc): { kind: Kind; text: string } {
   if (a.codiStatus === 'ACTIVE') return { kind: 'paid', text: 'Lista para cobrar' };
   if (a.codiStatus === 'ERROR') return { kind: 'bad', text: 'Con error' };
-  if (a.codiStatus === 'PROCESSING' || a.peyId) return { kind: 'wait', text: 'En revisión. Se actualiza sola' };
+  if (a.codiStatus === 'PROCESSING') return { kind: 'wait', text: 'En registro con Banxico' };
+  if (a.codiStatus === 'PENDING' && a.peyId) return { kind: 'wait', text: 'Por enviarse a Banxico' };
+  if (a.peyId) return { kind: 'wait', text: 'En revisión' };
   return { kind: 'due', text: 'Por confirmar' };
 }
 

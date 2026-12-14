@@ -10,6 +10,7 @@ import { Character } from './brand';
 import { GroupForm } from './GroupForm';
 import { Alert, Choice, Field, IcoBank, IcoClock, IcoPeople, Status, Title } from './ui';
 import { accountWords, maskedAccount, parseAmount } from './model';
+import { waitWords } from './accountCheck';
 import { Steps } from './pickers';
 import {
   buildVaquita, formReady, MAX_HEADS, fullEquation, pesos, personShare, plannedTotal, progress, remindAll, remindOne, scheduleLabel, signupState, splitTotal, timeLeft, todayMx, whenLabel, type Cadence, type VaquitaFormInput, type VaquitaMode,
@@ -119,7 +120,7 @@ export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, o
         <Steps n={1} total={3} labels={STEP_LABELS} />
         <Title kicker="Nueva vaquita">Tu cuenta aún no está lista</Title>
         <p className="lead">Pey la está revisando; casi siempre tarda unos minutos y esta pantalla se actualiza sola.</p>
-        {pending.peyId ? <Alert>A veces Pey tarda hasta 5 días hábiles en activarla. Seguimos revisando por ti.</Alert> : null}
+        {pending.peyId && pending.codiStatus !== 'ERROR' ? <Alert>{waitWords(pending.registeredAt, Date.now())}</Alert> : null}
         {accounts.map((a) => (
           <button key={a.id} type="button" className="person" onClick={() => onView({ id: 'account', accountId: a.id })}>
             <span className="person-name">{a.alias} ••••{a.clabe.slice(-4)}</span>
