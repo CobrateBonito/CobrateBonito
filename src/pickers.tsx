@@ -232,7 +232,7 @@ export function PayersFields({ p, who, title, children }: { p: Payers; who: Who;
               {i > 0 ? <Choice icon={<IcoClock />} label="Quitar este número" onClick={() => p.setHelpers(p.helpers.filter((_, j) => j !== i))} /> : null}
             </div>
           ))}
-          <p className="hint">Los códigos y las solicitudes de pago podrán ir a ese número. Debe ser del mismo dueño, con CoDi.</p>
+          <p className="hint">Los códigos y las solicitudes de pago podrán ir a ese número. Debe ser un número de esa persona, con CoDi.</p>
         </div>
       ) : null}
     </>

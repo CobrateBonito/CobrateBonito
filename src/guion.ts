@@ -63,7 +63,7 @@ export const GUION: Record<string, Guion> = {
   reporte: 'Este es el reporte del mes: cuánto esperabas, cuánto llegó y cuánto falta.',
   'ver-mejor': 'Aquí prendes o apagas la voz, la letra grande, los colores fuertes y el sonido. Toca el renglón que quieras cambiar.',
 
-  'peligro-1': 'Cuidado. Esto borra todas las vaquitas, todas las personas y todos los cobros, y no se puede deshacer. Toca Entiendo solo si estás segura.',
+  'peligro-1': 'Cuidado. Esto borra todas las vaquitas, todas las personas y todos los cobros, y no se puede deshacer. Toca Entiendo solo si de verdad quieres borrar todo.',
   'peligro-2': 'Para seguir, escribe la palabra BORRAR tal como se ve. Luego toca Mandar código.',
   'peligro-3': 'Te llegó un código al correo. Escríbelo y toca Borrar solo si de verdad quieres borrar. Si no, toca No borrar nada.',
 

@@ -419,7 +419,7 @@ export function VaquitaBoard(p: StageProps) {
         {enrolled.map((x) => (
           <div key={x.id} className="person">
             <span className="person-name">{x.name}{x.self ? ' (tú)' : ''}</span>
-            <Status kind="wait">Apuntado</Status>
+            <Status kind="wait">Ya se apuntó</Status>
           </div>
         ))}
         {state === 'open' ? (
@@ -505,7 +505,7 @@ export function VaquitaBoard(p: StageProps) {
         </>
       ) : null}
       {people.some((x) => x.self) ? null : <Choice label="Sumarme a la vaquita" hint="Si tú también aportas" onClick={() => onView({ id: 'join-self' })} />}
-      <Choice label="Enlace para unirse" hint="Quien entre queda anotado, sin aprobación" onClick={() => onView({ id: 'reg-qr' })} />
+      <Choice label="Enlace para unirse" hint="Quien entre se anota, sin aprobación" onClick={() => onView({ id: 'reg-qr' })} />
     </section>
   );
 }
