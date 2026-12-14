@@ -54,3 +54,10 @@ test('al abrir una lista se dice su nombre, tomado de la etiqueta del campo', ()
   assert.equal(guionLista(lista('¿A qué cuenta llega?')), '¿A qué cuenta llega? Elige una opción de la lista.');
   assert.equal(guionLista(lista(null)), 'Se abrió una lista. Elige una.');
 });
+
+test('al cobrar, la voz ofrece pedirlo al banco solo cuando hay botón', () => {
+  const cobrar = GUION.cobrar as (el: { querySelector(sel: string): { textContent: string | null } | null }) => string;
+  const pantalla = (...hay: string[]) => ({ querySelector: (sel: string) => (hay.includes(sel) ? { textContent: '' } : null) });
+  assert.match(cobrar(pantalla('[data-guiada]', '[data-pedir]')), /Pedir el pago/);
+  assert.doesNotMatch(cobrar(pantalla('[data-guiada]')), /Pedir el pago/);
+});

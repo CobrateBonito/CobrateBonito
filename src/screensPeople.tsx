@@ -217,7 +217,7 @@ export function ChargeTo({ charge, people, busy, onRequest, onView }: StageProps
   const person: Per | undefined = people.find((x) => x.id === charge.personId);
   const dests = destinations(person?.tel ?? charge.tel, person ? helpersOf(person) : [], person?.sendTo, 4);
   return (
-    <section className="stack">
+    <section className="stack" data-guion="pedir">
       <WhoLine name={person?.name ?? charge.personName} person={person} />
       <h1>¿A quién le pedimos el pago?</h1>
       <p className="amount">{money(charge.amount)}</p>

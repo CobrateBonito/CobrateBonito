@@ -8,7 +8,7 @@ import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoCloc
 import type { Vista } from './vista';
 import ReceiptView from './Receipt';
 import { helpersOf } from './payers';
-import { destinations, dateTimeLabel, folioOf, maskClabe, payCardSvg, payText, type Dest } from './comprobante';
+import { destinations, dateTimeLabel, folioOf, maskClabe, payCardSvg, payPageText, payText, type Dest } from './comprobante';
 import { PictureSend } from './Receipt';
 import { Links as SentLinks } from './SentLinks';
 import type { LinkRow } from './linkList.ts';
@@ -19,6 +19,8 @@ import { duePlans, type Plan } from './plans';
 import { GroupOwing } from './GroupOwing';
 import { groupPlan, startOf, owing } from './group';
 import { todayMx } from './vaquita';
+import { currentPeriodCharge } from './personalPay';
+import { personalLink } from './groupLink';
 import { projectIcon } from './projectIcons';
 import { accountErrorWords, type Problem } from './problems';
 import { AddPerson, type AddPersonInitial } from './AddPerson';
@@ -462,6 +464,7 @@ function ChargeStep({ charge, accounts, people, busy, onShowQr, onRequest, onVie
   return (
     <section className="stack" data-guion="cobrar">
       {simple ? <span hidden data-guiada /> : null}
+      {canCell ? <span hidden data-pedir /> : null}
       <WhoLine name={name} person={findPerson(people, charge.personId)} />
       <Title kicker="Cobrar">¿Cómo paga?</Title>
       <p className="amount">{money(charge.amount)}</p>
@@ -470,10 +473,10 @@ function ChargeStep({ charge, accounts, people, busy, onShowQr, onRequest, onVie
       <CashHistory charge={charge} />
       {charge.accountId === CASH_ONLY ? <p className="lead">Solo efectivo.</p> : !canCell ? <Alert>Su cuenta aún no está lista.</Alert> : null}
       {canCell ? <Choice primary icon={<IcoQr />} label={busy ? busyLabel : simple ? 'Mostrar código QR' : 'Código QR'} onClick={() => onShowQr(charge.id)} /> : null}
-      {canCell && !simple ? (
+      {canCell ? (
         <Choice
           icon={<IcoPhone />}
-          label={busy ? busyLabel : several ? 'Pedir el pago por CoDi' : 'Pedir el pago a su celular'}
+          label={busy ? busyLabel : several && !simple ? 'Pedir el pago por CoDi' : 'Pedir el pago a su celular'}
           hint="A su app del banco. No llega a todos los bancos"
           onClick={() => (several ? onView({ id: 'charge-to', chargeId: charge.id }) : onRequest(charge.id))}
         />
@@ -659,8 +662,13 @@ function destsFor(people: Per[], tel: string, personId: string): Dest[] {
   return destinations(tel, person ? helpersOf(person) : [], person?.sendTo);
 }
 
-function SendQr({ charge, img, accounts, people, project, onShareLink, onView }: StageProps & { charge: Chg | undefined; img: string }) {
+function SendQr({ charge, img, charges, accounts, people, project, onShareLink, onGroupLink, onView }: StageProps & { charge: Chg | undefined; img: string }) {
   if (!charge) return <Missing onHome={() => onView({ id: 'home' })} />;
+  // The payer's own page can ask their bank for the payment, which the picture of the code cannot. It shows the
+  // oldest unpaid charge of the project, so it is only sent when that is this one.
+  const who = findPerson(people, charge.personId);
+  const pending = charges.filter((c) => c.personId === charge.personId && c.status !== 'PAID');
+  const personal = !!project && !!who && who.status !== 'RELEASED' && who.status !== 'WAITLIST' && currentPeriodCharge(pending)?.id === charge.id;
   const card = {
     projectName: project?.name || findAccount(accounts, charge.accountId)?.alias || 'Cóbrate bonito',
     payerName: charge.personName,
@@ -674,8 +682,8 @@ function SendQr({ charge, img, accounts, people, project, onShareLink, onView }:
       alt={`Código para que ${charge.personName} pague ${money(charge.amount)}`}
       svg={payCardSvg(card)}
       filename={`codigo-${folioOf(charge.id)}.png`}
-      msg={payText(card, destsFor(people, charge.tel, charge.personId)[0]?.name ?? '')}
-      link={{ kind: 'PAY', title: `Código para pagar · ${card.projectName}`, description: `Para pagar ${money(card.amount)} de ${card.concept} por ${card.payerName}. Abre la app de tu banco, elige CoDi y escanea el código.`, onShareLink }}
+      msg={(personal ? payPageText : payText)(card, destsFor(people, charge.tel, charge.personId)[0]?.name ?? '')}
+      link={{ kind: 'PAY', title: `Código para pagar · ${card.projectName}`, description: `Para pagar ${money(card.amount)} de ${card.concept} por ${card.payerName}. Abre la app de tu banco, elige CoDi y escanea el código.`, onShareLink: personal ? async () => personalLink(await onGroupLink(), charge.personId) : onShareLink }}
       dests={destsFor(people, charge.tel, charge.personId)}
     />
   );

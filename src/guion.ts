@@ -2,6 +2,8 @@
 // Para cambiar lo que se escucha, edita solo este archivo.
 // En la pantalla, el atributo data-guion indica cuál texto usar. Si hay uno dentro de otro, gana el de adentro.
 
+import { CASH_ENABLED } from './features.ts';
+
 type Trozo = { querySelector(sel: string): { textContent: string | null } | null };
 
 function limpio(t: string | null | undefined): string {
@@ -36,7 +38,14 @@ export const GUION: Record<string, Guion> = {
 
   quien: 'Elige a quién le vas a cobrar. Toca un nombre. Arriba están quienes todavía deben.',
   cobros: (el) => `Estos son los cobros de ${nombre(el)}. Toca el que quieres cobrar.`,
-  cobrar: (el) => `${nombre(el)} va a pagar${monto(el) ? ` ${monto(el)}` : ''}. Para el código, toca ${el.querySelector('[data-guiada]') ? 'Mostrar código QR' : 'Código QR'}. Si ya te dio el dinero, toca ${el.querySelector('[data-guiada]') ? 'Ya me pagó en efectivo' : 'Efectivo'}.`,
+  cobrar: (el) => {
+    const guiada = !!el.querySelector('[data-guiada]');
+    const codigo = guiada ? 'Mostrar código QR' : 'Código QR';
+    const pedir = el.querySelector('[data-pedir]') ? ' Para que le llegue a su banco, toca Pedir el pago.' : '';
+    const efectivo = CASH_ENABLED ? ` Si ya te dio el dinero, toca ${guiada ? 'Ya me pagó en efectivo' : 'Efectivo'}.` : '';
+    return `${nombre(el)} va a pagar${monto(el) ? ` ${monto(el)}` : ''}. Para el código, toca ${codigo}.${pedir}${efectivo}`;
+  },
+  pedir: 'Toca el nombre de quien va a recibir el aviso en su celular.',
   'cobrar-efectivo': (el) => `¿Ya te dio ${nombre(el)} el dinero en la mano? Si sí, toca Sí, ya lo recibí. Si no, toca No, regresar.`,
   esperando: (el) => `Estamos esperando a que ${nombre(el)} pague. Cuando pague, aquí se marca solo. Si quieres saber ya, toca Revisar si ya pagó.`,
   pagado: (el) => `${nombre(el)} ya pagó. Si quieres avisarle, toca Enviar comprobante. Para cobrar a otra persona, toca Siguiente persona.`,
