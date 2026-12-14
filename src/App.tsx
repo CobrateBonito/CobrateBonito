@@ -7,6 +7,8 @@ import { SAMPLE_USER } from './features';
 import { sampleData } from './sampleData';
 import type { Schema } from '../amplify/data/resource';
 import type { Acc, Chg, NewPerson, Per, Proj, View } from './model';
+import { AccountNotice } from './AccountNotice';
+import { accountForNewProject, moveToAccount } from './projectAccount';
 import { freeSpots, isFull, placesOn, takesPlaceByStatus } from './places';
 import { canEditCharge, chargeLock, untilWords } from './chargeEdit';
 import { planAddPerson, sentWarning, whyNotAdd, type AddPlan } from './addToVaquita';
@@ -595,6 +597,22 @@ export default function App({ signOut }: { signOut?: () => void }) {
     return made;
   }
 
+  /** Sends this project's money to another account: the project, its plans and the charges not yet sent. */
+  function moveProjectTo(accountId: string) {
+    if (!project) return;
+    const moved = moveToAccount(project, charges, accounts, accountId);
+    void run(async () => {
+      for (const id of moved.chargeIds) {
+        const r = await client.models.Charge.update({ id, accountId });
+        if (r.errors?.length) throw new Error('charge');
+      }
+      // The project last: if something above failed, the notice and its button are still there to try again.
+      const r = await client.models.Project.update({ id: project.id, accountId, ...(project.plans.length ? { plansJson: serializePlans(moved.plans) } : {}) });
+      if (r.errors?.length) throw new Error('project');
+      await load();
+    }, () => setNote('Listo. El dinero de este proyecto llegará a esa cuenta.'));
+  }
+
   const inProject = !!project && !['loading', 'projects', 'settings', 'new-project', 'key-tap'].includes(view.id);
 
   // In a group with a monthly fee the charges write themselves. The scheduled job does it too; doing it here
@@ -839,6 +857,9 @@ export default function App({ signOut }: { signOut?: () => void }) {
       ) : null}
       <div hidden={(menu && inProject) || !!warnAdd || stepUpPending}>
       {ayuda && vista === 'completa' ? <AyudaBanner onFin={() => { setAyuda(false); setVista('simplificada'); setHist([]); setView({ id: 'home' }); setNote('Vista guiada activada.'); }} /> : null}
+      {inProject && ['home', 'vaquita', 'reg-qr'].includes(view.id) ? (
+        <AccountNotice project={project!} accounts={accounts} busy={busy} simple={vista === 'simplificada'} onUse={moveProjectTo} onAccounts={() => go({ id: 'accounts', page: 0 })} />
+      ) : null}
       <LeaveGuard guard={guard}>
         <Stage
           view={view}
@@ -1130,8 +1151,8 @@ export default function App({ signOut }: { signOut?: () => void }) {
                 ? { ok: false as const, error: `Escribe cuántas personas son: un número entero de 2 a ${MAX_HEADS}.` }
                 : buildVaquita(input));
             if (!built.ok) { setFormError(built.error); return; }
-            const account = accounts.find((x) => x.codiStatus === 'ACTIVE')?.id ?? '';
-            if (!account) { setFormError('Tu cuenta todavía no está activa en Pey. Revísala antes de crear la vaquita.'); return; }
+            const account = accountForNewProject(accounts)?.id ?? '';
+            if (!account) { setFormError('Primero agrega la cuenta donde recibes el dinero.'); return; }
             // The key is the project's id, chosen here: a retry (or a second tap) with the same key
             // checks first, so it never makes a second vaquita (see createProject.ts).
             const key = createKeyRef.current ?? (createKeyRef.current = newCreateKey());
@@ -1179,8 +1200,8 @@ export default function App({ signOut }: { signOut?: () => void }) {
           createPending={createPending}
           onCheckCreate={checkCreate}
           onCreateGroup={(input) => {
-            const account = accounts.find((x) => x.codiStatus === 'ACTIVE')?.id ?? '';
-            if (!account) { setFormError('Tu cuenta todavía no está activa en Pey. Revísala antes de crear el grupo.'); return; }
+            const account = accountForNewProject(accounts)?.id ?? '';
+            if (!account) { setFormError('Primero agrega la cuenta donde recibes el dinero.'); return; }
             const key = createKeyRef.current ?? (createKeyRef.current = newCreateKey());
             const projectInput: ProjectCreateInput = {
               id: key,
