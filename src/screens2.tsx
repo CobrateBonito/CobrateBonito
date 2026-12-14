@@ -1,4 +1,5 @@
 // Screens added after the first MVP: "more options" and the monthly report.
+import { SampleButton } from './SampleButton';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { StageProps } from './screens';
 
@@ -9,7 +10,8 @@ import { buildReport, reportCsv } from './report';
 import { feedback } from './feedback';
 import { speak, stopSpeak, updateA11y, useA11y, type A11y } from './a11y';
 
-export function More({ project, projects, onView, onReset, signOut }: StageProps) {
+export function More(p: StageProps) {
+  const { project, projects, onView, onReset, signOut } = p;
   // One flat list: the old "Ver más" chain opened screens that were also called "Más opciones".
   return (
     <section className="stack" data-guion="mas">
@@ -25,6 +27,7 @@ export function More({ project, projects, onView, onReset, signOut }: StageProps
       <Choice mark="❓" label="Ayuda" hint="Qué es CoDi y qué revisa Pey" onClick={() => onView({ id: 'help' })} />
       <Choice icon={<IcoKey />} label="Aviso de privacidad" hint="Qué datos tratamos y qué puedes pedir" onClick={() => onView({ id: 'privacy' })} />
       <Choice icon={<IcoEye />} label="Ver mejor" hint="Voz, letra y colores" onClick={() => onView({ id: 'access' })} />
+      <SampleButton {...p} />
       {signOut ? <SignOut signOut={signOut} /> : null}
       <p className="hint">Versión de la app: {__BUILD__}{__ENV__ ? ` · ${__ENV__}` : ''}</p>
       {/* The danger entry is deliberately plain and last, so it is not tapped by mistake. */}

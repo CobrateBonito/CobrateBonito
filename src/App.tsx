@@ -2,7 +2,9 @@ import { listAll } from './listAll';
 import { undoCash, type UndoReason } from './payments';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { generateClient } from 'aws-amplify/data';
-import { confirmUserAttribute, sendUserAttributeVerificationCode } from 'aws-amplify/auth';
+import { confirmUserAttribute, fetchUserAttributes, sendUserAttributeVerificationCode } from 'aws-amplify/auth';
+import { SAMPLE_USER } from './features';
+import { sampleData } from './sampleData';
 import type { Schema } from '../amplify/data/resource';
 import type { Acc, Chg, NewPerson, Per, Proj, View } from './model';
 import { freeSpots, isFull, placesOn, takesPlaceByStatus } from './places';
@@ -598,6 +600,41 @@ export default function App({ signOut }: { signOut?: () => void }) {
   // In a group with a monthly fee the charges write themselves. The scheduled job does it too; doing it here
   // means a person added by hand shows what they owe at once. Each id is tried once per visit.
   const triedCharges = useRef(new Set<string>());
+
+  // The test account for the judges can fill itself with made-up projects (see sampleData.ts).
+  const [sampleSeed, setSampleSeed] = useState('');
+  useEffect(() => {
+    let alive = true;
+    fetchUserAttributes()
+      .then((u) => { if (alive && u.email?.toLowerCase() === SAMPLE_USER && u.sub) setSampleSeed(u.sub.slice(0, 8)); })
+      .catch(() => { /* without it the button just does not show */ });
+    return () => { alive = false; };
+  }, []);
+
+  /** Writes what is missing of the example data; what already exists is left as it is. */
+  function loadSample() {
+    const account = accounts.find((a) => a.codiStatus === 'ACTIVE')?.id;
+    if (!account) return;
+    void run(async () => {
+      const data = sampleData(todayMx(Date.now()), new Date().toISOString(), account, sampleSeed);
+      const [ps, pe, cs] = await Promise.all([
+        listAll<Project>((o) => client.models.Project.list(o)),
+        listAll<Person>((o) => client.models.Person.list(o)),
+        listAll<Charge>((o) => client.models.Charge.list(o)),
+      ]);
+      const have = new Set([...ps, ...pe, ...cs].map((x) => x.id));
+      const jobs = [
+        ...data.projects.filter((x) => !have.has(x.id)).map((x) => () => client.models.Project.create({ ...x, token: newToken() })),
+        ...data.people.filter((x) => !have.has(x.id)).map((x) => () => client.models.Person.create(x)),
+        ...data.charges.filter((x) => !have.has(x.id)).map((x) => () => client.models.Charge.create(x)),
+      ];
+      for (let i = 0; i < jobs.length; i += 10) {
+        const rs = await Promise.all(jobs.slice(i, i + 10).map((job) => job()));
+        if (rs.some((r) => r.errors?.length)) throw new Error('sample');
+      }
+      await load();
+    }, () => { setProjectId(null); setHist([]); setView({ id: 'projects' }); setNote('Listo. Ya están los datos de ejemplo.'); });
+  }
   useEffect(() => {
     if (!project || project.archived || !groupPlan(project.plans)) return;
     const members = people.filter((x) => x.projectId === project.id).map((x) => ({ ...x, joinedAt: x.regAt ?? x.createdAt }));
@@ -918,6 +955,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
               await load();
             }, () => setView({ id: 'wait', chargeId: id }));
           }}
+          onLoadSample={sampleSeed ? loadSample : undefined}
           onRequestAll={async (items, progress) => {
             const result = { sent: [] as string[], limited: false };
             if (busyRef.current) return result;
