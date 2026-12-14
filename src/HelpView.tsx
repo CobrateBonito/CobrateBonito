@@ -16,7 +16,7 @@ export function HelpView({ onView }: { onView: (next: View) => void }) {
       <p className="lead">Pey es quien registra la cuenta donde recibirás el dinero y la revisa antes de activarla. Verifica que la CLABE exista, que el nombre del titular coincida con el del banco y que la cuenta tenga CoDi habilitado.</p>
 
       <h2 className="ask">¿Cuánto tarda la revisión?</h2>
-      <p className="lead">Casi siempre tarda unos minutos, pero Pey puede tardar hasta 5 días hábiles en activarla. No necesitas registrarla otra vez: la app la revisa sola y también puedes tocar «Revisar si ya está lista» en el detalle de la cuenta.</p>
+      <p className="lead">Casi siempre tarda unos minutos, pero Pey puede tardar hasta 5 días hábiles en activarla. No necesitas registrarla otra vez: la app la revisa sola durante 30 días y también puedes tocar «Revisar si ya está lista» en el detalle de la cuenta.</p>
 
       <h2 className="ask">Si tarda demasiado</h2>
       <ol className="steps-list">
