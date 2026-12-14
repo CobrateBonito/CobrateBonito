@@ -97,6 +97,7 @@ function start(): View {
     case 'more': return { id: 'more' };
     case 'more2': return { id: 'more', page: 1 };
     case 'who': return { id: 'who', page: 0 };
+    case 'owing': return { id: 'owing', page: 0 };
     case 'person': return { id: 'person', personId: 'p3', page: 0 };
     case 'charge': return { id: 'charge', chargeId: 'c3' };
     case 'charge-more': return { id: 'charge-more', chargeId: 'c3' };

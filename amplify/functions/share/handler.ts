@@ -8,6 +8,8 @@ import type { Schema } from '../../data/resource';
 import { SHARE_MARK, isProbe, parseShareRequest } from '../../../src/links';
 import { characterSvg } from '../../../src/characters';
 import { listAll } from '../../../src/listAll';
+import { groupPlan } from '../../../src/group';
+import { parsePlans } from '../../../src/plans';
 import { QR_EXPIRED_COPY, fullEquation, groupPageHtml, parseVaquita, scheduleLabel, payLinkState, pesos, signupState, whenLabel } from '../../../src/vaquita';
 import { isAllowed, isPeyId } from '../pey/allowed';
 import {
@@ -192,6 +194,8 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
       // An open signup has no charges until it closes: the pages say so instead of "unavailable".
       const proj = await client.models.Project.get({ id: row.projectId });
       const vq = parseVaquita(proj.data?.vaquitaJson);
+      // In a group with a monthly fee, someone with nothing charged yet owes nothing.
+      const group = !!groupPlan(parsePlans(proj.data?.plansJson));
       const signup = signupState(vq, Date.now());
       const collecting = signup === 'open' || signup === 'due';
       const untilLabel = vq?.signupUntil ? whenLabel(vq.signupUntil) : '';
@@ -237,6 +241,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
       }
       return html(200, groupPageHtml({
         title: row.title,
+        ...(group ? { kicker: 'El grupo', paidLabel: 'Al corriente' } : {}),
         style: STYLE,
         font: FONT,
         summary: vq ? (vq.heads > 0 ? `${scheduleLabel(vq)}${fullEquation(vq) ? `. ${fullEquation(vq)}` : ''}` : vq.total ? `Total a repartir: ${pesos(vq.total)}. Se divide entre quienes se apunten.` : collecting ? `${scheduleLabel(vq)}. El total depende de cuántos se apunten.` : undefined) : undefined,
@@ -245,7 +250,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
         note: signup === 'open' ? `Inscripción abierta hasta el ${untilLabel}. Toca tu nombre cuando cierre.` : signup === 'due' ? 'La lista ya cerró. Estamos repartiendo la cuenta.' : undefined,
         rows: people.map((p) => {
           const mine = charges.filter((c) => c.personId === p.id);
-          return { name: p.name, amount: mine[0]?.amount ?? 0, paid: mine.length > 0 && mine.every((c) => c.status === 'PAID'), payUrl: linkFor(p.id), waiting: collecting && !mine.length };
+          return { name: p.name, amount: mine[0]?.amount ?? 0, paid: (group || mine.length > 0) && mine.every((c) => c.status === 'PAID'), payUrl: linkFor(p.id), waiting: collecting && !mine.length };
         }),
       }));
     }

@@ -16,7 +16,8 @@ import { Access, DangerZone, EndProject, More, ReportView } from './screens2';
 import { Security } from './Security';
 import { PlacesHub, PlacesSettings, RegQr, SeatDetail, Seats } from './screens3';
 import { duePlans, type Plan } from './plans';
-import { groupPlan, startOf } from './group';
+import { GroupOwing } from './GroupOwing';
+import { groupPlan, startOf, owing } from './group';
 import { todayMx } from './vaquita';
 import { projectIcon } from './projectIcons';
 import { accountErrorWords, type Problem } from './problems';
@@ -181,6 +182,7 @@ export function Stage(p: StageProps) {
   if (v.id === 'vaquita') return <VaquitaBoard {...p} />;
   if (v.id === 'join-self') return <JoinSelf {...p} />;
   if (v.id === 'group') return <GroupQr {...p} />;
+  if (v.id === 'owing') return <GroupOwing {...p} page={v.page} />;
   // La guía no necesita proyecto: un usuario nuevo no tiene ninguno todavía.
   if (v.id === 'guia') return <Guia paso={v.paso} repaso={v.repaso} onPaso={p.onGuiaPaso} onEmpezar={p.onGuiaEmpezar} onVolver={p.onGuiaVolver} />;
   if (v.id === 'projects' || !p.project) return <ProjectsView {...p} />;
@@ -233,6 +235,7 @@ function Home({ accounts, people, charges, project, onView, signOut, vista, onAy
   const hasPeople = people.length > 0;
   const twice = charges.filter((c) => c.extraAmount != null && !c.extraSettledAt);
   const isGroup = !!groupPlan(project?.plans ?? []);
+  const debtors = isGroup ? owing(people, charges, todayMx(Date.now())).length : 0;
 
   let primary: ReactNode;
   let extra: ReactNode = null;
@@ -270,12 +273,13 @@ function Home({ accounts, people, charges, project, onView, signOut, vista, onAy
         <>
           <p className="lead">¿Qué quieres hacer?</p>
           <Choice primary mark="💰" label="Cobrar" hint="Elegir a quién" onClick={() => onView({ id: 'who', page: 0 })} />
-          <Choice label="Ver quién falta" hint="Quién pagó y quién falta" onClick={() => onView({ id: 'report', month })} />
+          <Choice label="Ver quién falta" hint="Quién pagó y quién falta" onClick={() => onView(isGroup ? { id: 'owing', page: 0 } : { id: 'report', month })} />
         </>
       ) : (
         <>
           {primary}
           {extra}
+          {!simple && isGroup && hasPeople ? <Choice mark="🔔" label="Quién falta" hint={debtors ? `${debtors === 1 ? '1 persona debe' : `${debtors} personas deben`}. Mándales recordatorio` : 'Todos están al corriente'} onClick={() => onView({ id: 'owing', page: 0 })} /> : null}
           {!simple && twice.length ? (
             <Choice attention icon={<span className="ico-emoji" aria-hidden="true">⚠️</span>} label={`Revisar pago doble (${twice.length})`} hint="Un cobro se pagó dos veces" onClick={() => onView({ id: 'paid', chargeId: twice[0].id })} />
           ) : null}
@@ -377,6 +381,8 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onS
   // In a group, what was not paid in earlier months is still owed, so it stays on top.
   const group = groupPlan(project?.plans ?? []);
   const owed = group ? charges.filter((c) => c.personId === personId && (c.month ?? '') < month && chargeKind(c) !== 'paid').sort((a, b) => (a.month ?? '').localeCompare(b.month ?? '')) : [];
+  // Someone dado de baja from a group only settles what they owe: nothing new is charged to them.
+  const out = !!group && person.status === 'RELEASED';
   const starts = group ? startOf(group, { startMonth: person.startMonth, joinedAt: person.regAt ?? person.createdAt }, todayMx(Date.now())) : '';
   type Row = { key: string; node: ReactNode };
   const chargeRow = (c: Chg): Row => ({
@@ -394,7 +400,7 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onS
   const rows: Row[] = [
     ...owed.map((c) => chargeRow({ ...c, concept: `${c.concept} · ${monthName(c.month)}` })),
     ...mine.filter((c) => chargeKind(c) !== 'paid').map(chargeRow),
-    ...(starts > month && !simple && !person.self ? [{
+    ...(starts > month && !simple && !person.self && !out ? [{
       key: 'starts',
       node: <Choice icon={<IcoCash />} label="Cobrar también este mes" hint={`Su primer mes es ${monthName(starts).toLowerCase()}`} onClick={() => onStartNow(personId)} />,
     }] : []),
@@ -412,7 +418,7 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onS
       ),
     })),
     // Sprint 5 L2: en simplificada no hay cobro extraordinario (lleva a crear).
-    ...(simple ? [] : [{
+    ...(simple || out ? [] : [{
       key: 'extra',
       node: <Choice icon={<IcoCash />} label="Cobro extraordinario" hint="Por ejemplo, una cooperación" onClick={() => onView({ id: 'new-charge', personId })} />,
     }]),
@@ -439,7 +445,7 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onS
       <Title kicker="Su cuenta">Sus cobros de {monthName(month).toLowerCase()}</Title>
       {slice.rows.map((row) => <div key={row.key}>{row.node}</div>)}
       {slice.more ? <Choice label={slice.more.label} hint={slice.more.hint} onClick={() => onView({ id: 'person', personId, page: slice.more!.page })} /> : null}
-      {simple ? null : <Choice icon={<IcoPeople />} label="Sus datos" hint="Corregir su nombre, su WhatsApp o su otro número" onClick={() => onView({ id: 'person-data', personId })} />}
+      {simple || out ? null : <Choice icon={<IcoPeople />} label="Sus datos" hint="Corregir su nombre, su WhatsApp o su otro número" onClick={() => onView({ id: 'person-data', personId })} />}
     </section>
   );
 }

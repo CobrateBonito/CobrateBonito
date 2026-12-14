@@ -11,7 +11,7 @@ import { planAddPerson, sentWarning, whyNotAdd, type AddPlan } from './addToVaqu
 import { pickEmblems } from './emblems';
 import { KEY_PARAM, codeFromAddress, newKeyCode, resolveTap } from './keyring';
 import { legacyPlan, parsePlans, serializePlans, onlyPending } from './plans';
-import { firstMonth, groupPlan, keepsPhone, missingCharges } from './group';
+import { firstMonth, groupPlan, keepsPhone, missingCharges, tapCharge } from './group';
 import { isValidClabe } from './clabe';
 import { buildOpenVaquita, buildVaquita, MAX_HEADS, parseVaquita, PAY_SHARE_TTL_MS, pesos, todayMx } from './vaquita';
 import { closeSignup, type CloseStore } from './closeSignup';
@@ -267,7 +267,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
     // With a single project there is nothing to choose: go straight in.
     const live = list.filter((x) => !x.archived);
     setProjectId((cur) => (cur && list.some((x) => x.id === cur) ? cur : live.length === 1 ? live[0].id : null));
-    return { people: everyone, projects: list };
+    return { people: everyone, projects: list, charges: c.map(mapCharge).filter((x): x is Chg => !!x) };
   }, []);
 
   const firstView = (): View => (projectsRef.current.filter((x) => !x.archived).length === 1 ? { id: 'home' } : { id: 'projects' });
@@ -276,7 +276,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
   const tapCode = useRef<string | null>(codeFromAddress(location.pathname, location.search));
 
   /** First screen after the data arrives: the person of a tapped keychain, or the usual start. */
-  function openFirst(d: { people: Per[]; projects: Proj[] }) {
+  function openFirst(d: { people: Per[]; projects: Proj[]; charges: Chg[] }) {
     const code = tapCode.current;
     tapCode.current = null;
     // The keychain tap wins: the guide must never catch that entry.
@@ -304,7 +304,14 @@ export default function App({ signOut }: { signOut?: () => void }) {
     setHist([{ id: 'home' }]);
     if (tap.kind === 'ok') {
       setNote(`Llavero de ${tap.person.name.split(' ')[0]}.`);
-      setView({ id: 'person', personId: tap.person.id, page: 0 });
+      const personView: View = { id: 'person', personId: tap.person.id, page: 0 };
+      // In a group with exactly one thing to pay, the keychain opens that charge. With several, she chooses.
+      const proj = d.projects.find((x) => x.id === pid);
+      const only = proj ? tapCharge(proj.plans, { ...tap.person, joinedAt: tap.person.regAt ?? tap.person.createdAt }, d.charges, todayMx(Date.now())) : '';
+      if (only) {
+        setHist([{ id: 'home' }, personView]);
+        setView({ id: 'charge', chargeId: only });
+      } else setView(personView);
     } else {
       setView({ id: 'key-tap', kind: tap.kind, personId: tap.person.id });
     }

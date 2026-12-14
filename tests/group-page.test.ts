@@ -113,3 +113,10 @@ test('the probe check answers without a token', () => {
   assert.equal(isProbe('/p/probe'), true);
   assert.equal(isProbe('/p/abcdefghijklmnopqrstuv'), false);
 });
+
+test('a group with a monthly fee names itself and says who is up to date', () => {
+  const html = groupPageHtml({ title: 'Danza', style: '', font: '', kicker: 'El grupo', paidLabel: 'Al corriente', rows: [{ name: 'Ana', amount: 0, paid: true, payUrl: '/p' }] });
+  assert.match(html, /El grupo/);
+  assert.match(html, /Al corriente/);
+  assert.doesNotMatch(html, /La vaquita<\/p>/);
+});

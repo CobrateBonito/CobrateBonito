@@ -166,6 +166,7 @@ export type View =
   | { id: 'key-tap'; kind: 'off' | 'unknown' | 'gone'; personId?: string }
   | { id: 'vaquita' }
   | { id: 'group' }
+  | { id: 'owing'; page: number }
   | { id: 'guia'; paso: number; repaso?: boolean }
   | { id: 'loading' };
 
