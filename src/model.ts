@@ -167,6 +167,7 @@ export type View =
   | { id: 'vaquita' }
   | { id: 'group' }
   | { id: 'owing'; page: number }
+  | { id: 'settings' }
   | { id: 'guia'; paso: number; repaso?: boolean }
   | { id: 'loading' };
 

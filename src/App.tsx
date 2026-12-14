@@ -40,7 +40,7 @@ const shareUrl = (outputs as { custom?: { shareUrl?: string } }).custom?.shareUr
     Navegar a una redirige al inicio (ver `go`). `key-tap` (entrada por llavero
     NFC), `guia` y `access` no se bloquean. */
 const HIDDEN_IN_SIMPLE: ReadonlySet<string> = new Set([
-  'more', 'danger', 'end-project', 'links', 'security', 'accounts', 'account',
+  'more', 'settings', 'danger', 'end-project', 'links', 'security', 'accounts', 'account',
   'add-account', 'people', 'person-data', 'person-edit',
   'charge-more', 'charge-edit', 'add-person', 'places', 'seats',
   'seat', 'reg-qr', 'places-settings', 'keyring-hub', 'keyrings', 'keyring',
@@ -595,7 +595,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
     return made;
   }
 
-  const inProject = !!project && !['loading', 'projects', 'new-project', 'key-tap'].includes(view.id);
+  const inProject = !!project && !['loading', 'projects', 'settings', 'new-project', 'key-tap'].includes(view.id);
 
   // In a group with a monthly fee the charges write themselves. The scheduled job does it too; doing it here
   // means a person added by hand shows what they owe at once. Each id is tried once per visit.

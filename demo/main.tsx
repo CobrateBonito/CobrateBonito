@@ -97,6 +97,7 @@ function start(): View {
     case 'more': return { id: 'more' };
     case 'more2': return { id: 'more', page: 1 };
     case 'who': return { id: 'who', page: 0 };
+    case 'settings': return { id: 'settings' };
     case 'owing': return { id: 'owing', page: 0 };
     case 'person': return { id: 'person', personId: 'p3', page: 0 };
     case 'charge': return { id: 'charge', chargeId: 'c3' };
@@ -182,7 +183,7 @@ function Demo() {
   const noop = () => {};
   const guard = useLeaveGuard(JSON.stringify(view));
   const [menu, setMenu] = useState(new URLSearchParams(location.search).has('menu'));
-  const inProject = !empty && !['projects', 'new-project', 'key-tap'].includes(view.id);
+  const inProject = !empty && !['projects', 'settings', 'new-project', 'key-tap'].includes(view.id);
   return (
     <Shell onHelp={() => {}} vista={vista} onVista={setVista} bar={inProject ? <ProjectBar project={project} projects={projects} open={menu} onToggle={() => setMenu(!menu)} /> : undefined} canBack={view.id !== 'home'} onBack={() => (guard.asking ? guard.stay() : guard.guard(() => setView({ id: 'home' })))} onHome={view.id !== 'home' ? () => guard.guard(() => setView({ id: 'home' })) : undefined} onCharge={view.id !== 'home' && view.id !== 'who' ? () => guard.guard(() => setView({ id: 'who', page: 0 })) : undefined}>
       {menu ? <ProjectMenu project={project} projects={projects} onPick={() => setMenu(false)} onAll={() => { setMenu(false); setView({ id: 'projects' }); }} onIcon={() => setMenu(false)} /> : null}

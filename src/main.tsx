@@ -7,6 +7,7 @@ import '@aws-amplify/ui-react/styles.css';
 import outputs from '../amplify_outputs.json';
 import App from './App';
 import Inscripcion from './Inscripcion';
+import { LoginPrivacy } from './LoginPrivacy';
 import favicon from './assets/favicon.png';
 import { BrandMark } from './brand';
 import './index.css';
@@ -29,6 +30,7 @@ function AuthLogo() {
 I18n.putVocabularies(translations);
 // The built-in Spanish uses "usted"; the whole app speaks to the person as "tú".
 I18n.putVocabulariesForLanguage('es', {
+  Email: 'Correo',
   'Enter your Email': 'Escribe tu correo',
   'Enter your email': 'Escribe tu correo',
   'Enter your Password': 'Escribe tu contraseña',
@@ -117,7 +119,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     {signupToken ? (
       <Inscripcion token={signupToken} registerUrl={registerUrl} />
     ) : (
-      <Authenticator formFields={authFormFields as unknown as AuthenticatorFormFields} components={{ Header: AuthLogo }}>{({ signOut }) => <App signOut={signOut} />}</Authenticator>
+      <Authenticator formFields={authFormFields as unknown as AuthenticatorFormFields} components={{ Header: AuthLogo, Footer: LoginPrivacy }}>{({ signOut }) => <App signOut={signOut} />}</Authenticator>
     )}
   </React.StrictMode>,
 );

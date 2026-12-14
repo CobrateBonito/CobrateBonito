@@ -417,3 +417,8 @@ html[data-vista="simplificada"] .vista-switch { background: #E0B898; }
 html[data-vista="simplificada"] input::placeholder { color: #9C543A; }
 /* En la vista guiada el monto es más grande: se achica para seguir en una línea. */
 html[data-vista="simplificada"] .stat .amount { font-size: clamp(1.65rem, 10.5vw, 2.6rem); white-space: nowrap; }
+
+/* Privacy notice on the sign-in page: a link under the form, and the notice on top of everything. */
+.login-privacy { text-align: center; margin: 12px 0 0; }
+.privacy-over { position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: var(--bg); padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.privacy-over > .stack { max-width: 520px; margin: 0 auto; }
