@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  currentPeriodCharge, dueLabel, ensurePersonalQr, isOverdue, peyPushBody, phoneHint, qrSrc, missLimited, personalPayHtml, peyQrBody, qrIsValid, whoVerdict,
+  currentPeriodCharge, dueLabel, ensurePersonalQr, isOverdue, peyPushBody, chosenPhone, phoneHint, pushPhones, qrSrc, missLimited, personalPayHtml, peyQrBody, qrIsValid, whoVerdict,
   type PeyQrBody, type QrCharge,
 } from '../src/personalPay.ts';
 import { pesos } from '../src/vaquita.ts';
@@ -204,4 +204,21 @@ test('the CoDi QR request carries the charge amount, a concept of at most 40 cha
   assert.equal(body.generateImage, true);
   assert.deepEqual(body.metadata, { chargeId: 'chg-current' });
   assert.equal(body.expiration, 24 * 60 * 60);
+});
+
+test('with another CoDi number the payer chooses where the request goes', () => {
+  const phones = pushPhones('5500000009', ['5500000019', '5500000009', 'x']);
+  assert.deepEqual(phones, ['5500000019', '5500000009']);
+  assert.equal(chosenPhone(phones, 'n=1'), '5500000009');
+  assert.equal(chosenPhone(phones, btoa('n=0'), true), '5500000019');
+  assert.equal(chosenPhone(phones, undefined), '5500000019');
+  assert.equal(chosenPhone(phones, 'n=7'), '5500000019');
+  assert.equal(chosenPhone(phones, 'n=5512345678'), '5500000019', 'only a position, never a number');
+  const html = personalPayHtml({
+    name: 'Marta', title: 'Pizzas', style: '', font: '', pesos, amount: 250, page: { kind: 'qr', amount: 250, image: 'x' },
+    push: { phone: phoneHint(phones[0]), choices: phones.map((tel) => ({ phone: phoneHint(tel), own: tel === '5500000009' })) },
+  });
+  assert.match(html, /value="0">PEDIR AL ••••19<\/button>/);
+  assert.match(html, /value="1">PEDIR AL ••••09 \(TU WHATSAPP\)/);
+  assert.equal(html.includes('5500000019'), false);
 });

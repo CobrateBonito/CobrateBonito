@@ -116,6 +116,20 @@ export function peyPushBody(charge: { id: string; amount: number; concept: strin
 /** "••••34": enough for the friend to recognise the phone, not enough to reveal it. */
 export const phoneHint = (tel: string) => `••••${tel.slice(-2)}`;
 
+/**
+ * The numbers a payer may send the bank request to. Someone who pays from another number registered it for
+ * CoDi, so those come first; their own WhatsApp stays as a choice.
+ */
+export function pushPhones(own: string, helpers: (string | null | undefined)[] = []): string[] {
+  return [...new Set([...helpers, own].filter((t): t is string => !!t && /^\d{10}$/.test(t)))];
+}
+
+/** The number picked in the form. The page only sends its position, never a number. */
+export function chosenPhone(phones: string[], body: string | undefined, base64 = false): string | undefined {
+  const text = base64 ? atob(body ?? '') : body ?? '';
+  return phones[Number(new URLSearchParams(text).get('n') ?? 0)] ?? phones[0];
+}
+
 export type PushNotice = 'sent' | 'limited' | 'failed';
 export const isPushNotice = (v: unknown): v is PushNotice => v === 'sent' || v === 'limited' || v === 'failed';
 
@@ -222,7 +236,8 @@ export function personalPayHtml(opts: {
   /** YYYY-MM-DD, when the charge has a deadline. */
   dueOn?: string | null;
   /** The bank request is offered when this is set: the phone it will go to (hidden) and what happened last time. */
-  push?: { phone: string; notice?: PushNotice };
+  /** `choices`: with more than one number, one button each, in the order of pushPhones. */
+  push?: { phone: string; notice?: PushNotice; choices?: { phone: string; own: boolean }[] };
   /** Clock for the deadline check; the demo and the tests pass their own. */
   now?: number;
   /** An open signup that has not closed yet: the person is on the list but owes nothing until it does. */
@@ -269,8 +284,12 @@ export function personalPayHtml(opts: {
       const request = opts.push
         ? '<section class="card" id="pagar"><h2>Opción 1 · Pídele la solicitud a tu banco</h2>' +
           (note ? `<p class="${opts.push.notice === 'sent' ? 'ok' : 'warn'}" role="status">${note}</p>` : '') +
-          `<p>Te mandamos una solicitud de pago CoDi al celular ${esc(opts.push.phone)}. La apruebas en la app de tu banco, sin escanear nada.</p>` +
-          '<form method="post"><button class="cta" type="submit">PEDIR LA SOLICITUD</button></form>' +
+          ((opts.push.choices?.length ?? 0) > 1
+            ? '<p>¿A qué celular la mandamos? Elige el que tiene CoDi. La apruebas en la app de tu banco, sin escanear nada.</p><form method="post">' +
+              opts.push.choices!.map((c, i) => `<p><button class="cta" type="submit" name="n" value="${i}">PEDIR AL ${esc(c.phone)}${c.own ? ' (TU WHATSAPP)' : ''}</button></p>`).join('') +
+              '</form>'
+            : `<p>Te mandamos una solicitud de pago CoDi al celular ${esc(opts.push.phone)}. La apruebas en la app de tu banco, sin escanear nada.</p>` +
+              '<form method="post"><button class="cta" type="submit">PEDIR LA SOLICITUD</button></form>') +
           '<p class="soft">Si no te llega, usa el código de abajo. No todos los bancos la reciben.</p></section>'
         : '';
       body +=
