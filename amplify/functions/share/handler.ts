@@ -76,9 +76,10 @@ async function sendPush(client: Client, charge: QrCharge, phone: string, account
   if (!account) return 'failed';
   if (!(await underLimit(client, `push:${charge.id}:${new Date().toISOString().slice(0, 13)}`, PUSH_PER_HOUR))) return 'limited';
   try {
-    await peyPost('/codi/pn', peyPushBody(charge, phone, account.peyId, String(Date.now()).slice(-7)));
-    // Only marks how it is being paid: the QR keeps its own id and clock, and the webhook finds the charge by its metadata.
-    await client.models.Charge.update({ id: charge.id, via: 'CODI', pushTel: phone });
+    const made = await peyPost<{ transactionId?: string }>('/codi/pn', peyPushBody(charge, phone, account.peyId, String(Date.now()).slice(-7)));
+    // The request's own id is kept, as the app does: without it, «Revisar si ya pagó» cannot find this payment
+    // when Pey's notice does not arrive. The QR keeps its picture and its clock.
+    await client.models.Charge.update({ id: charge.id, via: 'CODI', pushTel: phone, ...(made.transactionId ? { transactionId: made.transactionId } : {}) });
     return 'sent';
   } catch {
     return 'failed';
