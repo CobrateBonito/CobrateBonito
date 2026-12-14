@@ -12,7 +12,7 @@ import { destinations, dateTimeLabel, folioOf, maskClabe, payCardSvg, payPageTex
 import { PictureSend } from './Receipt';
 import { Links as SentLinks } from './SentLinks';
 import type { LinkRow } from './linkList.ts';
-import { Access, DangerZone, EndProject, More, ReportView } from './screens2';
+import { Access, DangerZone, EndProject, More, ReportView, Settings } from './screens2';
 import { Security } from './Security';
 import { PlacesHub, PlacesSettings, RegQr, SeatDetail, Seats } from './screens3';
 import { duePlans, type Plan } from './plans';
@@ -206,6 +206,7 @@ export function Stage(p: StageProps) {
   if (v.id === 'paid') return <PaidStep {...p} charge={findCharge(p.charges, v.chargeId)} />;
   if (v.id === 'receipt') return <ReceiptStep {...p} charge={findCharge(p.charges, v.chargeId)} />;
   if (v.id === 'more') return <More {...p} />;
+  if (v.id === 'settings') return <Settings {...p} />;
   if (v.id === 'help') return <HelpView onView={p.onView} />;
   if (v.id === 'privacy') return <PrivacyView />;
   if (v.id === 'access') return <Access />;
@@ -293,7 +294,7 @@ function Home({ accounts, people, charges, project, onView, signOut, vista, onAy
           {simple ? null : isGroup
             ? <Choice mark="🔗" label="Enlace para apuntarse" hint="El QR y el enlace del grupo" onClick={() => onView({ id: 'reg-qr' })} />
             : <Choice mark="🍕" label="La vaquita" hint="Quién pagó, el enlace y los recordatorios" onClick={() => onView({ id: 'vaquita' })} />}
-          {!simple ? <Choice icon={<IcoBank />} label="Más opciones" hint="Personas, lugares, reporte y cuentas" onClick={() => onView({ id: 'more' })} /> : null}
+          {!simple ? <Choice icon={<IcoBank />} label="Más opciones" hint="Personas, reporte, cuenta y enlaces" onClick={() => onView({ id: 'more' })} /> : null}
         </>
       )}
       {signOut ? <SignOut signOut={signOut} /> : null}
@@ -320,6 +321,7 @@ function ProjectsView(p: StageProps) {
           </>
         )}
         <SampleButton {...p} />
+        <Choice icon={<IcoKey />} label="Aviso de privacidad" hint="Qué datos tratamos: léelo antes de empezar" onClick={() => onView({ id: 'privacy' })} />
         {signOut ? <SignOut signOut={signOut} /> : null}
       </section>
     );
@@ -336,8 +338,9 @@ function ProjectsView(p: StageProps) {
       {projects.filter((x) => x.archived).map((x) => (
         <Choice key={x.id} icon={<Glyph g={projectIcon(x, projects).glyph} img={projectIcon(x, projects).img} />} label={x.name || 'Sin nombre'} hint="Archivado: entra para reactivarlo o borrarlo" onClick={() => onPickProject(x.id)} />
       ))}
-      {vista === 'simplificada' ? null : <Choice icon={<IcoKey />} label="Seguridad" hint="Verificación en dos pasos (opcional)" onClick={() => onView({ id: 'security' })} />}
+      {vista === 'simplificada' ? null : <Choice icon={<IcoKey />} label="Más opciones" hint="Seguridad, privacidad, ayuda y ver mejor" onClick={() => onView({ id: 'settings' })} />}
       <SampleButton {...p} />
+      <p className="hint"><button type="button" className="link-btn" onClick={() => onView({ id: 'privacy' })}>Aviso de privacidad</button></p>
       {signOut ? <SignOut signOut={signOut} /> : null}
     </section>
   );

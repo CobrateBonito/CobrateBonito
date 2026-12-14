@@ -23,9 +23,21 @@ export function More(p: StageProps) {
       {projects.length > 1 || !project ? <Choice icon={<IcoPeople />} label="Cambiar de proyecto" hint="Otra vaquita o cobro" onClick={() => onReset({ id: 'projects' })} /> : <Choice icon={<IcoPeople />} label="Nuevo proyecto" hint="Otra vaquita o cobro" onClick={() => onView({ id: 'new-project' })} />}
       <Choice icon={<IcoKey />} label={project?.archived ? 'Reactivar o borrar el proyecto' : 'Archivar o borrar el proyecto'} hint="Ya no lo necesito" onClick={() => onView({ id: 'end-project' })} />
       <Choice icon={<IcoQr />} label="Enlaces enviados" hint="Ver lo que mandaste y cancelarlo" onClick={() => onView({ id: 'links' })} />
+      <Choice icon={<IcoEye />} label="Opciones generales" hint="Seguridad, privacidad, ayuda y ver mejor" onClick={() => onView({ id: 'settings' })} />
+      {signOut ? <SignOut signOut={signOut} /> : null}
+    </section>
+  );
+}
+
+/** What belongs to the whole account, not to one vaquita. Reached from the list of projects and from each one. */
+export function Settings(p: StageProps) {
+  const { onView, signOut } = p;
+  return (
+    <section className="stack">
+      <Title kicker="Tu cuenta">Más opciones</Title>
       <Choice icon={<IcoKey />} label="Seguridad" hint="Verificación en dos pasos (opcional)" onClick={() => onView({ id: 'security' })} />
-      <Choice mark="❓" label="Ayuda" hint="Qué es CoDi y qué revisa Pey" onClick={() => onView({ id: 'help' })} />
       <Choice icon={<IcoKey />} label="Aviso de privacidad" hint="Qué datos tratamos y qué puedes pedir" onClick={() => onView({ id: 'privacy' })} />
+      <Choice mark="❓" label="Ayuda" hint="Qué es CoDi y qué revisa Pey" onClick={() => onView({ id: 'help' })} />
       <Choice icon={<IcoEye />} label="Ver mejor" hint="Voz, letra y colores" onClick={() => onView({ id: 'access' })} />
       <SampleButton {...p} />
       {signOut ? <SignOut signOut={signOut} /> : null}
@@ -195,7 +207,7 @@ export function DangerZone({ onSendCode, onWipe, onView }: StageProps) {
           <Choice danger type="submit" label={busy ? 'Borrando…' : 'Borrar vaquitas, personas y cobros'} />
         </form>
       ) : null}
-      <Choice primary label="No borrar nada, volver" onClick={() => onView({ id: 'more' })} />
+      <Choice primary label="No borrar nada, volver" onClick={() => onView({ id: 'settings' })} />
     </section>
   );
 }
