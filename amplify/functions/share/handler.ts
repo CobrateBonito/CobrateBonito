@@ -13,7 +13,7 @@ import { parsePlans } from '../../../src/plans';
 import { QR_EXPIRED_COPY, fullEquation, groupPageHtml, parseVaquita, scheduleLabel, payLinkState, pesos, signupState, whenLabel } from '../../../src/vaquita';
 import { isAllowed, isPeyId } from '../pey/allowed';
 import {
-  PUSH_PER_HOUR, currentPeriodCharge, ensurePersonalQr, isPushNotice, missLimited, personalPayHtml, peyPushBody, phoneHint,
+  PUSH_PER_HOUR, chosenPhone, currentPeriodCharge, pushPhones, ensurePersonalQr, isPushNotice, missLimited, personalPayHtml, peyPushBody, phoneHint,
   qrIsValid, whoVerdict,
   type PeyQrBody, type PushNotice, type QrCharge,
 } from '../../../src/personalPay';
@@ -70,7 +70,7 @@ async function underLimit(client: Client, key: string, max: number): Promise<boo
   return true;
 }
 
-/** Asks Pey to send the CoDi request to the phone the person registered with. */
+/** Asks Pey to send the CoDi request to one of the numbers the person registered. */
 async function sendPush(client: Client, charge: QrCharge, phone: string, accountId: string): Promise<PushNotice> {
   const account = await activeAccount(client, accountId);
   if (!account) return 'failed';
@@ -221,9 +221,11 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
         const pending = mineRaw.find((c) => c.status !== 'PAID');
         const now = pending ? currentPeriodCharge(mineRaw.map(asQrCharge)) : null;
         // The request button is a POST (a link preview must never send money requests). After it, go back to the page.
+        const phones = pushPhones(person.tel, person.helpers ?? []);
         if (method === 'POST') {
           let notice: PushNotice = 'failed';
-          if (now && pending) notice = await sendPush(client, now, person.tel, pending.accountId);
+          const to = chosenPhone(phones, event.body, event.isBase64Encoded);
+          if (now && pending && to) notice = await sendPush(client, now, to, pending.accountId);
           return redirect(`?who=${encodeURIComponent(who)}&notice=${notice}`);
         }
         const waiting = collecting && !mineRaw.length ? { untilLabel, closed: signup === 'due', total: vq?.total, each: vq && !vq.total ? vq.each : undefined } : undefined;
@@ -236,7 +238,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
         const canAsk = page.kind === 'qr' && !!pending && !!(await activeAccount(client, pending.accountId));
         return html(200, personalPayHtml({
           name: person.name, title: row.title, page, pesos, style: STYLE, font: FONT, amount: now?.amount ?? mineRaw[0]?.amount, dueOn: now?.dueOn, waiting,
-          push: canAsk ? { phone: phoneHint(person.tel), notice: isPushNotice(noticeAsked) ? noticeAsked : undefined } : undefined,
+          push: canAsk && phones.length ? { phone: phoneHint(phones[0]), choices: phones.map((t) => ({ phone: phoneHint(t), own: t === person.tel })), notice: isPushNotice(noticeAsked) ? noticeAsked : undefined } : undefined,
         }));
       }
       return html(200, groupPageHtml({
