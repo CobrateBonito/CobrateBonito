@@ -11,7 +11,7 @@ import { planAddPerson, sentWarning, whyNotAdd, type AddPlan } from './addToVaqu
 import { pickEmblems } from './emblems';
 import { KEY_PARAM, codeFromAddress, newKeyCode, resolveTap } from './keyring';
 import { legacyPlan, parsePlans, serializePlans, onlyPending } from './plans';
-import { firstMonth, groupPlan, missingCharges } from './group';
+import { firstMonth, groupPlan, keepsPhone, missingCharges } from './group';
 import { isValidClabe } from './clabe';
 import { buildOpenVaquita, buildVaquita, MAX_HEADS, parseVaquita, PAY_SHARE_TTL_MS, pesos, todayMx } from './vaquita';
 import { closeSignup, type CloseStore } from './closeSignup';
@@ -1323,6 +1323,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
               if (action === 'release') {
                 // A person with no charges just disappears. One with charges stays only as "Name (baja)" so the
                 // money records keep their meaning; everything else about them (photo, phones, notes) is erased.
+                // In a group, someone who still owes keeps their WhatsApp so they can be reminded.
                 const person = people.find((x) => x.id === personId);
                 if (!person) return;
                 const mine = charges.filter((c) => c.personId === personId);
@@ -1331,12 +1332,13 @@ export default function App({ signOut }: { signOut?: () => void }) {
                   if (d.errors?.length) throw new Error('seat');
                 } else {
                   const label = `${person.name.trim().split(/\s+/)[0]} (baja)`;
+                  const tel = keepsPhone(project?.plans ?? [], mine, personId) ? person.tel : 'baja';
                   for (let i = 0; i < mine.length; i += 10) {
-                    const rs = await Promise.all(mine.slice(i, i + 10).map((c) => client.models.Charge.update({ id: c.id, personName: label, tel: 'baja' })));
+                    const rs = await Promise.all(mine.slice(i, i + 10).map((c) => client.models.Charge.update({ id: c.id, personName: label, tel })));
                     if (rs.some((x) => x.errors?.length)) throw new Error('seat');
                   }
                   const u = await client.models.Person.update({
-                    id: personId, name: label, tel: 'baja', status: 'RELEASED', note: null, helpers: [], emblem: null, photo: null,
+                    id: personId, name: label, tel, status: 'RELEASED', note: null, helpers: [], helperNames: [], helperRels: [], sendTo: null, emblem: null, photo: null,
                     photoConsent: false, consentShared: false, heldOn: null, regAt: null, via: null,
                     keyCode: null, keyOn: null, keyAt: null, // a keychain of someone dada de baja must never open anything again
                   });

@@ -5,7 +5,7 @@ import type { StageProps } from './screens';
 import { CASH_ENABLED } from './features';
 import { money, monthName, pageOf, parseAmount, shiftMonth, thisMonth, ready, type Kind, type Per, CASH_ONLY } from './model';
 import { emblemOf } from './emblems';
-import { groupPlan } from './group';
+import { groupPlan, keepsPhone } from './group';
 import { MAX_PLANS, cycleEnd, cycleStart, duePlans, type Plan } from './plans';
 import { Alert, Avatar, WhoLine, Choice, Field, IcoAlert, IcoCash, IcoCheck, IcoPeople, IcoPhone, IcoQr, IcoClock, RevealNumbers, Status, Tel } from './ui';
 import { signupState } from './vaquita';
@@ -150,7 +150,7 @@ export function SeatDetail({ project, people, charges, accounts, personId, busy,
       ) : null}
       {leaving ? (
         <div className="stack">
-          <Alert>Se borran su foto, sus teléfonos y sus notas. Solo queda “{person.name.trim().split(' ')[0]} (baja)” con sus cobros. Si regresa, tiene que inscribirse de nuevo.</Alert>
+          <Alert>{keepsPhone(project?.plans ?? [], charges, person.id) ? 'Todavía debe: se conserva su WhatsApp para recordarle. Se borran su foto, sus notas y sus otros números.' : 'Se borran su foto, sus teléfonos y sus notas.'} Solo queda “{person.name.trim().split(' ')[0]} (baja)” con sus cobros. Si regresa, tiene que inscribirse de nuevo.</Alert>
           <Choice danger label={busy ? busyLabel : 'Sí, dar de baja'} onClick={() => onSeat(person.id, 'release')} />
           <Choice label="No" onClick={() => setLeaving(false)} />
         </div>

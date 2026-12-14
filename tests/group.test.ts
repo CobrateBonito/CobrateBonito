@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { duePlans, parsePlans, serializePlans, type Plan } from '../src/plans.ts';
-import { firstMonth, groupPlan, missingCharges, type GroupPerson } from '../src/group.ts';
+import { firstMonth, groupPlan, keepsPhone, missingCharges, type GroupPerson } from '../src/group.ts';
 
 const monthly: Plan = { id: 'mes', kind: 'MONTHLY', concept: 'Mensualidad', amount: 130, accountId: 'a1', start: '2026-08', months: 10, dueDay: 5 };
 const once: Plan = { id: 'alta', kind: 'ONCE', concept: 'Inscripción', amount: 40, accountId: 'a1' };
@@ -46,4 +46,11 @@ test('the day to pay survives saving, and a group offers no charge by hand', () 
   assert.deepEqual(duePlans([once, monthly], 'p1', [], '2027-03'), []);
   // A plan without a day to pay keeps working as before: offered when the collector taps the person.
   assert.equal(duePlans([{ ...monthly, dueDay: undefined }], 'p1', [], '2027-03').length, 1);
+});
+
+test('al dar de baja se conserva el número solo si queda deuda en un grupo', () => {
+  const plans: Plan[] = [{ id: 'm', kind: 'MONTHLY', concept: 'Mensualidad', amount: 130, accountId: 'a', start: '2026-08', months: 10, dueDay: 5 }];
+  assert.equal(keepsPhone(plans, [{ personId: 'p', status: 'PENDING' }], 'p'), true);
+  assert.equal(keepsPhone(plans, [{ personId: 'p', status: 'PAID' }, { personId: 'otra', status: 'PENDING' }], 'p'), false);
+  assert.equal(keepsPhone([], [{ personId: 'p', status: 'PENDING' }], 'p'), false);
 });

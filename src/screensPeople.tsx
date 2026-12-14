@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { StageProps } from './screens';
 import { chargeKind, money, pageOf, type Chg, type Per } from './model';
+import { keepsPhone } from './group';
 import { emblemOf } from './emblems';
 import { EmblemMark } from './EmblemMark';
 import { destinations } from './comprobante';
@@ -48,7 +49,7 @@ export function People({ people: all, page, onView }: StageProps & { page: numbe
 }
 
 /** What is registered about one person, and who helps them pay. */
-export function PersonData({ people, personId, busy, onView, onOpenPerson, onSeat }: StageProps & { personId: string }) {
+export function PersonData({ project, charges, people, personId, busy, onView, onOpenPerson, onSeat }: StageProps & { personId: string }) {
   const person = people.find((x) => x.id === personId);
   const [leaving, setLeaving] = useState(false);
   if (!person) return <Missing onHome={() => onView({ id: 'home' })} />;
@@ -85,7 +86,7 @@ export function PersonData({ people, personId, busy, onView, onOpenPerson, onSea
       <Choice danger label="Dar de baja" hint="Queda libre su lugar" onClick={() => setLeaving(true)} />
       {leaving ? (
         <div className="stack">
-          <Alert>Se borran su foto, sus teléfonos y sus notas. Solo queda “{person.name.trim().split(' ')[0]} (baja)” con sus cobros. Si regresa, tiene que inscribirse de nuevo.</Alert>
+          <Alert>{keepsPhone(project?.plans ?? [], charges, person.id) ? 'Todavía debe: se conserva su WhatsApp para recordarle. Se borran su foto, sus notas y sus otros números.' : 'Se borran su foto, sus teléfonos y sus notas.'} Solo queda “{person.name.trim().split(' ')[0]} (baja)” con sus cobros. Si regresa, tiene que inscribirse de nuevo.</Alert>
           <Choice danger label={busy ? busyLabel : 'Sí, dar de baja'} onClick={() => onSeat(person.id, 'release')} />
           <Choice label="No" onClick={() => setLeaving(false)} />
         </div>

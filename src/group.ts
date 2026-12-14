@@ -101,3 +101,7 @@ export function missingCharges(
   }
   return out;
 }
+
+/** Dada de baja from a group while still owing: the WhatsApp stays, to remind them of the debt. */
+export const keepsPhone = (plans: Plan[], charges: { personId: string; status?: string | null }[], personId: string): boolean =>
+  !!groupPlan(plans) && charges.some((c) => c.personId === personId && c.status !== 'PAID');
