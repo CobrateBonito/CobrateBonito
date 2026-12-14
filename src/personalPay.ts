@@ -8,7 +8,7 @@ export const QR_LOCK_MS = 20_000;
 export const QR_EXPIRATION_SECONDS = 86400;
 export const WHO_MISS_MAX = 20;
 /** A friend can ask for the bank request this many times per hour, per charge. */
-export const PUSH_PER_HOUR = 3;
+export const PUSH_PER_HOUR = 6;
 
 export type QrCharge = {
   id: string;

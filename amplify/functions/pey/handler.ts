@@ -15,12 +15,12 @@ type Client = ReturnType<typeof generateClient<Schema>>;
 // Rate limits for Pey actions, per signed-in owner per hour. The key names the owner and the action, never the record,
 // so one person's flood cannot eat another person's budget. Thresholds are pending confirmation by the team
 // (see docs/RATE-LIMITS.md); they follow the scale of the limits that already exist (register: 6 POST/h/IP,
-// share push: 3/h per charge).
+// share push: 6/h per charge).
 const PEY_LIMITS: Record<string, number> = {
   checkClabe: 20, // typed while filling the account form
   registerAccount: 5, // registers the bank account in Pey; rare by design
   refreshAccount: 10, // the manual "Consultar estado"; the scheduled job does the routine checks
-  requestCodi: 10, // sends a CoDi request to a phone
+  requestCodi: 50, // sends a CoDi request to a phone; a collector with many students sends one each
   requestQr: 10, // mints a CoDi QR
   checkCharge: 30, // asks Pey whether a charge was paid
 };

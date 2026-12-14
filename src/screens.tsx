@@ -419,8 +419,8 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onS
         />
       ),
     })),
-    // Sprint 5 L2: en simplificada no hay cobro extraordinario (lleva a crear).
-    ...(simple || out ? [] : [{
+    // También en la vista guiada: es un formulario de dos datos.
+    ...(out ? [] : [{
       key: 'extra',
       node: <Choice icon={<IcoCash />} label="Cobro extraordinario" hint="Por ejemplo, una cooperación" onClick={() => onView({ id: 'new-charge', personId })} />,
     }]),
@@ -482,6 +482,8 @@ function ChargeStep({ charge, accounts, people, busy, onShowQr, onRequest, onVie
         />
       ) : null}
       {CASH_ENABLED ? <Choice primary={!canCell} mark={!canCell ? '💵' : undefined} icon={<IcoCash />} label={simple ? 'Ya me pagó en efectivo' : 'Efectivo'} onClick={() => onView({ id: 'cash', chargeId: charge.id })} /> : null}
+      {/* In the guided view there is no «Otras opciones», and one pending charge skips the person's page. */}
+      {simple && who && who.status !== 'RELEASED' ? <Choice icon={<IcoCash />} label="Cobro extraordinario" hint="Por ejemplo, una cooperación" onClick={() => onView({ id: 'new-charge', personId: charge.personId })} /> : null}
       {simple ? null : <Choice icon={<span className="ico-emoji" aria-hidden="true">⋯</span>} label="Otras opciones" onClick={() => onView({ id: 'charge-more', chargeId: charge.id })} />}
     </section>
   );
@@ -875,7 +877,7 @@ function NewCharge({ people, accounts, personId, busy, formError, onCreateCharge
     onCreateCharge(person.id, String(data.get('concept') || ''), parseAmount(String(data.get('amount') || '')), accountId, false); // an extraordinary charge never confirms a place
   };
   return (
-    <section className="stack">
+    <section className="stack" data-guion="extraordinario">
       <WhoLine name={person.name} person={person} />
       <h1>Cobro extraordinario</h1>
       <p className="lead">Para algo que no es el cobro de siempre, por ejemplo una cooperación para un evento.</p>
