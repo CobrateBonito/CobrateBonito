@@ -137,3 +137,9 @@ export function tapCharge(plans: Plan[], person: GroupPerson, charges: { id: str
   const due = charges.filter((c) => c.personId === person.id && c.status !== 'PAID');
   return due.length === 1 && !missingCharges(plans, [person], charges, today).length ? due[0].id : '';
 }
+
+/** The number that gets the bank request: someone who pays from another number registered it for CoDi. */
+export function codiNumber(p: { tel: string; helpers?: string[] | null; sendTo?: string | null }): string {
+  const helpers = p.helpers ?? [];
+  return p.sendTo && helpers.includes(p.sendTo) ? p.sendTo : helpers[0] ?? p.tel;
+}

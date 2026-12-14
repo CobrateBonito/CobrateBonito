@@ -222,3 +222,14 @@ test('with another CoDi number the payer chooses where the request goes', () => 
   assert.match(html, /value="1">PEDIR AL ••••09 \(TU WHATSAPP\)/);
   assert.equal(html.includes('5500000019'), false);
 });
+
+test('the paid page lists every payment, not one loose charge', () => {
+  const html = personalPayHtml({
+    name: 'Marta', title: 'Taller', style: '', font: '', pesos: (n: number) => `$${n}`, amount: 130, page: { kind: 'paid' },
+    history: [{ concept: 'Mensualidad', month: '2026-12', amount: 130, paidAt: '2026-12-13T18:00:00Z' }, { concept: 'Inscripción', amount: 40 }],
+  });
+  assert.match(html, /Lo que ya pagaste/);
+  assert.match(html, /Mensualidad · diciembre<br><small>Pagado el 13 de diciembre/);
+  assert.match(html, /Total<\/dt><dd>\$170/);
+  assert.doesNotMatch(html, /Tu aportación/);
+});

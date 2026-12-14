@@ -1,6 +1,7 @@
 // A friend pays from their own link. The decision of when to ask Pey for a CoDi QR
 // lives here so tests can run it with a fake Pey and never touch the network.
 
+import { monthName } from './model.ts';
 import { characterSvg } from './characters.ts';
 
 export const QR_TTL_MS = 24 * 60 * 60 * 1000;
@@ -238,6 +239,8 @@ export function personalPayHtml(opts: {
   /** The bank request is offered when this is set: the phone it will go to (hidden) and what happened last time. */
   /** `choices`: with more than one number, one button each, in the order of pushPhones. */
   push?: { phone: string; notice?: PushNotice; choices?: { phone: string; own: boolean }[] };
+  /** What this person already paid, newest first: their proof of payment. */
+  history?: { concept: string; month?: string | null; amount: number; paidAt?: string | null }[];
   /** Clock for the deadline check; the demo and the tests pass their own. */
   now?: number;
   /** An open signup that has not closed yet: the person is on the list but owes nothing until it does. */
@@ -245,7 +248,15 @@ export function personalPayHtml(opts: {
 }): string {
   const page = opts.page;
   const first = opts.name.trim().split(/\s+/)[0] ?? '';
-  const amount = page.kind === 'qr' ? page.amount : opts.amount;
+  const history = opts.history ?? [];
+  // Once paid, one loose amount would say less than the list below (and could be any of their charges).
+  const amount = page.kind === 'qr' ? page.amount : page.kind === 'paid' && history.length ? undefined : opts.amount;
+  const paidOn = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', timeZone: 'America/Mexico_City' }) : '');
+  const proof = history.length
+    ? '<section class="card"><h2>Lo que ya pagaste</h2><dl class="facts">' +
+      history.map((h) => `<div><dt>${esc(h.concept)}${h.month ? ` · ${esc(monthName(h.month).toLowerCase())}` : ''}${h.paidAt ? `<br><small>Pagado el ${paidOn(h.paidAt)}</small>` : ''}</dt><dd>${esc(opts.pesos(h.amount))}</dd></div>`).join('') +
+      `<div><dt>Total</dt><dd>${esc(opts.pesos(history.reduce((n, h) => n + h.amount, 0)))}</dd></div></dl></section>`
+    : '';
   const due = dueLabel(opts.dueOn);
   const facts = (state: string) =>
     '<dl class="facts">' +
@@ -274,6 +285,7 @@ export function personalPayHtml(opts: {
     body +=
       `<section class="stage done">${characterSvg('millonario')}<h1>¡${esc(first)}, ya pagaste!</h1></section>` +
       card('<span class="pill paid">Pagado</span>') +
+      proof +
       '<p class="joke">Tu cartera puede respirar tranquila.</p>';
   } else {
     body +=

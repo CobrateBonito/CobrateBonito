@@ -34,16 +34,15 @@ constante en el handler indicado; la clave y la ventana no cambian.
 | `peyAction` registerAccount | `pey:<sub>:registerAccount:<hora>` | 5 | `pey/handler.ts` (`PEY_LIMITS`) | error genérico |
 | `peyAction` refreshAccount («Consultar estado») | `pey:<sub>:refreshAccount:<hora>` | 10 | `pey/handler.ts` (`PEY_LIMITS`) | error genérico |
 | `peyAction` requestCodi | `pey:<sub>:requestCodi:<hora>` | 50 | `pey/handler.ts` (`PEY_LIMITS`) | error genérico |
-| `peyAction` requestQr | `pey:<sub>:requestQr:<hora>` | 10 | `pey/handler.ts` (`PEY_LIMITS`) | error genérico |
+| `peyAction` requestQr | `pey:<sub>:requestQr:<hora>` | 50 | `pey/handler.ts` (`PEY_LIMITS`) | error genérico |
 | `peyAction` checkCharge | `pey:<sub>:checkCharge:<hora>` | 30 | `pey/handler.ts` (`PEY_LIMITS`) | error genérico |
 
 Notas sobre los valores elegidos:
 
 - `requestCodi` en 50/h por persona (quien da un taller pide el pago a muchos alumnos seguidos) y
   6/h por cobro en la página de quien paga (la solicitud se pierde si no está dentro de la app del
-  banco). `requestQr` en 10/h por persona: enviar un cobro es la acción más
-  sensible y la que más cuesta en Pey; 10 cubre reintentos legítimos (QR vencido, número
-  equivocado) sin dejar pedir en bucle.
+  banco). `requestQr` en 50/h por persona, por la misma razón. Enviar un cobro es la acción más
+  sensible y la que más cuesta en Pey; el tope evita que se pida en bucle.
 - `refreshAccount` en 10/h: la revisión rutinaria la hace el job programado
   `refresh-accounts` (cada minuto); el botón manual es solo para impacientes.
 - `checkCharge` en 30/h: es una consulta de solo lectura y el usuario puede pulsar
