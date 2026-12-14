@@ -43,7 +43,7 @@ export function GroupOwing(p: StageProps & { page: number }) {
       {groupLink && rows.some((r) => r.person.status !== 'RELEASED') ? (
         <>
           <a className="choice" href={whatsappShareUrl(`Recordatorio de ${name}: si tienes un pago pendiente, toca tu nombre aquí. ${groupLink}`)} target="_blank" rel="noopener noreferrer">Recordar a todos</a>
-          <p className="hint">Es un mensaje para el chat del grupo. No dice quién debe ni cuánto.</p>
+          <p className="hint">Es un mensaje para el chat del grupo, sin nombres. La página del enlace sí muestra quién tiene pagos pendientes.</p>
         </>
       ) : null}
     </section>
