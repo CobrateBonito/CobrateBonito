@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { duePlans, parsePlans, serializePlans, type Plan } from '../src/plans.ts';
-import { firstMonth, groupPlan, groupReminder, keepsPhone, missingCharges, owing, tapCharge, type GroupPerson } from '../src/group.ts';
+import { firstMonth, groupPlan, groupReminder, keepsPhone, missingCharges, owing, tapCharge, codiNumber, type GroupPerson } from '../src/group.ts';
 
 const monthly: Plan = { id: 'mes', kind: 'MONTHLY', concept: 'Mensualidad', amount: 130, accountId: 'a1', start: '2026-08', months: 10, dueDay: 5 };
 const once: Plan = { id: 'alta', kind: 'ONCE', concept: 'Inscripción', amount: 40, accountId: 'a1' };
@@ -75,4 +75,10 @@ test('el llavero abre el cobro solo cuando hay exactamente uno pendiente', () =>
   assert.equal(tapCharge(plans, person, [charge('1', '2026-11'), charge('2', '2026-12')], '2026-12-13'), '');
   assert.equal(tapCharge(plans, person, [charge('1', '2026-11')], '2026-12-13'), '', 'diciembre aún no está escrito');
   assert.equal(tapCharge([], person, [charge('2', '2026-12')], '2026-12-13'), '');
+});
+
+test('la solicitud va al número con CoDi cuando registraron otro', () => {
+  assert.equal(codiNumber({ tel: '1', helpers: ['2', '3'], sendTo: '3' }), '3');
+  assert.equal(codiNumber({ tel: '1', helpers: ['2'], sendTo: '1' }), '2');
+  assert.equal(codiNumber({ tel: '1', helpers: [] }), '1');
 });

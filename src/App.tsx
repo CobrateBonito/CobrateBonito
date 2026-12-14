@@ -918,6 +918,29 @@ export default function App({ signOut }: { signOut?: () => void }) {
               await load();
             }, () => setView({ id: 'wait', chargeId: id }));
           }}
+          onRequestAll={async (items, progress) => {
+            const result = { sent: [] as string[], limited: false };
+            if (busyRef.current) return result;
+            busyRef.current = true;
+            setBusy(true);
+            try {
+              for (const [i, item] of items.entries()) {
+                progress(i);
+                // One call that never answers must not stop the rest.
+                const r = await Promise.race([
+                  client.mutations.peyAction({ action: 'requestCodi', id: item.chargeId, phone: item.phone }),
+                  new Promise<null>((done) => setTimeout(() => done(null), 30_000)),
+                ]).catch(() => null);
+                if (r && !r.errors?.length) result.sent.push(item.chargeId);
+                else if (r?.errors?.some((e) => e.message.includes('Demasiados'))) { result.limited = true; break; }
+              }
+              await load().catch(() => undefined);
+            } finally {
+              busyRef.current = false;
+              setBusy(false);
+            }
+            return result;
+          }}
           onShowQr={(id) => {
             void run(async () => {
               const r = await client.mutations.peyAction({ action: 'requestQr', id });

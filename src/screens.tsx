@@ -90,6 +90,8 @@ export type StageProps = {
   onShareLink: (input: { kind: 'PAY' | 'RECEIPT' | 'GROUP'; title: string; description: string; image: string; projectId?: string }) => Promise<string>;
   /** The public link of this vaquita (made once, then reused). */
   onGroupLink: () => Promise<string>;
+  /** Sends one CoDi request after another. `progress` gets how many are done. */
+  onRequestAll: (items: { chargeId: string; phone: string }[], progress: (done: number) => void) => Promise<{ sent: string[]; limited: boolean }>;
   onToggleOpen: () => void;
   /** Show or hide the names of those already joined on the public signup page. */
   onToggleNames: () => void;

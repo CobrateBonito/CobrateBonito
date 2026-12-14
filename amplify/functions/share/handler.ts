@@ -238,7 +238,8 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
         const noticeAsked = event.queryStringParameters?.notice;
         const canAsk = page.kind === 'qr' && !!pending && !!(await activeAccount(client, pending.accountId));
         return html(200, personalPayHtml({
-          name: person.name, title: row.title, page, pesos, style: STYLE, font: FONT, amount: now?.amount ?? mineRaw[0]?.amount, dueOn: now?.dueOn, waiting,
+          name: person.name, title: row.title, page, pesos,
+          history: mineRaw.filter((c) => c.status === 'PAID').sort((a, b) => (b.paidAt ?? '').localeCompare(a.paidAt ?? '')).slice(0, 12).map((c) => ({ concept: c.concept, month: c.month, amount: c.amount, paidAt: c.paidAt })), style: STYLE, font: FONT, amount: now?.amount ?? mineRaw[0]?.amount, dueOn: now?.dueOn, waiting,
           push: canAsk && phones.length ? { phone: phoneHint(phones[0]), choices: phones.map((t) => ({ phone: phoneHint(t), own: t === person.tel })), notice: isPushNotice(noticeAsked) ? noticeAsked : undefined } : undefined,
         }));
       }

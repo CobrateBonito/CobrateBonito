@@ -21,7 +21,7 @@ const PEY_LIMITS: Record<string, number> = {
   registerAccount: 5, // registers the bank account in Pey; rare by design
   refreshAccount: 10, // the manual "Consultar estado"; the scheduled job does the routine checks
   requestCodi: 50, // sends a CoDi request to a phone; a collector with many students sends one each
-  requestQr: 10, // mints a CoDi QR
+  requestQr: 50, // mints a CoDi QR
   checkCharge: 30, // asks Pey whether a charge was paid
 };
 
