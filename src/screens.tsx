@@ -17,6 +17,7 @@ import { Security } from './Security';
 import { PlacesHub, PlacesSettings, RegQr, SeatDetail, Seats } from './screens3';
 import { duePlans, type Plan } from './plans';
 import { GroupOwing } from './GroupOwing';
+import { SampleButton } from './SampleButton';
 import { groupPlan, startOf, owing } from './group';
 import { todayMx } from './vaquita';
 import { currentPeriodCharge } from './personalPay';
@@ -90,6 +91,8 @@ export type StageProps = {
   onShareLink: (input: { kind: 'PAY' | 'RECEIPT' | 'GROUP'; title: string; description: string; image: string; projectId?: string }) => Promise<string>;
   /** The public link of this vaquita (made once, then reused). */
   onGroupLink: () => Promise<string>;
+  /** Only for the test account: writes the example projects. */
+  onLoadSample?: () => void;
   /** Sends one CoDi request after another. `progress` gets how many are done. */
   onRequestAll: (items: { chargeId: string; phone: string }[], progress: (done: number) => void) => Promise<{ sent: string[]; limited: boolean }>;
   onToggleOpen: () => void;
@@ -298,7 +301,8 @@ function Home({ accounts, people, charges, project, onView, signOut, vista, onAy
   );
 }
 
-function ProjectsView({ projects, totals, accounts, onPickProject, onView, signOut, vista, onAyuda }: StageProps) {
+function ProjectsView(p: StageProps) {
+  const { projects, totals, accounts, onPickProject, onView, signOut, vista, onAyuda } = p;
   const month = monthName(thisMonth()).toLowerCase();
   if (!projects.length) {
     return (
@@ -315,6 +319,7 @@ function ProjectsView({ projects, totals, accounts, onPickProject, onView, signO
             <Choice primary icon={<IcoPeople />} label="Crear nuevo proyecto" onClick={() => onView({ id: 'new-project' })} />
           </>
         )}
+        <SampleButton {...p} />
         {signOut ? <SignOut signOut={signOut} /> : null}
       </section>
     );
@@ -332,6 +337,7 @@ function ProjectsView({ projects, totals, accounts, onPickProject, onView, signO
         <Choice key={x.id} icon={<Glyph g={projectIcon(x, projects).glyph} img={projectIcon(x, projects).img} />} label={x.name || 'Sin nombre'} hint="Archivado: entra para reactivarlo o borrarlo" onClick={() => onPickProject(x.id)} />
       ))}
       {vista === 'simplificada' ? null : <Choice icon={<IcoKey />} label="Seguridad" hint="Verificación en dos pasos (opcional)" onClick={() => onView({ id: 'security' })} />}
+      <SampleButton {...p} />
       {signOut ? <SignOut signOut={signOut} /> : null}
     </section>
   );
