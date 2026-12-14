@@ -186,12 +186,12 @@ export default function Inscripcion({ token, registerUrl, initial }: {
   }
 
   if (done === 'registered' || done === 'waitlist' || done === 'already') {
-    const title = done === 'already' ? 'Ya estabas apuntado' : done === 'waitlist' ? 'Estás en la lista de espera' : 'Listo, te anotamos';
+    const title = done === 'already' ? 'Ya te habías apuntado' : done === 'waitlist' ? 'Estás en la lista de espera' : 'Listo, te anotamos';
     const text =
       done === 'already' ? (info.vaquita?.until ? `Ese número de WhatsApp ya se había registrado antes, así que no lo anotamos otra vez. La lista cierra el ${info.vaquita.untilLabel}. Cuando cierre, abre el enlace del grupo y toca tu nombre para ver cuánto te toca.` : 'Ese número de WhatsApp ya se había registrado antes, así que no lo anotamos otra vez.')
       : done === 'waitlist' ? 'El taller está lleno. Si se libera un lugar, te avisará quien da el taller.'
-      : info.vaquita?.until ? `Ya quedaste apuntado. La lista cierra el ${info.vaquita.untilLabel}. Cuando cierre, abre el enlace que te mandó quien organiza y toca tu nombre para ver cuánto te toca y cómo pagar.`
-      : 'Ya quedaste anotado. Quien organiza puede cobrarte.';
+      : info.vaquita?.until ? `¡Ya te apuntaste! La lista cierra el ${info.vaquita.untilLabel}. Cuando cierre, abre el enlace que te mandó quien organiza y toca tu nombre para ver cuánto te toca y cómo pagar.`
+      : '¡Ya te apuntaste! Quien organiza puede cobrarte.';
     return (
       <Shell canBack={false} onBack={() => {}}>
         <section className="stack">
@@ -259,11 +259,11 @@ export default function Inscripcion({ token, registerUrl, initial }: {
           )}
           {info.joined?.length ? (
             <div className="linkbox">
-              <p><strong>Ya están apuntados ({info.joined.length}):</strong></p>
+              <p><strong>Ya se apuntaron ({info.joined.length}):</strong></p>
               <ul className="joined">{info.joined.map((n, i) => <li key={`${i}-${n}`}>{n}</li>)}</ul>
             </div>
           ) : info.joinedCount ? <p className="hint">Ya se {info.joinedCount === 1 ? 'apuntó 1 persona' : `apuntaron ${info.joinedCount} personas`}.</p>
-          : <p className="hint">Todavía no hay nadie apuntado. Serás la primera persona.</p>}
+          : <p className="hint">Todavía no se apunta nadie. Serás la primera persona.</p>}
           {error ? <Alert>{error}</Alert> : null}
           <Field label="Tu nombre"><input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required /></Field>
           <h2 className="ask">Elige tu personaje</h2>

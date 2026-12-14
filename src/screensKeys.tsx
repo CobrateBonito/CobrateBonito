@@ -406,7 +406,7 @@ export function KeyringHelp() {
         <li>Pruébalo: con la app cerrada, acerca el llavero otra vez. En iPhone puede aparecer un aviso arriba: tócalo. Debe abrirse la pantalla de cobro de esa persona.</li>
         <li>Solo si la prueba salió bien, bloquea el chip. Después ya no se puede cambiar.</li>
       </ol>
-      <Alert>La dirección queda grabada para siempre en el chip. Cópiala desde la misma dirección web y el mismo navegador con los que cobras, y no bloquees ningún chip hasta estar seguro o segura de seguir usando este sitio.</Alert>
+      <Alert>La dirección queda grabada para siempre en el chip. Cópiala desde la misma dirección web y el mismo navegador con los que cobras, y no bloquees ningún chip hasta confirmar que vas a seguir usando este sitio.</Alert>
       <p className="hint">Si se pierde un llavero, desactívalo y haz un código nuevo para el de reemplazo.</p>
     </section>
   );

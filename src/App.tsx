@@ -1405,7 +1405,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
             const now = new Date().toISOString();
             const patch = action === 'extend' ? { heldOn: now } : { status: 'ENROLLED' as const, heldOn: now };
             const message =
-              action === 'release' ? 'Listo. Quedó dado de baja y su lugar está libre.'
+              action === 'release' ? 'Listo. Se dio de baja y su lugar está libre.'
               : action === 'extend' ? 'Listo. Se apartó más días.'
               : 'Listo. Ya tiene lugar. Ya le puedes cobrar.';
             void run(async () => {

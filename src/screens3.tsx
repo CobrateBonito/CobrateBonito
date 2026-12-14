@@ -50,7 +50,7 @@ export function PlacesHub({ project, people, charges, onView }: StageProps) {
       </div>
       {full ? <Status kind="bad">Taller lleno</Status> : null}
       <Choice icon={<IcoCash />} label="Quién tiene lugar" hint="Confirmados y apartados" onClick={() => onView({ id: 'seats', page: 0 })} />
-      <Choice primary icon={<IcoQr />} label="Enlace para unirse" hint="Quien entra queda anotado, sin aprobación" onClick={() => onView({ id: 'reg-qr' })} />
+      <Choice primary icon={<IcoQr />} label="Enlace para unirse" hint="Quien entra se anota, sin aprobación" onClick={() => onView({ id: 'reg-qr' })} />
       <Choice icon={<IcoClock />} label="Ajustes" hint="Lugares y días de apartado" onClick={() => onView({ id: 'places-settings' })} />
     </section>
   );

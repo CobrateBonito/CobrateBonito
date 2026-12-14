@@ -272,14 +272,14 @@ export function personalPayHtml(opts: {
   if (opts.waiting) {
     const w = opts.waiting;
     body +=
-      `<section class="stage">${characterSvg('puntual')}<h1>¡Ya estás apuntado, ${esc(first)}!</h1><p>${w.closed ? 'La lista ya cerró. Estamos repartiendo la cuenta.' : 'Todavía se están apuntando.'}</p></section>` +
+      `<section class="stage">${characterSvg('puntual')}<h1>¡Ya te apuntaste, ${esc(first)}!</h1><p>${w.closed ? 'La lista ya cerró. Estamos repartiendo la cuenta.' : 'Todavía se están apuntando.'}</p></section>` +
       `<section class="card"><p class="kicker">Vaquita</p><h2>${esc(opts.title)}</h2>` +
       (w.total ? `<p class="soft">Total a repartir</p><p class="eq">${esc(opts.pesos(w.total))}</p>` : '') +
       (w.each ? `<p class="soft">Cuota por persona</p><p class="eq">${esc(opts.pesos(w.each))}</p>` : '') +
       '<dl class="facts">' +
       `<div><dt>A nombre de</dt><dd>${esc(opts.name)}</dd></div>` +
       (w.closed ? '' : `<div><dt>La lista cierra</dt><dd>${esc(w.untilLabel)}</dd></div>`) +
-      '<div><dt>Estado</dt><dd><span class="pill wait">Apuntado</span></dd></div></dl></section>' +
+      '<div><dt>Estado</dt><dd><span class="pill wait">Ya se apuntó</span></dd></div></dl></section>' +
       `<p class="joke">${w.each ? (w.closed ? 'Vuelve a abrir este enlace en unos minutos y verás cómo pagar tu cuota.' : 'Cuando cierre la lista, vuelve a abrir este enlace y verás cómo pagar tu cuota.') : w.closed ? 'Vuelve a abrir este enlace en unos minutos y verás cuánto te toca.' : 'Cuando cierre la lista, el total se divide entre quienes se apuntaron. Vuelve a abrir este enlace y verás cuánto te toca y cómo pagar.'}</p>`;
   } else if (page.kind === 'paid') {
     body +=
