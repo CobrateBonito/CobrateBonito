@@ -41,6 +41,8 @@ export type Per = {
   keyOn?: boolean | null; // false = switched off (lost)
   keyAt?: string | null; // when the current code was made
   self?: boolean | null; // the organizer, taking part in their own vaquita
+  startMonth?: string | null; // groups with a monthly fee: first month (YYYY-MM) this person pays
+  createdAt?: string | null;
 };
 
 /** What the collector types to add a person by hand (same data the person gives in the signup). */

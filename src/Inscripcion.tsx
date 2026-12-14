@@ -8,17 +8,25 @@ import { emblemOf } from './emblems';
 import { EmblemMark } from './EmblemMark';
 import { Character } from './brand';
 import { money, type Helper } from './model';
-import { pesos } from './vaquita';
+import { pesos, todayMx } from './vaquita';
+import { cycleEnd, type Plan } from './plans';
+import { firstMonth } from './group';
+import { monthName } from './model';
 import { digits, fmtTel, payProblem, type PayMode } from './payers';
 import { PayersFields, PictureStep, SendToChoice, Steps, usePayers, usePicture } from './pickers';
 import { PrivacyView } from './PrivacyView';
 import { Alert, Choice, Field, IcoCheck, IcoClock, IcoPeople, IcoPhone, IcoAlert, Shell, Title } from './ui';
 
 /** What the project charges, as the signup page receives it. */
-type PublicPlan = { concept: string; amount: number; kind: 'ONCE' | 'MONTHLY'; months: number | null; start: string | null };
+type PublicPlan = { concept: string; amount: number; kind: 'ONCE' | 'MONTHLY'; months: number | null; start: string | null; dueDay?: number | null };
 
 type Info = { status: 'open' | 'closed' | 'limit' | 'error'; name?: string; joined?: string[]; joinedCount?: number; full?: boolean; detail?: string; taken?: string[]; plans?: PublicPlan[]; vaquita?: { name: string; each: number; equation: string; schedule: string; mode: string; total?: number | null; until?: string | null; untilLabel?: string | null } | null };
 type Done = 'registered' | 'waitlist' | 'already' | 'closed' | 'limit' | 'invalid' | 'error';
+
+const cycleWords = (p: PublicPlan) => {
+  const end = cycleEnd({ id: '', kind: 'MONTHLY', concept: '', amount: 1, accountId: '', start: p.start ?? '', months: p.months ?? 0 });
+  return `Cada mes, de ${monthName(p.start ?? '').toLowerCase()} a ${monthName(end).toLowerCase()} ${end.slice(0, 4)}. Se paga el día ${p.dueDay}.`;
+};
 
 /** The costs, one line each, before asking how the person will pay. */
 function Costs({ plans }: { plans: PublicPlan[] }) {
@@ -27,7 +35,7 @@ function Costs({ plans }: { plans: PublicPlan[] }) {
       {plans.map((p) => (
         <p key={p.concept} className="cost-row">
           <strong>{p.concept}: {money(p.amount)}</strong>
-          <span>{p.kind === 'ONCE' ? 'Una sola vez' : p.months ? `Cada mes, ${p.months} meses` : 'Cada mes'}</span>
+          <span>{p.kind === 'ONCE' ? 'Una sola vez' : p.dueDay && p.start && p.months ? cycleWords(p) : p.months ? `Cada mes, ${p.months} meses` : 'Cada mes'}</span>
         </p>
       ))}
     </div>
@@ -66,6 +74,14 @@ export default function Inscripcion({ token, registerUrl, initial }: {
   const picture = usePicture(info?.taken ?? [], setError, { emblem: initial?.emblem, pic: initial?.pic });
   const pay = usePayers({ mode: initial?.pay as PayMode | undefined, helpers: initial?.helpers });
   const sendTel = pay.sendTel(digits(tel));
+
+  // A group with a monthly fee: whoever joins once it started pays from the next month, unless they ask for this one.
+  const [startNow, setStartNow] = useState(false);
+  const found = info?.plans?.find((p) => p.kind === 'MONTHLY' && p.dueDay && p.start && p.months);
+  const fee: Plan | null = found ? { id: 'mes', kind: 'MONTHLY', concept: found.concept, amount: found.amount, accountId: '', start: found.start as string, months: found.months as number, dueDay: found.dueDay as number } : null;
+  const today = todayMx(Date.now());
+  const later = fee ? firstMonth(fee, today) : '';
+  const current = fee ? firstMonth(fee, today, true) : '';
 
   // A vaquita signup offers a few free characters to choose from, the first time it shows.
   useEffect(() => {
@@ -108,7 +124,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          token, name: name.trim(), tel: digits(tel), helpers: pay.clean, sendTo: sendTel, consent: true, accept: info?.vaquita ? accept : undefined,
+          token, name: name.trim(), tel: digits(tel), helpers: pay.clean, sendTo: sendTel, consent: true, accept: info?.vaquita ? accept : undefined, startNow: fee ? startNow : undefined,
           ...(picture.photo ? { photo: picture.photo, photoConsent: true } : { emblem: picture.emblem }),
         }),
       });
@@ -300,6 +316,12 @@ export default function Inscripcion({ token, registerUrl, initial }: {
             <PhoneNote onPrivacy={() => setShowPrivacy(true)} />
 
             {info.plans?.length ? <Costs plans={info.plans} /> : null}
+            {fee && current !== later ? (
+              <div className="stack" role="radiogroup" aria-label="Desde qué mes pagas">
+                <label className="check"><input type="radio" name="start" checked={!startNow} onChange={() => setStartNow(false)} /><span>Empiezo a pagar en {monthName(later).toLowerCase()}</span></label>
+                <label className="check"><input type="radio" name="start" checked={startNow} onChange={() => setStartNow(true)} /><span>Empiezo este mes ({monthName(current).toLowerCase()}) y lo pago completo</span></label>
+              </div>
+            ) : null}
 
             <PayersFields p={pay} who="self" />
             <Choice primary type="submit" icon={<IcoPhone />} label="Siguiente" />
@@ -313,6 +335,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
               <p><strong>Nombre:</strong> {name.trim()}</p>
               <p><strong>Tu imagen:</strong> {picture.photo ? 'tu foto' : `${emblemOf(picture.emblem)?.glyph ?? ''} ${emblemOf(picture.emblem)?.name ?? ''}`}</p>
               <p><strong>Tu WhatsApp:</strong> {fmtTel(digits(tel))}</p>
+              {fee ? <p><strong>Primer mes:</strong> {monthName(startNow ? current : later)}</p> : null}
               <p><strong>Cómo pagas:</strong> {pay.clean.length ? 'desde otro número' : 'desde mi WhatsApp'}</p>
               {pay.clean.map((h) => (
                 <p key={h.tel}><strong>Número con CoDi:</strong> {fmtTel(h.tel)}</p>

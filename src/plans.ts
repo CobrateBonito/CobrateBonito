@@ -12,6 +12,8 @@ export interface Plan {
   /** Recurring only: first month ("YYYY-MM") and how many months it lasts. */
   start?: string;
   months?: number;
+  /** Recurring only: day of the month to pay (1 to 28). With it the project is a group: charges are written by themselves (see group.ts). */
+  dueDay?: number;
 }
 
 export const MAX_PLANS = 2;
@@ -38,6 +40,7 @@ export function parsePlans(json: string | null | undefined): Plan[] {
         if (x.kind === 'MONTHLY') {
           plan.start = /^\d{4}-\d{2}$/.test(String(x.start)) ? String(x.start) : undefined;
           plan.months = Number.isInteger(x.months) && (x.months as number) > 0 ? (x.months as number) : 10;
+          if (Number.isInteger(x.dueDay) && (x.dueDay as number) >= 1 && (x.dueDay as number) <= 28) plan.dueDay = x.dueDay;
         }
         return plan;
       })
@@ -79,6 +82,8 @@ export const cycleEnd = (plan: Plan): string => (plan.start && plan.months ? ym(
 export function duePlans(plans: Plan[], personId: string, charges: Chg[], month: string): Due[] {
   const mine = charges.filter((c) => c.personId === personId);
   const out: Due[] = [];
+  // In a group the charges are written by themselves (group.ts): offering them by hand would repeat them.
+  if (plans.some((p) => p.dueDay)) return out;
   for (const plan of plans) {
     const confirms = plans[0]?.id === plan.id;
     if (plan.kind === 'ONCE') {
@@ -97,6 +102,8 @@ export function duePlans(plans: Plan[], personId: string, charges: Chg[], month:
  */
 export function onlyPending(plans: Plan[], personId: string, charges: Chg[], month: string, accountIds: string[]): { charge: Chg } | { due: Due } | null {
   const open = charges.filter((c) => c.personId === personId && c.month === month && c.status !== 'PAID');
+  // With a debt from an earlier month there is more than one thing to pay: show the person's page.
+  if (plans.some((p) => p.dueDay) && charges.some((c) => c.personId === personId && c.status !== 'PAID' && (c.month ?? '') < month)) return null;
   const due = duePlans(plans, personId, charges, month).filter((d) => accountIds.includes(d.plan.accountId));
   if (open.length + due.length !== 1) return null;
   return open.length ? { charge: open[0] } : { due: due[0] };
