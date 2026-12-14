@@ -9,6 +9,7 @@ import { personalPayHtml, phoneHint } from '../src/personalPay';
 import { FONT, STYLE } from '../src/publicStyle';
 import { pesos } from '../src/vaquita';
 import { Stage } from '../src/screens';
+import { AccountNotice } from '../src/AccountNotice';
 import { LeaveGuard, Shell, useLeaveGuard } from '../src/ui';
 import { ProjectBar, ProjectMenu } from '../src/ProjectBar';
 import Inscripcion from '../src/Inscripcion';
@@ -31,6 +32,8 @@ const people: Per[] = [
   { id: 'p6', name: 'Marta Díaz', tel: '5500000006', emblem: 'abeja', status: 'PENDING', via: 'QR', helpers: ['5500000016', '5500000026'], helperInfo: [{ tel: '5500000016', name: 'Carlos Díaz', rel: 'mi hijo' }, { tel: '5500000026', name: 'Rita Gómez', rel: 'mi vecina' }], regAt: daysAgo(0) },
   { id: 'p7', name: 'Hugo Ramírez', tel: '5500000007', emblem: 'uvas', status: 'WAITLIST', via: 'QR', helpers: ['5500000017'], regAt: daysAgo(1) },
 ];
+// `&review`: the receiving account is still being validated, so nothing can be collected yet.
+if (new URLSearchParams(location.search).has('review')) for (const a of accounts) a.codiStatus = 'PROCESSING';
 const project: Proj = { id: 'j1', name: 'Pizzas del viernes', open: true, token: 'demo-token-demo-token-demo', capacity: 6, holdDays: 5, plans: [{ id: 'p1', kind: 'ONCE', concept: 'Inscripción', amount: 40, accountId: 'a1' }, { id: 'p2', kind: 'MONTHLY', concept: 'Mensualidad', amount: 130, accountId: 'a1', start: '2026-08', months: 10 }], vaquita: { name: 'Pizzas del viernes', mode: 'ONCE', each: 180, heads: 6, total: 1080 } };
 const projects: Proj[] = [project, { id: 'j2', name: 'Tanda de los jueves', open: false, token: 'otro-token-otro-token-otro', capacity: 0, holdDays: 5, plans: [] }];
 const totals = { j1: 260, j2: 0 };
@@ -188,6 +191,7 @@ function Demo() {
     <Shell onHelp={() => {}} vista={vista} onVista={setVista} bar={inProject ? <ProjectBar project={project} projects={projects} open={menu} onToggle={() => setMenu(!menu)} /> : undefined} canBack={view.id !== 'home'} onBack={() => (guard.asking ? guard.stay() : guard.guard(() => setView({ id: 'home' })))} onHome={view.id !== 'home' ? () => guard.guard(() => setView({ id: 'home' })) : undefined} onCharge={view.id !== 'home' && view.id !== 'who' ? () => guard.guard(() => setView({ id: 'who', page: 0 })) : undefined}>
       {menu ? <ProjectMenu project={project} projects={projects} onPick={() => setMenu(false)} onAll={() => { setMenu(false); setView({ id: 'projects' }); }} onIcon={() => setMenu(false)} /> : null}
       <div hidden={menu}>
+      {!empty && ['home', 'vaquita'].includes(view.id) ? <AccountNotice project={project} accounts={accounts} busy={false} simple={false} onUse={() => {}} onAccounts={() => {}} /> : null}
       <LeaveGuard guard={guard}>
       <Stage
         view={view}

@@ -8,9 +8,9 @@ import { signupLink, whatsappShareUrl } from './links';
 import { personalLink } from './groupLink';
 import { Character } from './brand';
 import { GroupForm } from './GroupForm';
-import { Alert, Choice, Field, IcoBank, IcoClock, IcoPeople, Status, Title } from './ui';
+import { Alert, Choice, Field, IcoBank, IcoPeople, Status, Title } from './ui';
 import { accountWords, maskedAccount, parseAmount } from './model';
-import { waitWords } from './accountCheck';
+import { accountForNewProject } from './projectAccount';
 import { Steps } from './pickers';
 import {
   buildVaquita, formReady, MAX_HEADS, fullEquation, pesos, personShare, plannedTotal, progress, remindAll, remindOne, scheduleLabel, signupState, splitTotal, timeLeft, todayMx, whenLabel, type Cadence, type VaquitaFormInput, type VaquitaMode,
@@ -30,7 +30,7 @@ const inAWeek = () => {
 /** The three steps of creating a vaquita: the account that receives the money, the details, and the people with the review. */
 const STEP_LABELS = ['Cuenta receptora', 'Detalles', 'Personas + revisión'];
 
-export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, onView, onRefresh, projects, accounts, createPending, onCheckCreate }: StageProps) {
+export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, onView, projects, accounts, createPending, onCheckCreate }: StageProps) {
   // Which way to build it: open a signup (link + QR, closes at a time limit) or type the amount and the people.
   const [kind, setKind] = useState<'choose' | 'open' | 'fixed' | 'group'>('choose');
   const [mode, setMode] = useState<VaquitaMode>('ONCE');
@@ -48,7 +48,10 @@ export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, o
   const [phase, setPhase] = useState<'details' | 'review'>('details');
   const [showAccount, setShowAccount] = useState(false);
   const today = todayMx(Date.now());
-  const activeAccount = accounts.find((a) => a.codiStatus === 'ACTIVE');
+  // The project can be set up while the account is under review; it just cannot collect until it is active.
+  const target = accountForNewProject(accounts);
+  const inReview = !!target && target.codiStatus !== 'ACTIVE';
+  const targetName = target ? `${maskedAccount(target)}${inReview ? ' (aún no está lista)' : ''}` : '';
   const n = Number(heads);
   const totalNum = parseAmount(total);
   const eachNum = parseAmount(each);
@@ -86,7 +89,7 @@ export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, o
     setPhase('review');
   };
   const create = () => {
-    if (activeAccount && !busy && !createPending) onCreateProject(createInput());
+    if (target && !busy && !createPending) onCreateProject(createInput());
   };
   // A completed step goes back without losing what was typed: step 1 shows the receiving account here,
   // step 2 goes back to the form.
@@ -94,14 +97,14 @@ export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, o
     if (step === 1) { if (phase === 'review') setPhase('details'); setShowAccount((v) => !v); return; }
     if (step === 2) setPhase('details');
   };
-  const accountBlock = activeAccount && showAccount ? (
+  const accountBlock = target && showAccount ? (
     <div className="stat">
-      <p><strong>Cuenta receptora:</strong> {maskedAccount(activeAccount)}</p>
+      <p><strong>Cuenta receptora:</strong> {targetName}</p>
       <p className="hint">Ahí llegará el dinero de esta vaquita.</p>
     </div>
   ) : null;
 
-  // 1. The account that receives the money has to exist and be active in Pey before anyone is asked to pay.
+  // 1. The account that receives the money has to exist. Collecting waits until it is active in Pey.
   if (!accounts.length) {
     return (
       <section className="stack">
@@ -113,27 +116,12 @@ export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, o
       </section>
     );
   }
-  if (!accounts.some((a) => a.codiStatus === 'ACTIVE')) {
-    const pending = accounts.find((a) => a.peyId) ?? accounts[0];
-    return (
-      <section className="stack">
-        <Steps n={1} total={3} labels={STEP_LABELS} />
-        <Title kicker="Nueva vaquita">Tu cuenta aún no está lista</Title>
-        <p className="lead">Pey la está revisando; casi siempre tarda unos minutos y esta pantalla se actualiza sola.</p>
-        {pending.peyId && pending.codiStatus !== 'ERROR' ? <Alert>{waitWords(pending.registeredAt, Date.now())}</Alert> : null}
-        {accounts.map((a) => (
-          <button key={a.id} type="button" className="person" onClick={() => onView({ id: 'account', accountId: a.id })}>
-            <span className="person-name">{a.alias} ••••{a.clabe.slice(-4)}</span>
-            <Status kind={accountWords(a).kind}>{accountWords(a).text}</Status>
-          </button>
-        ))}
-        {pending.peyId
-          ? <Choice primary icon={<IcoClock />} label={busy ? 'Un momento…' : 'Revisar si ya está lista'} onClick={() => onRefresh(pending.id)} />
-          : <Choice primary icon={<IcoBank />} label="Ver mi cuenta" hint="Ahí la registras para cobrar" onClick={() => onView({ id: 'account', accountId: pending.id })} />}
-        {projects.length ? <Choice label="Volver" onClick={() => onView({ id: 'projects' })} /> : null}
-      </section>
-    );
-  }
+  const pendingNotice = inReview && target ? (
+    <>
+      <Alert>Tu cuenta aún no está lista. Puedes crear el proyecto y agregar personas; podrás cobrar cuando se active.</Alert>
+      <Choice icon={<IcoBank />} label="Ver mi cuenta" hint={accountWords(target).text} onClick={() => onView({ id: 'account', accountId: target.id })} />
+    </>
+  ) : null;
 
   // 2. How to build it.
   if (kind === 'choose') {
@@ -142,6 +130,7 @@ export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, o
         <Steps n={2} total={3} labels={STEP_LABELS} onStep={stepBack} />
         {accountBlock}
         <Title kicker="Nueva vaquita">¿Cómo la armamos?</Title>
+        {pendingNotice}
         <Choice primary mark="🔗" label="Que se apunten con un link" hint="Hago un QR y un enlace. Repartes un total o pones una cuota por persona entre quienes se apunten a tiempo." onClick={() => setKind('open')} />
         <p className="hint">Si todavía no sabes quiénes participarán, elige la primera opción.</p>
         <Choice mark="✍️" label="Ya tengo los datos" hint="Escribo el monto y cuántas personas son." onClick={() => setKind('fixed')} />
@@ -152,7 +141,7 @@ export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, o
   }
 
   if (kind === 'group') {
-    return <GroupForm busy={busy} formError={formError} account={activeAccount ? maskedAccount(activeAccount) : ''} onCreate={onCreateGroup} onBack={() => setKind('choose')} />;
+    return <GroupForm busy={busy} formError={formError} account={targetName} onCreate={onCreateGroup} onBack={() => setKind('choose')} />;
   }
 
   const payments = (
@@ -223,18 +212,18 @@ export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, o
             <p><strong>Modalidad:</strong> {kind === 'open'
               ? (mode === 'ONCE' ? 'Un pago' : `Tanda · ${pays} pagos, ${cadenceLabel}`)
               : v ? (mode === 'ONCE' ? 'Un pago' : `Tanda · ${scheduleLabel(v)}`) : ''}</p>
-            <p><strong>Cuenta receptora:</strong> {activeAccount ? maskedAccount(activeAccount) : 'Sin cuenta activa'}</p>
+            <p><strong>Cuenta receptora:</strong> {targetName}</p>
           </div>
         )}
         {v && lastShare !== firstShare ? <p className="hint">La última persona aporta {pesos(lastShare)} en total y las demás {pesos(firstShare)}, para que todo sume exacto.</p> : null}
-        {!activeAccount ? <Alert>No hay una cuenta activa para recibir el dinero, así que esta vaquita no se puede crear todavía.</Alert> : null}
+        {inReview ? <Alert>Puedes crearla ahora; podrás cobrar cuando la cuenta se active.</Alert> : null}
         {createPending ? (
           <>
             <Alert>No pudimos confirmar si la vaquita se creó. No se creó otra: revisa antes de intentarlo de nuevo.</Alert>
             <Choice primary label={busy ? 'Un momento…' : 'Revisar si se creó'} onClick={() => onCheckCreate?.()} />
           </>
         ) : null}
-        <Choice primary label={busy ? 'Un momento…' : 'Crear vaquita'} disabled={!activeAccount || busy || (kind === 'fixed' && !v) || createPending} onClick={create} />
+        <Choice primary label={busy ? 'Un momento…' : 'Crear vaquita'} disabled={!target || busy || (kind === 'fixed' && !v) || createPending} onClick={create} />
         <Choice label="Editar" hint="Vuelve al formulario con los datos intactos" onClick={() => setPhase('details')} />
         <Choice label="Cancelar" hint="Vuelve a elegir cómo armarla, sin borrar lo escrito" onClick={() => { setKind('choose'); setPhase('details'); }} />
       </section>

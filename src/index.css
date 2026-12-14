@@ -422,3 +422,5 @@ html[data-vista="simplificada"] .stat .amount { font-size: clamp(1.65rem, 10.5vw
 .login-privacy { text-align: center; margin: 12px 0 0; }
 .privacy-over { position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: var(--bg); padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
 .privacy-over > .stack { max-width: 520px; margin: 0 auto; }
+
+.account-notice { margin-bottom: 18px; }
