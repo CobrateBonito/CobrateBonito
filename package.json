@@ -31,7 +31,13 @@
     "constructs": "^10.8.1",
     "esbuild": "^0.28.2",
     "oxlint": "^1.90.0",
+    "tsx": "^4.23.15",
     "typescript": "~7.0.2",
     "vite": "^8.3.6"
+  },
+  "overrides": {
+    "handlebars": "^4.7.10",
+    "lodash": "^4.18.1",
+    "immutable@~3.7.6": "~3.8.4"
   }
 }
