@@ -8,7 +8,7 @@ import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoCloc
 import type { Vista } from './vista';
 import ReceiptView from './Receipt';
 import { helpersOf } from './payers';
-import { destinations, dateTimeLabel, folioOf, maskClabe, payCardSvg, payText, type Dest } from './comprobante';
+import { destinations, dateTimeLabel, folioOf, maskClabe, payCardSvg, payPageText, payText, type Dest } from './comprobante';
 import { PictureSend } from './Receipt';
 import { Links as SentLinks } from './SentLinks';
 import type { LinkRow } from './linkList.ts';
@@ -16,8 +16,11 @@ import { Access, DangerZone, EndProject, More, ReportView } from './screens2';
 import { Security } from './Security';
 import { PlacesHub, PlacesSettings, RegQr, SeatDetail, Seats } from './screens3';
 import { duePlans, type Plan } from './plans';
-import { groupPlan, startOf } from './group';
+import { GroupOwing } from './GroupOwing';
+import { groupPlan, startOf, owing } from './group';
 import { todayMx } from './vaquita';
+import { currentPeriodCharge } from './personalPay';
+import { personalLink } from './groupLink';
 import { projectIcon } from './projectIcons';
 import { accountErrorWords, type Problem } from './problems';
 import { AddPerson, type AddPersonInitial } from './AddPerson';
@@ -181,6 +184,7 @@ export function Stage(p: StageProps) {
   if (v.id === 'vaquita') return <VaquitaBoard {...p} />;
   if (v.id === 'join-self') return <JoinSelf {...p} />;
   if (v.id === 'group') return <GroupQr {...p} />;
+  if (v.id === 'owing') return <GroupOwing {...p} page={v.page} />;
   // La guía no necesita proyecto: un usuario nuevo no tiene ninguno todavía.
   if (v.id === 'guia') return <Guia paso={v.paso} repaso={v.repaso} onPaso={p.onGuiaPaso} onEmpezar={p.onGuiaEmpezar} onVolver={p.onGuiaVolver} />;
   if (v.id === 'projects' || !p.project) return <ProjectsView {...p} />;
@@ -233,6 +237,7 @@ function Home({ accounts, people, charges, project, onView, signOut, vista, onAy
   const hasPeople = people.length > 0;
   const twice = charges.filter((c) => c.extraAmount != null && !c.extraSettledAt);
   const isGroup = !!groupPlan(project?.plans ?? []);
+  const debtors = isGroup ? owing(people, charges, todayMx(Date.now())).length : 0;
 
   let primary: ReactNode;
   let extra: ReactNode = null;
@@ -270,12 +275,13 @@ function Home({ accounts, people, charges, project, onView, signOut, vista, onAy
         <>
           <p className="lead">¿Qué quieres hacer?</p>
           <Choice primary mark="💰" label="Cobrar" hint="Elegir a quién" onClick={() => onView({ id: 'who', page: 0 })} />
-          <Choice label="Ver quién falta" hint="Quién pagó y quién falta" onClick={() => onView({ id: 'report', month })} />
+          <Choice label="Ver quién falta" hint="Quién pagó y quién falta" onClick={() => onView(isGroup ? { id: 'owing', page: 0 } : { id: 'report', month })} />
         </>
       ) : (
         <>
           {primary}
           {extra}
+          {!simple && isGroup && hasPeople ? <Choice mark="🔔" label="Quién falta" hint={debtors ? `${debtors === 1 ? '1 persona debe' : `${debtors} personas deben`}. Mándales recordatorio` : 'Todos están al corriente'} onClick={() => onView({ id: 'owing', page: 0 })} /> : null}
           {!simple && twice.length ? (
             <Choice attention icon={<span className="ico-emoji" aria-hidden="true">⚠️</span>} label={`Revisar pago doble (${twice.length})`} hint="Un cobro se pagó dos veces" onClick={() => onView({ id: 'paid', chargeId: twice[0].id })} />
           ) : null}
@@ -377,6 +383,8 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onS
   // In a group, what was not paid in earlier months is still owed, so it stays on top.
   const group = groupPlan(project?.plans ?? []);
   const owed = group ? charges.filter((c) => c.personId === personId && (c.month ?? '') < month && chargeKind(c) !== 'paid').sort((a, b) => (a.month ?? '').localeCompare(b.month ?? '')) : [];
+  // Someone dado de baja from a group only settles what they owe: nothing new is charged to them.
+  const out = !!group && person.status === 'RELEASED';
   const starts = group ? startOf(group, { startMonth: person.startMonth, joinedAt: person.regAt ?? person.createdAt }, todayMx(Date.now())) : '';
   type Row = { key: string; node: ReactNode };
   const chargeRow = (c: Chg): Row => ({
@@ -394,7 +402,7 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onS
   const rows: Row[] = [
     ...owed.map((c) => chargeRow({ ...c, concept: `${c.concept} · ${monthName(c.month)}` })),
     ...mine.filter((c) => chargeKind(c) !== 'paid').map(chargeRow),
-    ...(starts > month && !simple && !person.self ? [{
+    ...(starts > month && !simple && !person.self && !out ? [{
       key: 'starts',
       node: <Choice icon={<IcoCash />} label="Cobrar también este mes" hint={`Su primer mes es ${monthName(starts).toLowerCase()}`} onClick={() => onStartNow(personId)} />,
     }] : []),
@@ -412,7 +420,7 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onS
       ),
     })),
     // Sprint 5 L2: en simplificada no hay cobro extraordinario (lleva a crear).
-    ...(simple ? [] : [{
+    ...(simple || out ? [] : [{
       key: 'extra',
       node: <Choice icon={<IcoCash />} label="Cobro extraordinario" hint="Por ejemplo, una cooperación" onClick={() => onView({ id: 'new-charge', personId })} />,
     }]),
@@ -439,7 +447,7 @@ function PersonCharges({ people, charges, accounts, project, onCreateCharge, onS
       <Title kicker="Su cuenta">Sus cobros de {monthName(month).toLowerCase()}</Title>
       {slice.rows.map((row) => <div key={row.key}>{row.node}</div>)}
       {slice.more ? <Choice label={slice.more.label} hint={slice.more.hint} onClick={() => onView({ id: 'person', personId, page: slice.more!.page })} /> : null}
-      {simple ? null : <Choice icon={<IcoPeople />} label="Sus datos" hint="Corregir su nombre, su WhatsApp o su otro número" onClick={() => onView({ id: 'person-data', personId })} />}
+      {simple || out ? null : <Choice icon={<IcoPeople />} label="Sus datos" hint="Corregir su nombre, su WhatsApp o su otro número" onClick={() => onView({ id: 'person-data', personId })} />}
     </section>
   );
 }
@@ -456,6 +464,7 @@ function ChargeStep({ charge, accounts, people, busy, onShowQr, onRequest, onVie
   return (
     <section className="stack" data-guion="cobrar">
       {simple ? <span hidden data-guiada /> : null}
+      {canCell ? <span hidden data-pedir /> : null}
       <WhoLine name={name} person={findPerson(people, charge.personId)} />
       <Title kicker="Cobrar">¿Cómo paga?</Title>
       <p className="amount">{money(charge.amount)}</p>
@@ -464,10 +473,10 @@ function ChargeStep({ charge, accounts, people, busy, onShowQr, onRequest, onVie
       <CashHistory charge={charge} />
       {charge.accountId === CASH_ONLY ? <p className="lead">Solo efectivo.</p> : !canCell ? <Alert>Su cuenta aún no está lista.</Alert> : null}
       {canCell ? <Choice primary icon={<IcoQr />} label={busy ? busyLabel : simple ? 'Mostrar código QR' : 'Código QR'} onClick={() => onShowQr(charge.id)} /> : null}
-      {canCell && !simple ? (
+      {canCell ? (
         <Choice
           icon={<IcoPhone />}
-          label={busy ? busyLabel : several ? 'Pedir el pago por CoDi' : 'Pedir el pago a su celular'}
+          label={busy ? busyLabel : several && !simple ? 'Pedir el pago por CoDi' : 'Pedir el pago a su celular'}
           hint="A su app del banco. No llega a todos los bancos"
           onClick={() => (several ? onView({ id: 'charge-to', chargeId: charge.id }) : onRequest(charge.id))}
         />
@@ -653,8 +662,13 @@ function destsFor(people: Per[], tel: string, personId: string): Dest[] {
   return destinations(tel, person ? helpersOf(person) : [], person?.sendTo);
 }
 
-function SendQr({ charge, img, accounts, people, project, onShareLink, onView }: StageProps & { charge: Chg | undefined; img: string }) {
+function SendQr({ charge, img, charges, accounts, people, project, onShareLink, onGroupLink, onView }: StageProps & { charge: Chg | undefined; img: string }) {
   if (!charge) return <Missing onHome={() => onView({ id: 'home' })} />;
+  // The payer's own page can ask their bank for the payment, which the picture of the code cannot. It shows the
+  // oldest unpaid charge of the project, so it is only sent when that is this one.
+  const who = findPerson(people, charge.personId);
+  const pending = charges.filter((c) => c.personId === charge.personId && c.status !== 'PAID');
+  const personal = !!project && !!who && who.status !== 'RELEASED' && who.status !== 'WAITLIST' && currentPeriodCharge(pending)?.id === charge.id;
   const card = {
     projectName: project?.name || findAccount(accounts, charge.accountId)?.alias || 'Cóbrate bonito',
     payerName: charge.personName,
@@ -668,8 +682,8 @@ function SendQr({ charge, img, accounts, people, project, onShareLink, onView }:
       alt={`Código para que ${charge.personName} pague ${money(charge.amount)}`}
       svg={payCardSvg(card)}
       filename={`codigo-${folioOf(charge.id)}.png`}
-      msg={payText(card, destsFor(people, charge.tel, charge.personId)[0]?.name ?? '')}
-      link={{ kind: 'PAY', title: `Código para pagar · ${card.projectName}`, description: `Para pagar ${money(card.amount)} de ${card.concept} por ${card.payerName}. Abre la app de tu banco, elige CoDi y escanea el código.`, onShareLink }}
+      msg={(personal ? payPageText : payText)(card, destsFor(people, charge.tel, charge.personId)[0]?.name ?? '')}
+      link={{ kind: 'PAY', title: `Código para pagar · ${card.projectName}`, description: `Para pagar ${money(card.amount)} de ${card.concept} por ${card.payerName}. Abre la app de tu banco, elige CoDi y escanea el código.`, onShareLink: personal ? async () => personalLink(await onGroupLink(), charge.personId) : onShareLink }}
       dests={destsFor(people, charge.tel, charge.personId)}
     />
   );

@@ -449,16 +449,16 @@ import { characterSvg } from './characters.ts';
 export type GroupRow = { name: string; amount: number; paid: boolean; payUrl: string; waiting?: boolean };
 
 /** Public group page. Lists who paid. Never includes a CLABE or account number. */
-export function groupPageHtml(opts: { title: string; rows: GroupRow[]; style: string; font: string; note?: string; summary?: string; joinUrl?: string }): string {
+export function groupPageHtml(opts: { title: string; rows: GroupRow[]; style: string; font: string; note?: string; summary?: string; joinUrl?: string; kicker?: string; paidLabel?: string }): string {
   const everyonePaid = opts.rows.length > 0 && opts.rows.every((r) => r.paid);
   const rows = opts.rows.map((r) => (
     `<li class="row"><span>${esc(r.name)}</span>` +
     (r.paid
-      ? `<span class="pill paid">Pagado</span>`
+      ? `<span class="pill paid">${esc(opts.paidLabel ?? 'Pagado')}</span>`
       : `<a class="pill wait" href="${esc(r.payUrl)}">${r.waiting ? 'Apuntado' : 'Pendiente'}</a>`) +
     `</li>`
   )).join('');
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${opts.font}<title>${esc(opts.title)}</title><style>${opts.style}</style></head><body><main><section class="stage${everyonePaid ? ' done' : ''}">${characterSvg(everyonePaid ? 'millonario' : 'cobrador')}</section><p class="kicker">La vaquita</p><h1>${esc(opts.title)}</h1>${opts.note ? `<p class="ok">${esc(opts.note)}</p>` : ''}${opts.summary ? `<p class="soft">${esc(opts.summary)}</p>` : ''}${rows ? `<ul class="rows">${rows}</ul>` : `<p class="soft">Todavía no hay nadie en la lista.${opts.joinUrl ? '' : ' Quien organiza la vaquita la irá llenando.'}</p>`}${opts.joinUrl ? `<p><a class="pill wait" href="${esc(opts.joinUrl)}">Apuntarme</a></p>` : ''}<p class="soft">Cada quien paga desde su propio enlace. Aquí no aparece ninguna cuenta bancaria.</p></main></body></html>`;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${opts.font}<title>${esc(opts.title)}</title><style>${opts.style}</style></head><body><main><section class="stage${everyonePaid ? ' done' : ''}">${characterSvg(everyonePaid ? 'millonario' : 'cobrador')}</section><p class="kicker">${esc(opts.kicker ?? 'La vaquita')}</p><h1>${esc(opts.title)}</h1>${opts.note ? `<p class="ok">${esc(opts.note)}</p>` : ''}${opts.summary ? `<p class="soft">${esc(opts.summary)}</p>` : ''}${rows ? `<ul class="rows">${rows}</ul>` : `<p class="soft">Todavía no hay nadie en la lista.${opts.joinUrl ? '' : ' Quien organiza la vaquita la irá llenando.'}</p>`}${opts.joinUrl ? `<p><a class="pill wait" href="${esc(opts.joinUrl)}">Apuntarme</a></p>` : ''}<p class="soft">Cada quien paga desde su propio enlace. Aquí no aparece ninguna cuenta bancaria.</p></main></body></html>`;
 }
 
 export type PayLink = 'ok' | 'share-dead' | 'qr-dead';

@@ -105,3 +105,35 @@ export function missingCharges(
 /** Dada de baja from a group while still owing: the WhatsApp stays, to remind them of the debt. */
 export const keepsPhone = (plans: Plan[], charges: { personId: string; status?: string | null }[], personId: string): boolean =>
   !!groupPlan(plans) && charges.some((c) => c.personId === personId && c.status !== 'PAID');
+
+/** Who still owes something up to this month, the oldest debt first. Someone dado de baja is included. */
+export function owing<P extends { id: string; name: string; self?: boolean | null }, C extends { personId: string; status?: string | null; month?: string | null; amount: number }>(
+  people: P[], charges: C[], today: string,
+): { person: P; charges: C[]; total: number }[] {
+  const month = today.slice(0, 7);
+  return people
+    .filter((p) => !p.self)
+    .map((person) => {
+      const due = charges
+        .filter((c) => c.personId === person.id && c.status !== 'PAID' && (c.month ?? '') <= month)
+        .sort((a, b) => (a.month ?? '').localeCompare(b.month ?? ''));
+      return { person, charges: due, total: due.reduce((n, c) => n + c.amount, 0) };
+    })
+    .filter((r) => r.charges.length)
+    .sort((a, b) => (a.charges[0].month ?? '').localeCompare(b.charges[0].month ?? '') || a.person.name.localeCompare(b.person.name, 'es'));
+}
+
+/** The reminder for one person. `what` names each unpaid charge; the link may be empty. */
+export function groupReminder(name: string, group: string, amount: string, what: string[], link: string): string {
+  return `Hola, ${name.trim().split(/\s+/)[0]}. Te falta pagar ${amount} de ${group}: ${what.join(', ')}. ${link}`.trim();
+}
+
+/**
+ * The charge a keychain tap opens straight away: the only thing this person has to pay in a group. Empty when
+ * there is nothing, more than one thing, or a month that is not written yet (then her page shows the choice).
+ */
+export function tapCharge(plans: Plan[], person: GroupPerson, charges: { id: string; personId: string; concept: string; month?: string | null; status?: string | null }[], today: string): string {
+  if (!groupPlan(plans)) return '';
+  const due = charges.filter((c) => c.personId === person.id && c.status !== 'PAID');
+  return due.length === 1 && !missingCharges(plans, [person], charges, today).length ? due[0].id : '';
+}

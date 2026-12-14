@@ -242,3 +242,11 @@ export async function saveSvg(svg: string, filename: string): Promise<void> {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+/** The message that goes with the payer's own page, where they can ask their bank for the payment or see the code. */
+export function payPageText(d: PayCardData, helperName = '') {
+  const what = `${money(d.amount)} de ${d.concept} en ${d.projectName}`;
+  return helperName
+    ? `Hola, ${helperName}. A ${d.payerName} le toca pagar ${what}.\n\nEn este enlace está el código para pagarlo.`
+    : `Hola, ${d.payerName}. Te toca pagar ${what}.\n\nEn este enlace puedes pedir la solicitud a tu banco o usar tu código para pagar.`;
+}

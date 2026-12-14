@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { duePlans, parsePlans, serializePlans, type Plan } from '../src/plans.ts';
-import { firstMonth, groupPlan, keepsPhone, missingCharges, type GroupPerson } from '../src/group.ts';
+import { firstMonth, groupPlan, groupReminder, keepsPhone, missingCharges, owing, tapCharge, type GroupPerson } from '../src/group.ts';
 
 const monthly: Plan = { id: 'mes', kind: 'MONTHLY', concept: 'Mensualidad', amount: 130, accountId: 'a1', start: '2026-08', months: 10, dueDay: 5 };
 const once: Plan = { id: 'alta', kind: 'ONCE', concept: 'Inscripción', amount: 40, accountId: 'a1' };
@@ -53,4 +53,26 @@ test('al dar de baja se conserva el número solo si queda deuda en un grupo', ()
   assert.equal(keepsPhone(plans, [{ personId: 'p', status: 'PENDING' }], 'p'), true);
   assert.equal(keepsPhone(plans, [{ personId: 'p', status: 'PAID' }, { personId: 'otra', status: 'PENDING' }], 'p'), false);
   assert.equal(keepsPhone([], [{ personId: 'p', status: 'PENDING' }], 'p'), false);
+});
+
+test('quién falta suma todos los meses, incluye bajas y omite lo pagado y lo futuro', () => {
+  const people = [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Beto (baja)' }, { id: 'c', name: 'Caro' }, { id: 'yo', name: 'Yo', self: true }];
+  const charge = (personId: string, month: string, status = 'PENDING') => ({ personId, month, status, amount: 130 });
+  const rows = owing(people, [charge('a', '2026-11'), charge('a', '2026-12'), charge('b', '2026-10'), charge('c', '2026-11', 'PAID'), charge('c', '2027-01'), charge('yo', '2026-12')], '2026-12-13');
+  assert.deepEqual(rows.map((r) => [r.person.id, r.total]), [['b', 130], ['a', 260]]);
+});
+
+test('el recordatorio dice qué debe, con y sin enlace', () => {
+  assert.equal(groupReminder('Ana López', 'Danza', '$260', ['Mensualidad de noviembre', 'Mensualidad de diciembre'], 'https://x/p'), 'Hola, Ana. Te falta pagar $260 de Danza: Mensualidad de noviembre, Mensualidad de diciembre. https://x/p');
+  assert.equal(groupReminder('Beto', 'Danza', '$40', ['Inscripción'], ''), 'Hola, Beto. Te falta pagar $40 de Danza: Inscripción.');
+});
+
+test('el llavero abre el cobro solo cuando hay exactamente uno pendiente', () => {
+  const plans: Plan[] = [{ id: 'm', kind: 'MONTHLY', concept: 'Mensualidad', amount: 130, accountId: 'a', start: '2026-11', months: 3, dueDay: 5 }];
+  const person: GroupPerson = { id: 'p', name: 'Ana', tel: '5500000001', status: 'ENROLLED', startMonth: '2026-11' };
+  const charge = (id: string, month: string, status = 'PENDING') => ({ id, personId: 'p', concept: 'Mensualidad', month, status });
+  assert.equal(tapCharge(plans, person, [charge('1', '2026-11', 'PAID'), charge('2', '2026-12')], '2026-12-13'), '2');
+  assert.equal(tapCharge(plans, person, [charge('1', '2026-11'), charge('2', '2026-12')], '2026-12-13'), '');
+  assert.equal(tapCharge(plans, person, [charge('1', '2026-11')], '2026-12-13'), '', 'diciembre aún no está escrito');
+  assert.equal(tapCharge([], person, [charge('2', '2026-12')], '2026-12-13'), '');
 });
