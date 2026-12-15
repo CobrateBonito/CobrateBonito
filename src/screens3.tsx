@@ -159,7 +159,7 @@ export function SeatDetail({ project, people, charges, accounts, personId, busy,
   );
 }
 
-export function RegQr({ project, busy, onView, onToggleOpen, onToggleNames, onRotateToken }: StageProps) {
+export function RegQr({ project, busy, onView, onToggleOpen, onToggleNames, onRotateToken, onGroupLink }: StageProps) {
   const [img, setImg] = useState('');
   const [failed, setFailed] = useState(false);
   const [shared, setShared] = useState<{ ok: boolean; text: string } | null>(null);
@@ -175,6 +175,13 @@ export function RegQr({ project, busy, onView, onToggleOpen, onToggleNames, onRo
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [link]);
+  // The group's own link must exist before anyone signs up: the signup page sends each new person there to pay.
+  const isGroup = !!project && !!groupPlan(project.plans);
+  useEffect(() => {
+    if (!isGroup) return;
+    onGroupLink().catch(() => { /* this screen works without it; the link is made again the next time */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project?.id, isGroup]);
   // A group with a monthly fee can be joined with or without a limit of places.
   if (!project || (!groupPlan(project.plans) && !placesOn(project))) {
     return (
