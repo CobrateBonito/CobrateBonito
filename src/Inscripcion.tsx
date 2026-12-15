@@ -43,10 +43,12 @@ function Costs({ plans }: { plans: PublicPlan[] }) {
 }
 
 /** Para qué se usa el WhatsApp, junto al campo donde se pide. */
-function PhoneNote({ onPrivacy }: { onPrivacy: () => void }) {
+function PhoneNote({ otro, onPrivacy }: { /** Este formulario deja anotar aquí otro número con CoDi. */ otro?: boolean; onPrivacy: () => void }) {
   return (
     <p className="hint">
-      Tu número con CoDi: ahí te llegarán las solicitudes de pago, los recordatorios y tus comprobantes. Si alguien paga por ti, anota su número.{' '}
+      En tu WhatsApp recibes tus recordatorios y comprobantes. {otro
+        ? 'Si ese número no tiene CoDi, elige abajo «Desde otro número con CoDi».'
+        : 'Ahí llegan también las solicitudes de pago CoDi; si tu número con CoDi es otro, pídele a quien organiza que lo agregue.'}{' '}
       <button type="button" className="link-btn" onClick={onPrivacy}>Aviso de privacidad</button>
     </p>
   );
@@ -313,7 +315,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
           <form className="stack" onSubmit={next}>
             <h1>Tu WhatsApp</h1>
             <Field label="Tu WhatsApp (10 números)"><input value={tel} onChange={(e) => setTel(e.target.value)} inputMode="numeric" autoComplete="tel" required /></Field>
-            <PhoneNote onPrivacy={() => setShowPrivacy(true)} />
+            <PhoneNote otro onPrivacy={() => setShowPrivacy(true)} />
 
             {info.plans?.length ? <Costs plans={info.plans} /> : null}
             {fee && current !== later ? (
