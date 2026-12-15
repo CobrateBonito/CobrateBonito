@@ -46,7 +46,7 @@ function Costs({ plans }: { plans: PublicPlan[] }) {
 function PhoneNote({ onPrivacy }: { onPrivacy: () => void }) {
   return (
     <p className="hint">
-      Solo lo usa quien organiza para recordarte tu pago y mandarte tus comprobantes por WhatsApp. No se cobra por ahí.{' '}
+      Tu número con CoDi: ahí te llegarán las solicitudes de pago, los recordatorios y tus comprobantes. Si alguien paga por ti, anota su número.{' '}
       <button type="button" className="link-btn" onClick={onPrivacy}>Aviso de privacidad</button>
     </p>
   );
