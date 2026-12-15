@@ -150,6 +150,7 @@ export type View =
   | { id: 'end-project' }
   | { id: 'security' }
   | { id: 'privacy' }
+  | { id: 'terms' }
   | { id: 'help' }
   | { id: 'send-qr'; chargeId: string; img: string }
   | { id: 'places' }

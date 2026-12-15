@@ -14,7 +14,7 @@ import { firstMonth } from './group';
 import { monthName } from './model';
 import { digits, fmtTel, payProblem, type PayMode } from './payers';
 import { PayersFields, PictureStep, SendToChoice, Steps, usePayers, usePicture } from './pickers';
-import { PrivacyView } from './PrivacyView';
+import { LegalLinks, LegalView, type LegalDoc } from './LegalLinks';
 import { Alert, Choice, Field, IcoCheck, IcoClock, IcoPeople, IcoPhone, IcoAlert, Shell, Title } from './ui';
 
 /** What the project charges, as the signup page receives it. */
@@ -43,12 +43,12 @@ function Costs({ plans }: { plans: PublicPlan[] }) {
 }
 
 /** Para qué se usa el WhatsApp, junto al campo donde se pide. */
-function PhoneNote({ onPrivacy }: { onPrivacy: () => void }) {
+function PhoneNote({ onLegal }: { onLegal: (doc: LegalDoc) => void }) {
   return (
-    <p className="hint">
-      En tu WhatsApp recibes tus recordatorios y comprobantes. Si ese número no tiene CoDi, elige abajo «Desde otro número con CoDi».{' '}
-      <button type="button" className="link-btn" onClick={onPrivacy}>Aviso de privacidad</button>
-    </p>
+    <>
+      <p className="hint">En tu WhatsApp recibes tus recordatorios y comprobantes. Si ese número no tiene CoDi, elige abajo «Desde otro número con CoDi».</p>
+      <LegalLinks onOpen={onLegal} />
+    </>
   );
 }
 
@@ -66,8 +66,8 @@ export default function Inscripcion({ token, registerUrl, initial }: {
   const [accept, setAccept] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  // El aviso de privacidad se abre aquí mismo: esta página no tiene cuenta ni menú, y lo escrito no se pierde.
-  const [showPrivacy, setShowPrivacy] = useState(false);
+  // Los documentos legales se abren aquí mismo: esta página no tiene cuenta ni menú, y lo escrito no se pierde.
+  const [legal, setLegal] = useState<LegalDoc | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [detail, setDetail] = useState(''); // technical reason from the server, shown small so a failure can be diagnosed
 
@@ -215,10 +215,10 @@ export default function Inscripcion({ token, registerUrl, initial }: {
     );
   }
 
-  if (showPrivacy) {
+  if (legal) {
     return (
-      <Shell canBack onBack={() => setShowPrivacy(false)}>
-        <PrivacyView />
+      <Shell canBack onBack={() => setLegal(null)}>
+        <LegalView doc={legal} />
       </Shell>
     );
   }
@@ -283,7 +283,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
           ) : <p className="hint">Ya no quedan personajes libres; te asignaremos uno.</p>}
           {picture.offered.length ? <Choice icon={<IcoClock />} label="Ver otros" onClick={() => { picture.setEmblem(''); picture.offer(info?.taken ?? []); }} /> : null}
           <Field label="Tu WhatsApp (10 números)"><input value={tel} onChange={(e) => setTel(e.target.value)} inputMode="numeric" autoComplete="tel" required /></Field>
-          <PhoneNote onPrivacy={() => setShowPrivacy(true)} />
+          <PhoneNote onLegal={setLegal} />
           {/* Aquí todo va en una pantalla: sin tocar nada, se paga desde el WhatsApp. */}
           <PayersFields p={{ ...pay, mode: pay.mode || 'self' }} who="self" />
           {pay.clean.length ? <SendToChoice p={payers} own={digits(tel)} who="self" /> : null}
@@ -319,7 +319,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
           <form className="stack" onSubmit={next}>
             <h1>Tu WhatsApp</h1>
             <Field label="Tu WhatsApp (10 números)"><input value={tel} onChange={(e) => setTel(e.target.value)} inputMode="numeric" autoComplete="tel" required /></Field>
-            <PhoneNote onPrivacy={() => setShowPrivacy(true)} />
+            <PhoneNote onLegal={setLegal} />
 
             {info.plans?.length ? <Costs plans={info.plans} /> : null}
             {fee && current !== later ? (

@@ -30,6 +30,8 @@ import { KeyTap, KeyringDetail, KeyringHelp, KeyringHub, Keyrings, KeyringWrite,
 import { ChargeTo, People, PersonData, PersonEditHelpers, PersonEditOwn, PersonEditPicture } from './screensPeople';
 import { HelpView } from './HelpView';
 import { PrivacyView } from './PrivacyView';
+import { TermsView } from './TermsView';
+import { LegalLinks } from './LegalLinks';
 import { canCharge } from './places';
 import { CASH_ENABLED } from './features';
 import { GroupQr, JoinSelf, VaquitaBoard, VaquitaForm } from './vaquitaScreen';
@@ -197,6 +199,7 @@ export function Stage(p: StageProps) {
   if (v.id === 'settings') return <Settings {...p} />;
   if (v.id === 'help') return <HelpView onView={p.onView} />;
   if (v.id === 'privacy') return <PrivacyView />;
+  if (v.id === 'terms') return <TermsView />;
   if (v.id === 'access') return <Access />;
   if (v.id === 'danger') return <DangerZone {...p} />;
   if (v.id === 'security') return <Security />;
@@ -324,6 +327,7 @@ function ProjectsView(p: StageProps) {
         )}
         {vista === 'simplificada' ? null : <Choice icon={<IcoBank />} label="Más opciones" hint="Cuenta que recibe, seguridad y ayuda" onClick={() => onView({ id: 'settings' })} />}
         <SampleButton {...p} />
+        <Choice icon={<IcoKey />} label="Términos y condiciones" hint="Las reglas de uso: léelas antes de empezar" onClick={() => onView({ id: 'terms' })} />
         <Choice icon={<IcoKey />} label="Aviso de privacidad" hint="Qué datos tratamos: léelo antes de empezar" onClick={() => onView({ id: 'privacy' })} />
         {signOut ? <SignOut signOut={signOut} /> : null}
       </section>
@@ -343,7 +347,7 @@ function ProjectsView(p: StageProps) {
       ))}
       {vista === 'simplificada' ? null : <Choice icon={<IcoKey />} label="Más opciones" hint="Cuenta que recibe, seguridad y ayuda" onClick={() => onView({ id: 'settings' })} />}
       <SampleButton {...p} />
-      <p className="hint"><button type="button" className="link-btn" onClick={() => onView({ id: 'privacy' })}>Aviso de privacidad</button></p>
+      <LegalLinks onOpen={(id) => onView({ id })} />
       {signOut ? <SignOut signOut={signOut} /> : null}
     </section>
   );
