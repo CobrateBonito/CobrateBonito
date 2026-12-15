@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import type { StageProps } from './screens';
 
 import { money, monthName, shiftMonth, thisMonth } from './model';
-import { Alert, Choice, Field, IcoBank, IcoCash, IcoEye, IcoKey, IcoPeople, IcoQr, SignOut, Status, Title } from './ui';
+import { Alert, Choice, Field, IcoBank, IcoCash, IcoEye, IcoKey, IcoPeople, IcoQr, SignOut, Status, Title, Volver } from './ui';
 import { canCharge } from './places';
 import { buildReport, reportCsv } from './report';
 import { feedback } from './feedback';
@@ -278,7 +278,7 @@ export function EndProject({ project, onArchive, onDeleteProject, onView }: Stag
           </div>
         </div>
       ) : null}
-      <Choice label="Volver" onClick={() => onView({ id: 'more' })} />
+      <Volver onClick={() => onView({ id: 'more' })} />
     </section>
   );
 }

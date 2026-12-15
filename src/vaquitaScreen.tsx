@@ -7,8 +7,8 @@ import { whatsappUrl } from './comprobante';
 import { signupLink, whatsappShareUrl } from './links';
 import { personalLink } from './groupLink';
 import { Character } from './brand';
-import { GroupForm } from './GroupForm';
-import { Alert, Choice, Field, IcoBank, IcoPeople, Status, Title } from './ui';
+import { GroupForm, type GroupDraft } from './GroupForm';
+import { Alert, Choice, Field, IcoBank, IcoPeople, Status, Title, Volver } from './ui';
 import { accountWords, maskedAccount, parseAmount } from './model';
 import { accountForNewProject } from './projectAccount';
 import { Steps } from './pickers';
@@ -30,7 +30,7 @@ const inAWeek = () => {
 /** The three steps of creating a vaquita: the account that receives the money, the details, and the people with the review. */
 const STEP_LABELS = ['Cuenta receptora', 'Detalles', 'Personas + revisión'];
 
-export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, onView, projects, accounts, createPending, onCheckCreate }: StageProps) {
+export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, onView, projects, accounts, createPending, onCheckCreate, onInterceptBack }: StageProps) {
   // Which way to build it: open a signup (link + QR, closes at a time limit) or type the amount and the people.
   const [kind, setKind] = useState<'choose' | 'open' | 'fixed' | 'group'>('choose');
   const [mode, setMode] = useState<VaquitaMode>('ONCE');
@@ -47,6 +47,24 @@ export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, o
   // The review card, not the form: the data stays in the fields above, so "Editar" gives it back intact.
   const [phase, setPhase] = useState<'details' | 'review'>('details');
   const [showAccount, setShowAccount] = useState(false);
+  // What the group form holds lives here, so going back to the choice and returning does not lose it.
+  const groupDraft = useRef<GroupDraft | null>(null);
+  const [groupReview, setGroupReview] = useState(false);
+  // The bar's "Atrás" goes back one step of this flow (review, form, choice) before leaving it.
+  const stepInside = () => {
+    if (kind === 'choose') return false;
+    if (kind === 'group' && groupReview) setGroupReview(false);
+    else if (kind !== 'group' && phase === 'review') setPhase('details');
+    else setKind('choose');
+    return true;
+  };
+  const stepRef = useRef(stepInside);
+  stepRef.current = stepInside;
+  useEffect(() => {
+    onInterceptBack(() => stepRef.current());
+    return () => onInterceptBack(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const today = todayMx(Date.now());
   // The project can be set up while the account is under review; it just cannot collect until it is active.
   const target = accountForNewProject(accounts);
@@ -112,7 +130,7 @@ export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, o
         <Title kicker="Nueva vaquita">Antes, tu cuenta</Title>
         <p className="lead">Las vaquitas se cobran con CoDi. Agrega la cuenta donde quieres recibir el dinero; Pey la revisa y la activa.</p>
         <Choice primary icon={<IcoBank />} label="Agregar cuenta" hint="Nombre, CLABE y titular" onClick={() => onView({ id: 'add-account' })} />
-        {projects.length ? <Choice label="Volver" onClick={() => onView({ id: 'projects' })} /> : null}
+        {projects.length ? <Volver onClick={() => onView({ id: 'projects' })} /> : null}
       </section>
     );
   }
@@ -135,13 +153,13 @@ export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, o
         <p className="hint">Si todavía no sabes quiénes participarán, elige la primera opción.</p>
         <Choice mark="✍️" label="Ya tengo los datos" hint="Escribo el monto y cuántas personas son." onClick={() => setKind('fixed')} />
         <Choice mark="🗓️" label="Grupo con cuota mensual" hint="Un taller o ciclo: se apuntan cuando quieran y pagan cada mes." onClick={() => setKind('group')} />
-        {projects.length ? <Choice label="Volver" onClick={() => onView({ id: 'projects' })} /> : null}
+        {projects.length ? <Volver onClick={() => onView({ id: 'projects' })} /> : null}
       </section>
     );
   }
 
   if (kind === 'group') {
-    return <GroupForm busy={busy} formError={formError} account={targetName} onCreate={onCreateGroup} onBack={() => setKind('choose')} />;
+    return <GroupForm busy={busy} formError={formError} account={targetName} onCreate={onCreateGroup} onBack={() => setKind('choose')} draft={groupDraft} review={groupReview} onReview={setGroupReview} />;
   }
 
   const payments = (
@@ -165,7 +183,7 @@ export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, o
       ) : null}
     </>
   );
-  const back = <Choice label="Cambiar la forma de armarla" onClick={() => setKind('choose')} />;
+  const back = <Volver label="Cambiar la forma de armarla" onClick={() => setKind('choose')} />;
 
   // 3. The review card: what will be created, with the receiving account masked. Nothing is created
   // until "Crear vaquita" is tapped; "Editar" goes back to the form with the data intact.
@@ -317,7 +335,7 @@ export function JoinSelf({ busy, formError, onAddPerson, onView }: StageProps) {
         <Field label="Tu WhatsApp (10 números)"><input value={tel} onChange={(ev) => setTel(ev.target.value)} inputMode="numeric" autoComplete="tel" required /></Field>
         <Choice primary type="submit" label={busy ? 'Un momento…' : 'Sumarme a la vaquita'} />
       </form>
-      <Choice label="Volver" onClick={() => onView({ id: 'vaquita' })} />
+      <Volver onClick={() => onView({ id: 'vaquita' })} />
     </section>
   );
 }

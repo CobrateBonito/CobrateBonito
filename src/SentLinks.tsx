@@ -3,7 +3,7 @@
 // expired one: whoever opens it learns nothing.
 import { useEffect, useState } from 'react';
 import type { StageProps } from './screens';
-import { Alert, Choice, Title } from './ui';
+import { Alert, Choice, Title, Volver } from './ui';
 import { liveLinks, type LinkRow } from './linkList.ts';
 
 export type { LinkRow } from './linkList.ts';
@@ -58,7 +58,7 @@ export function Links({ onListLinks, onRevokeLink, onView }: StageProps) {
           </div>
         ),
       )}
-      <Choice label="Volver" onClick={() => onView({ id: 'more' })} />
+      <Volver onClick={() => onView({ id: 'more' })} />
     </section>
   );
 }
