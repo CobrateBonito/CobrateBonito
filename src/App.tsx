@@ -14,7 +14,7 @@ import { canEditCharge, chargeLock, untilWords } from './chargeEdit';
 import { planAddPerson, sentWarning, whyNotAdd, type AddPlan } from './addToVaquita';
 import { pickEmblems } from './emblems';
 import { KEY_PARAM, codeFromAddress, newKeyCode, resolveTap } from './keyring';
-import { legacyPlan, parsePlans, serializePlans, onlyPending } from './plans';
+import { legacyPlan, parsePlans, serializePlans, onlyPending, type Plan } from './plans';
 import { firstMonth, groupPlan, keepsPhone, missingCharges, tapCharge } from './group';
 import { isValidClabe } from './clabe';
 import { buildOpenVaquita, buildVaquita, MAX_HEADS, parseVaquita, PAY_SHARE_TTL_MS, pesos, todayMx } from './vaquita';
@@ -29,7 +29,7 @@ import { Stage } from './screens';
 import { applyVista, loadVista, saveVista, sirveEnGuiada, type Vista } from './vista';
 import { explainProblem, type Problem, type Topic } from './problems';
 import { shareLink, shortLinksWork } from './links';
-import { GROUP_DAYS, existingGroupLink } from './groupLink';
+import { existingGroupLink, groupLinkExpiry } from './groupLink';
 import QRCode from 'qrcode';
 import { Alert, AyudaBanner, Choice, LeaveGuard, Shell, useLeaveGuard } from './ui';
 import { ProjectBar, ProjectMenu } from './ProjectBar';
@@ -563,7 +563,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
     });
   }
 
-  async function makeGroupLink(id: string, title: string): Promise<string> {
+  async function makeGroupLink(id: string, title: string, plans: Plan[]): Promise<string> {
     const rows = await listAll<Schema['Share']['type']>((o) => client.models.Share.list(o));
     const found = existingGroupLink(rows, id, Date.now(), shareUrl);
     if (found) return found;
@@ -579,7 +579,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
       image: await QRCode.toDataURL(link, { margin: 1, width: 280 }),
       projectId: id,
       base: short ? location.origin : undefined,
-      expiresAt: new Date(Date.now() + GROUP_DAYS * 86400000).toISOString(),
+      expiresAt: groupLinkExpiry(plans, Date.now()),
     });
     if (r.errors?.length) throw new Error('share');
     return link;
@@ -590,7 +590,7 @@ export default function App({ signOut }: { signOut?: () => void }) {
     const { id } = project;
     let made = groupLinks.current.get(id);
     if (!made) {
-      made = makeGroupLink(id, project.vaquita?.name || project.name || 'La vaquita');
+      made = makeGroupLink(id, project.vaquita?.name || project.name || 'La vaquita', project.plans);
       groupLinks.current.set(id, made);
       made.catch(() => groupLinks.current.delete(id));
     }

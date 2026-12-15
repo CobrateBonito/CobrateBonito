@@ -18,9 +18,11 @@ import { LegalLinks, LegalView, type LegalDoc } from './LegalLinks';
 import { Alert, Choice, Field, IcoCheck, IcoClock, IcoPeople, IcoPhone, IcoAlert, Shell, Title } from './ui';
 
 /** What the project charges, as the signup page receives it. */
-type PublicPlan = { concept: string; amount: number; kind: 'ONCE' | 'MONTHLY'; months: number | null; start: string | null; dueDay?: number | null };
+type PublicPlan = { concept: string; amount: number; kind: 'ONCE' | 'MONTHLY'; months: number | null; start: string | null; dueDay?: number | null; voluntary?: boolean };
+/** Right after joining: the first thing the person can pay, and the link to do it now. */
+type PayNow = { url: string; what: string; amount: number; voluntary: boolean };
 
-type Info = { status: 'open' | 'closed' | 'limit' | 'error'; name?: string; joined?: string[]; joinedCount?: number; full?: boolean; detail?: string; taken?: string[]; plans?: PublicPlan[]; vaquita?: { name: string; each: number; equation: string; schedule: string; mode: string; total?: number | null; until?: string | null; untilLabel?: string | null } | null };
+type Info = { status: 'open' | 'closed' | 'limit' | 'error'; name?: string; holdDays?: number | null; joined?: string[]; joinedCount?: number; full?: boolean; detail?: string; taken?: string[]; plans?: PublicPlan[]; vaquita?: { name: string; each: number; equation: string; schedule: string; mode: string; total?: number | null; until?: string | null; untilLabel?: string | null } | null };
 type Done = 'registered' | 'waitlist' | 'already' | 'closed' | 'limit' | 'invalid' | 'error';
 
 const cycleWords = (p: PublicPlan) => {
@@ -34,8 +36,8 @@ function Costs({ plans }: { plans: PublicPlan[] }) {
     <div className="costs" role="group" aria-label="Lo que se paga">
       {plans.map((p) => (
         <p key={p.concept} className="cost-row">
-          <strong>{p.concept}: {money(p.amount)}</strong>
-          <span>{p.kind === 'ONCE' ? 'Una sola vez' : p.dueDay && p.start && p.months ? cycleWords(p) : p.months ? `Cada mes, ${p.months} meses` : 'Cada mes'}</span>
+          <strong>{p.voluntary ? `${p.concept} sugerida: ${money(p.amount)}` : `${p.concept}: ${money(p.amount)}`}</strong>
+          <span>{p.kind === 'ONCE' ? 'Una sola vez' : p.dueDay && p.start && p.months ? cycleWords(p) : p.months ? `Cada mes, ${p.months} meses` : 'Cada mes'}{p.voluntary ? ' Aportas la cantidad que quieras.' : ''}</span>
         </p>
       ))}
     </div>
@@ -69,6 +71,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
   // Los documentos legales se abren aquí mismo: esta página no tiene cuenta ni menú, y lo escrito no se pierde.
   const [legal, setLegal] = useState<LegalDoc | null>(null);
   const [done, setDone] = useState<Done | null>(null);
+  const [payNow, setPayNow] = useState<PayNow | null>(null);
   const [detail, setDetail] = useState(''); // technical reason from the server, shown small so a failure can be diagnosed
 
   const picture = usePicture(info?.taken ?? [], setError, { emblem: initial?.emblem, pic: initial?.pic });
@@ -130,8 +133,9 @@ export default function Inscripcion({ token, registerUrl, initial }: {
           ...(picture.photo ? { photo: picture.photo, photoConsent: true } : { emblem: picture.emblem }),
         }),
       });
-      const j = (await r.json()) as { status?: Done | 'taken'; detail?: string };
+      const j = (await r.json()) as { status?: Done | 'taken'; detail?: string; pay?: PayNow };
       setDetail(j.detail ?? '');
+      setPayNow(j.pay ?? null);
       if (j.status === 'taken') {
         // Someone chose that picture a moment ago: refresh what is free and ask again.
         const fresh = await loadInfo();
@@ -199,6 +203,18 @@ export default function Inscripcion({ token, registerUrl, initial }: {
         <section className="stack">
           {info.vaquita ? <Character name="vaquita" /> : null}
           <div className="result"><div className="seal ok"><IcoCheck /></div><h1>{title}</h1><p>{text}</p></div>
+          {done === 'registered' && payNow ? (
+            <div className="stack">
+              <p className="lead">
+                {payNow.voluntary
+                  ? `Para asegurar tu lugar, haz tu primera aportación. Lo sugerido es ${money(payNow.amount)}, pero tú decides cuánto.`
+                  : `Para asegurar tu lugar, paga ahora: ${payNow.what}, ${money(payNow.amount)}.`}
+              </p>
+              {info.holdDays ? <p className="hint">Tu lugar queda apartado {info.holdDays} {info.holdDays === 1 ? 'día' : 'días'}. Si no pagas en ese tiempo, puede liberarse.</p> : null}
+              <a className="choice primary" href={payNow.url}><IcoPhone /><span className="choice-text"><span className="choice-label">Pagar ahora</span></span></a>
+              <p className="hint">Si prefieres, paga después desde el enlace que te mande quien organiza.</p>
+            </div>
+          ) : null}
         </section>
       </Shell>
     );
@@ -325,7 +341,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
             {fee && current !== later ? (
               <div className="stack" role="radiogroup" aria-label="Desde qué mes pagas">
                 <label className="check"><input type="radio" name="start" checked={!startNow} onChange={() => setStartNow(false)} /><span>Empiezo a pagar en {monthName(later).toLowerCase()}</span></label>
-                <label className="check"><input type="radio" name="start" checked={startNow} onChange={() => setStartNow(true)} /><span>Empiezo este mes ({monthName(current).toLowerCase()}) y lo pago completo</span></label>
+                <label className="check"><input type="radio" name="start" checked={startNow} onChange={() => setStartNow(true)} /><span>{fee.voluntary ? `Empiezo este mes (${monthName(current).toLowerCase()})` : `Empiezo este mes (${monthName(current).toLowerCase()}) y lo pago completo`}</span></label>
               </div>
             ) : null}
 

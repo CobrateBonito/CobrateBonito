@@ -13,7 +13,7 @@ const monthLabel = (ym: string) => `${monthName(ym)} ${ym.slice(0, 4)}`;
 const monthsBetween = (from: string, to: string) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
 
 /** What was typed, kept by the screen around this form. */
-export type GroupDraft = { name: string; fee: string; start: string; end: string; day: string; enrol: string; places: string };
+export type GroupDraft = { name: string; fee: string; start: string; end: string; day: string; enrol: string; places: string; voluntary?: boolean };
 
 export function GroupForm({ busy, formError, account, onCreate, onBack, draft, review, onReview }: {
   busy: boolean;
@@ -35,7 +35,9 @@ export function GroupForm({ busy, formError, account, onCreate, onBack, draft, r
   const [day, setDay] = useState(saved?.day ?? '5');
   const [enrol, setEnrol] = useState(saved?.enrol ?? '');
   const [places, setPlaces] = useState(saved?.places ?? '');
-  useEffect(() => { draft.current = { name, fee, start, end, day, enrol, places }; });
+  // Voluntary cooperation: the monthly amount is only a suggestion and each person chooses how much to give.
+  const [voluntary, setVoluntary] = useState(saved?.voluntary ?? false);
+  useEffect(() => { draft.current = { name, fee, start, end, day, enrol, places, voluntary }; });
 
   // From a year back (a cycle already running) to two years ahead.
   const starts = Array.from({ length: 37 }, (_, i) => shiftMonth(thisMonth(), i - 12));
@@ -45,7 +47,7 @@ export function GroupForm({ busy, formError, account, onCreate, onBack, draft, r
 
   const missing: string[] = [];
   if (name.trim().length < 2) missing.push('el nombre');
-  if (!(parseAmount(fee) > 0)) missing.push('la cuota mensual');
+  if (!(parseAmount(fee) > 0)) missing.push(voluntary ? 'la aportación sugerida' : 'la cuota mensual');
   if (lastMonth < thisMonth()) missing.push('un mes final que no haya pasado');
   if (enrol.trim() && !(parseAmount(enrol) > 0)) missing.push('la inscripción (o déjala vacía)');
   const cupo = places.trim() ? Number(places) : 0;
@@ -54,7 +56,7 @@ export function GroupForm({ busy, formError, account, onCreate, onBack, draft, r
 
   const create = () => {
     if (!ready || busy || !account) return;
-    const monthly: Plan = { id: 'mensualidad', kind: 'MONTHLY', concept: 'Mensualidad', amount: parseAmount(fee), accountId: '', start, months, dueDay: Number(day) };
+    const monthly: Plan = { id: 'mensualidad', kind: 'MONTHLY', concept: voluntary ? 'Aportación' : 'Mensualidad', amount: parseAmount(fee), accountId: '', start, months, dueDay: Number(day), ...(voluntary ? { voluntary: true } : {}) };
     const once: Plan[] = enrol.trim() ? [{ id: 'inscripcion', kind: 'ONCE', concept: 'Inscripción', amount: parseAmount(enrol), accountId: '' }] : [];
     onCreate({ name: name.trim().replace(/\s+/g, ' '), capacity: cupo, plans: [...once, monthly] });
   };
@@ -66,7 +68,8 @@ export function GroupForm({ busy, formError, account, onCreate, onBack, draft, r
         {formError ? <Alert>{formError}</Alert> : null}
         <div className="stat" role="status">
           <p><strong>Nombre:</strong> {name.trim()}</p>
-          <p><strong>Cuota mensual:</strong> {pesos(parseAmount(fee))}</p>
+          <p><strong>{voluntary ? 'Aportación sugerida al mes' : 'Cuota mensual'}:</strong> {pesos(parseAmount(fee))}</p>
+          {voluntary ? <p><strong>Cooperación:</strong> voluntaria; cada persona pone la cantidad que quiera</p> : null}
           <p><strong>Ciclo:</strong> de {monthLabel(start).toLowerCase()} a {monthLabel(lastMonth).toLowerCase()} ({months} {months === 1 ? 'mes' : 'meses'})</p>
           <p><strong>Se paga:</strong> el día {day} de cada mes</p>
           <p><strong>Inscripción:</strong> {enrol.trim() ? `${pesos(parseAmount(enrol))}, una sola vez` : 'Sin costo'}</p>
@@ -90,7 +93,11 @@ export function GroupForm({ busy, formError, account, onCreate, onBack, draft, r
       <form className="stack" onSubmit={submit}>
         {formError ? <Alert>{formError}</Alert> : null}
         <Field label="Nombre"><input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Ej.: Taller de danza" autoComplete="off" /></Field>
-        <Field label="Cuota mensual"><input inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="Ej.: 130" /></Field>
+        <label className="check">
+          <input type="checkbox" checked={voluntary} onChange={(e) => setVoluntary(e.target.checked)} />
+          <span>Es de cooperación voluntaria: cada quien aporta lo que quiera</span>
+        </label>
+        <Field label={voluntary ? 'Aportación sugerida al mes' : 'Cuota mensual'} hint={voluntary ? 'Solo se les sugiere. Cada persona escribe cuánto da al pagar.' : undefined}><input inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="Ej.: 130" /></Field>
         <Field label="Mes de inicio">
           <select value={start} onChange={(e) => setStart(e.target.value)}>
             {(starts.includes(start) ? starts : [start, ...starts]).map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}

@@ -9,7 +9,8 @@ import { TEL10, overflowIds, takesPlaceByStatus } from '../../../src/places';
 import { isEmblemId, pickEmblems } from '../../../src/emblems';
 import { legacyPlan, parsePlans } from '../../../src/plans';
 import { listAll } from '../../../src/listAll';
-import { firstMonth, groupPlan, missingCharges } from '../../../src/group';
+import { GROUP_MARGIN_MS } from '../../../src/groupLink';
+import { advanceCharge, firstMonth, firstPayment, groupPlan, missingCharges } from '../../../src/group';
 import { acceptJoin, chargeRows, fullEquation, parseVaquita, scheduleLabel, signupState, todayMx, whenLabel } from '../../../src/vaquita';
 
 // Public join. A person who accepts is added straight away: no approval queue.
@@ -94,7 +95,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     // What the project charges, shown before the person decides: amounts and timing only (never the account).
     const saved = parsePlans(project.plansJson);
     const plans = (saved.length ? saved : legacyPlan(project.monthlyAmount, project.monthlyConcept, project.accountId, new Date()))
-      .map((p) => ({ concept: p.concept, amount: p.amount, kind: p.kind, months: p.months ?? null, start: p.start ?? null, dueDay: p.dueDay ?? null }));
+      .map((p) => ({ concept: p.concept, amount: p.amount, kind: p.kind, months: p.months ?? null, start: p.start ?? null, dueDay: p.dueDay ?? null, voluntary: p.voluntary === true }));
     // A group with a monthly fee: its link works for the whole cycle and not after.
     const group = groupPlan(saved);
     const today = todayMx(Date.now());
@@ -118,7 +119,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     const joined = vaquita && showNames
       ? [...taking].sort((a, b) => (a.regAt ?? '').localeCompare(b.regAt ?? '') || a.name.localeCompare(b.name, 'es')).map((p) => p.name).slice(0, 100)
       : [];
-    if (method === 'GET') return json(200, { status: listed ? 'open' : 'closed', name: project.name ?? '', full, taken, plans, vaquita: offer, joined, joinedCount: vaquita ? taking.length : 0 });
+    if (method === 'GET') return json(200, { status: listed ? 'open' : 'closed', name: project.name ?? '', full, taken, plans, holdDays: project.capacity > 0 ? project.holdDays : null, vaquita: offer, joined, joinedCount: vaquita ? taking.length : 0 });
     if (!listed) return json(200, { status: 'closed' });
 
     if (!(await allow(client, `tok:${token.slice(0, 16)}:${hour}`, PER_TOKEN_PER_HOUR))) return json(200, { status: 'limit' });
@@ -153,19 +154,35 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     const now = new Date().toISOString();
     /** One pending charge per payment of the vaquita. */
     async function makeCharges(personId: string, personName: string, personTel: string) {
-      if (!vaquita || !project.accountId) return;
-      for (const r of chargeRows(vaquita, todayMx(Date.now()))) {
+      const accountId = project.accountId;
+      const rows = !vaquita || !accountId ? [] : chargeRows(vaquita, todayMx(Date.now()));
+      for (const r of rows) {
         must(await client.models.Charge.create({
           ...r,
           personId,
           personName,
           tel: personTel,
-          accountId: project.accountId,
+          accountId: accountId as string,
           status: 'PENDING',
           projectId: project.id,
           owner: project.owner,
         }), 'guardar cobro');
       }
+      return rows;
+    }
+
+    /**
+     * Where the person pays their first charge right after joining: their own page of the group link, when the
+     * organizer already made that link. Only a person who has just joined gets it (never in the "already" answer).
+     */
+    async function payLink(personId: string): Promise<string> {
+      const shares = await listAll<Schema['Share']['type']>((o) => client.models.Share.list({ ...o, filter: { projectId: { eq: project.id } } }));
+      // The newest link with life left, never one about to die: it is the page they come back to when they pay later.
+      const limit = new Date(Date.now() + GROUP_MARGIN_MS).toISOString();
+      const live = shares
+        .filter((x) => x.kind === 'GROUP' && !x.revokedAt && x.expiresAt > limit && !!x.base && /^https:\/\/[a-z0-9.-]+(:\d{2,5})?$/i.test(x.base))
+        .sort((a, b) => b.expiresAt.localeCompare(a.expiresAt))[0];
+      return live ? `${live.base}/p/${live.token}?who=${encodeURIComponent(personId)}` : '';
     }
     const already = people.find((p) => p.tel === tel && p.status !== 'RELEASED');
     if (already) {
@@ -221,9 +238,10 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
         status = 'WAITLIST';
       }
     }
+    let written: { concept: string; amount: number; month?: string | null; dueOn?: string | null }[] = [];
     if (vaquita && signup === 'none' && project.accountId && status === 'ENROLLED') {
       try {
-        await makeCharges(me.id, name, tel);
+        written = (await makeCharges(me.id, name, tel)) ?? [];
       } catch (e) {
         // Without charges the person could not pay: undo the signup so they can try again.
         await client.models.Person.delete({ id: me.id });
@@ -232,12 +250,27 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     }
     if (group && status === 'ENROLLED') {
       // The scheduled job writes whatever fails here, so a problem does not undo the signup.
-      for (const r of missingCharges(saved, [{ id: me.id, name, tel, status, startMonth, joinedAt: now }], [], today)) {
+      const me2 = { id: me.id, name, tel, status, startMonth, joinedAt: now };
+      // Nothing is owed yet (no enrolment, first month still ahead): their first month is written now, so they can pay it and secure the place.
+      const owed = missingCharges(saved, [me2], [], today);
+      const rows = owed.length ? owed : [advanceCharge(saved, me2, today)].filter((r): r is NonNullable<typeof r> => !!r);
+      for (const r of rows) {
         const res = await client.models.Charge.create({ ...r, status: 'PENDING', projectId: project.id, owner: project.owner });
         if (res.errors?.length) console.warn('group charge not written', res.errors[0].message.slice(0, 120));
+        else written.push(r);
       }
     }
-    return json(200, { status: status === 'WAITLIST' ? 'waitlist' : 'registered' });
+    if (status === 'WAITLIST') return json(200, { status: 'waitlist' });
+    // The first thing they can pay, with a link to do it now. Any failure here only means no link: the signup is already saved.
+    let pay: { url: string; what: string; amount: number; voluntary: boolean } | undefined;
+    try {
+      const first = firstPayment(saved, written);
+      const url = first ? await payLink(me.id) : '';
+      if (first && url) pay = { url, ...first };
+    } catch (e) {
+      console.warn('pay link not made', (e as Error).message.slice(0, 120));
+    }
+    return json(200, { status: 'registered', pay });
   } catch (e) {
     // The message names the failing step and never contains names or phone numbers; the page shows it for now.
     const detail = (e as Error).message.slice(0, 200);

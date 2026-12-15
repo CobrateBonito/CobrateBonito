@@ -79,3 +79,10 @@ Mobile-first, neo brutalismo con caricatura: bordes negros, sombras duras, bloqu
 ## Lo que todavía no está
 
 Recordatorios automáticos, notificaciones al organizador, logros, la instalación como aplicación (PWA) y las tipografías alojadas en el proyecto.
+
+## Pago propio y cooperación voluntaria
+
+- Al apuntarse a un grupo, la persona recibe en la misma respuesta el enlace de su página de pago (el de la página del grupo con su `who`), solo si quien organiza ya hizo ese enlace. Nunca se devuelve cuando la persona ya estaba registrada.
+- Si el grupo no tiene inscripción y la persona empieza a pagar un mes futuro, su primer cobro se escribe al apuntarse (mismo id que usará el trabajo programado), para que pueda pagarlo y asegurar su lugar.
+- El enlace del grupo dura todo el ciclo más 30 días de gracia (máximo 800 días); el de una vaquita, 30 días. Quien organiza genera uno nuevo solo cuando le quedan menos de 3 días.
+- Un cobro mensual puede ser de **cooperación voluntaria** (`voluntary` en el plan): su monto es solo una sugerencia. La página de pago pide primero cuánto (de $1 a $10,000) y solo entonces crea el código con esa cantidad; el cobro guarda lo elegido. Mientras haya un código vigente no se puede cambiar el monto. «Pedir el pago a todos» no incluye esos cobros.

@@ -8,12 +8,12 @@ import type { Schema } from '../../data/resource';
 import { SHARE_MARK, isProbe, parseShareRequest } from '../../../src/links';
 import { characterSvg } from '../../../src/characters';
 import { listAll } from '../../../src/listAll';
-import { groupPlan } from '../../../src/group';
+import { groupPlan, voluntaryPlan } from '../../../src/group';
 import { parsePlans } from '../../../src/plans';
 import { QR_EXPIRED_COPY, fullEquation, groupPageHtml, parseVaquita, scheduleLabel, payLinkState, pesos, signupState, whenLabel } from '../../../src/vaquita';
 import { isAllowed, isPeyId } from '../pey/allowed';
 import {
-  PUSH_PER_HOUR, chosenPhone, currentPeriodCharge, pushPhones, ensurePersonalQr, isPushNotice, missLimited, personalPayHtml, peyPushBody, phoneHint,
+  PUSH_PER_HOUR, chosenAmount, chosenPhone, currentPeriodCharge, pushPhones, ensurePersonalQr, isPushNotice, missLimited, personalPayHtml, peyPushBody, phoneHint,
   qrIsValid, whoVerdict,
   type PeyQrBody, type PushNotice, type QrCharge,
 } from '../../../src/personalPay';
@@ -86,7 +86,7 @@ async function sendPush(client: Client, charge: QrCharge, phone: string, account
   }
 }
 
-async function openPersonalQr(client: Client, charges: QrCharge[], accountId: string) {
+async function openPersonalQr(client: Client, charges: QrCharge[], accountId: string, voluntary?: (c: QrCharge) => number | null) {
   const account = await activeAccount(client, accountId);
   const active = !!account;
   return ensurePersonalQr({
@@ -112,6 +112,7 @@ async function openPersonalQr(client: Client, charges: QrCharge[], accountId: st
     },
     saveQr: async (id, patch) => { await client.models.Charge.update({ id, ...patch }); },
     clearLock: async (id) => { await client.models.Charge.update({ id, qrLock: null }); },
+    voluntary,
     pey: askPey,
   });
 }
@@ -196,7 +197,10 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
       const proj = await client.models.Project.get({ id: row.projectId });
       const vq = parseVaquita(proj.data?.vaquitaJson);
       // In a group with a monthly fee, someone with nothing charged yet owes nothing.
-      const group = !!groupPlan(parsePlans(proj.data?.plansJson));
+      const plans = parsePlans(proj.data?.plansJson);
+      const group = !!groupPlan(plans);
+      // Voluntary cooperation: the fee is only a suggestion, so the person says how much before a code exists.
+      const suggestedFor = (c: QrCharge) => voluntaryPlan(plans, c.concept)?.amount ?? null;
       const signup = signupState(vq, Date.now());
       const collecting = signup === 'open' || signup === 'due';
       const untilLabel = vq?.signupUntil ? whenLabel(vq.signupUntil) : '';
@@ -224,6 +228,16 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
         // The request button is a POST (a link preview must never send money requests). After it, go back to the page.
         const phones = pushPhones(person.tel, person.helpers ?? []);
         if (method === 'POST') {
+          // The amount form of a voluntary contribution. It only works while no valid code exists for that charge.
+          if (new URLSearchParams(event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64').toString('utf8') : event.body ?? '').has('amount')) {
+            const amount = chosenAmount(event.body, event.isBase64Encoded);
+            if (!now || !pending || suggestedFor(now) == null || qrIsValid(now, Date.now())) return redirect(`?who=${encodeURIComponent(who)}`);
+            if (amount == null) return redirect(`?who=${encodeURIComponent(who)}&amount=bad`);
+            const fresh = { ...now, amount, qrImage: null, sentAt: null, qrLock: null };
+            await client.models.Charge.update({ id: now.id, amount, qrImage: null, sentAt: null, sentAmount: null, qrLock: null });
+            await openPersonalQr(client, mineRaw.map((c) => (c.id === now.id ? fresh : asQrCharge(c))), pending.accountId);
+            return redirect(`?who=${encodeURIComponent(who)}`);
+          }
           let notice: PushNotice = 'failed';
           const to = chosenPhone(phones, event.body, event.isBase64Encoded);
           if (now && pending && to) notice = await sendPush(client, now, to, pending.accountId);
@@ -233,13 +247,13 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
         const page = !mineRaw.length
           ? { kind: 'unavailable' as const }
           : pending
-            ? await openPersonalQr(client, mineRaw.map(asQrCharge), pending.accountId)
+            ? await openPersonalQr(client, mineRaw.map(asQrCharge), pending.accountId, suggestedFor)
             : { kind: 'paid' as const };
         const noticeAsked = event.queryStringParameters?.notice;
         const canAsk = page.kind === 'qr' && !!pending && !!(await activeAccount(client, pending.accountId));
         return html(200, personalPayHtml({
           name: person.name, title: row.title, page, pesos,
-          history: mineRaw.filter((c) => c.status === 'PAID').sort((a, b) => (b.paidAt ?? '').localeCompare(a.paidAt ?? '')).slice(0, 12).map((c) => ({ concept: c.concept, month: c.month, amount: c.amount, paidAt: c.paidAt })), style: STYLE, font: FONT, amount: now?.amount ?? mineRaw[0]?.amount, dueOn: now?.dueOn, waiting,
+          history: mineRaw.filter((c) => c.status === 'PAID').sort((a, b) => (b.paidAt ?? '').localeCompare(a.paidAt ?? '')).slice(0, 12).map((c) => ({ concept: c.concept, month: c.month, amount: c.amount, paidAt: c.paidAt })), style: STYLE, font: FONT, amount: now?.amount ?? mineRaw[0]?.amount, dueOn: now?.dueOn, waiting, amountError: event.queryStringParameters?.amount === 'bad',
           push: canAsk && phones.length ? { phone: phoneHint(phones[0]), choices: phones.map((t) => ({ phone: phoneHint(t), own: t === person.tel })), notice: isPushNotice(noticeAsked) ? noticeAsked : undefined } : undefined,
         }));
       }

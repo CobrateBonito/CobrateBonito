@@ -14,6 +14,8 @@ export interface Plan {
   months?: number;
   /** Recurring only: day of the month to pay (1 to 28). With it the project is a group: charges are written by themselves (see group.ts). */
   dueDay?: number;
+  /** Recurring only: voluntary cooperation. `amount` is just a suggestion; each person chooses how much to give. */
+  voluntary?: boolean;
 }
 
 export const MAX_PLANS = 2;
@@ -41,6 +43,7 @@ export function parsePlans(json: string | null | undefined): Plan[] {
           plan.start = /^\d{4}-\d{2}$/.test(String(x.start)) ? String(x.start) : undefined;
           plan.months = Number.isInteger(x.months) && (x.months as number) > 0 ? (x.months as number) : 10;
           if (Number.isInteger(x.dueDay) && (x.dueDay as number) >= 1 && (x.dueDay as number) <= 28) plan.dueDay = x.dueDay;
+          if (x.voluntary === true) plan.voluntary = true;
         }
         return plan;
       })

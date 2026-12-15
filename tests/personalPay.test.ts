@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  currentPeriodCharge, dueLabel, ensurePersonalQr, isOverdue, peyPushBody, chosenPhone, phoneHint, pushPhones, qrSrc, missLimited, personalPayHtml, peyQrBody, qrIsValid, whoVerdict,
+  chosenAmount, currentPeriodCharge, dueLabel, ensurePersonalQr, isOverdue, peyPushBody, chosenPhone, phoneHint, pushPhones, qrSrc, missLimited, personalPayHtml, peyQrBody, qrIsValid, whoVerdict, VOLUNTARY_MAX,
   type PeyQrBody, type QrCharge,
 } from '../src/personalPay.ts';
 import { pesos } from '../src/vaquita.ts';
@@ -232,4 +232,65 @@ test('the paid page lists every payment, not one loose charge', () => {
   assert.match(html, /Mensualidad · diciembre<br><small>Pagado el 13 de diciembre/);
   assert.match(html, /Total<\/dt><dd>\$170/);
   assert.doesNotMatch(html, /Tu aportación/);
+});
+
+// --- Voluntary cooperation: the person chooses the amount before a code exists ---
+
+const suggestion = (c: QrCharge) => (c.concept.startsWith('Mensualidad') ? 130 : null);
+
+test('a voluntary charge asks for the amount first and does not ask Pey', async () => {
+  const box = memory(charge({ concept: 'Mensualidad de marzo', amount: 130 }));
+  const page = await ensurePersonalQr({
+    charges: [box.row], now: NOW, nonce: 'n', numRef: '1', bankAccountId: 'pey-acc', accountActive: true,
+    getCharge: async () => box.row, compareAndLock: async () => 'ok', saveQr: async () => {}, clearLock: async () => {},
+    voluntary: suggestion, pey: async (b) => { box.calls.push(b); return { id: 'x', qrImage: 'y' }; },
+  });
+  assert.deepEqual(page, { kind: 'amount', suggested: 130 });
+  assert.equal(box.calls.length, 0);
+});
+
+test('a voluntary charge with a valid code shows that code, and a fixed charge never asks the amount', async () => {
+  const sentAt = new Date(NOW - 1000).toISOString();
+  const withCode = charge({ concept: 'Mensualidad de marzo', amount: 75, sentAt, qrImage: 'data:image/png;base64,Q' });
+  const common = { now: NOW, nonce: 'n', numRef: '1', bankAccountId: 'pey-acc', accountActive: true, getCharge: async () => withCode, compareAndLock: async () => 'ok' as const, saveQr: async () => {}, clearLock: async () => {}, voluntary: suggestion, pey: async () => ({ id: 'x', qrImage: 'y' }) };
+  const shown = await ensurePersonalQr({ ...common, charges: [withCode] });
+  assert.deepEqual(shown, { kind: 'qr', amount: 75, image: 'data:image/png;base64,Q' });
+  const fixed = memory(charge({ concept: 'Inscripción', amount: 40 }));
+  const page = await ensurePersonalQr({ ...common, charges: [fixed.row], getCharge: async () => fixed.row, pey: async (b) => { fixed.calls.push(b); return { id: 'x', qrImage: 'y' }; } });
+  assert.equal(page.kind, 'qr');
+  assert.equal(fixed.calls.length, 1);
+});
+
+test('the amount typed is read as pesos and cents, and anything else is refused', () => {
+  assert.equal(chosenAmount('amount=75'), 75);
+  assert.equal(chosenAmount('amount=%2475.50'), 75.5);
+  assert.equal(chosenAmount('amount=1%2C250'), 1250);
+  assert.equal(chosenAmount('amount=12.345'), 12.35);
+  assert.equal(chosenAmount(btoa('amount=40'), true), 40);
+  for (const bad of ['amount=', 'amount=0', 'amount=-5', 'amount=abc', 'amount=0.5', `amount=${VOLUNTARY_MAX + 1}`, 'n=1']) {
+    assert.equal(chosenAmount(bad), null, bad);
+  }
+});
+
+test('the amount form suggests, accepts any amount, and never shows a code or an account', () => {
+  const html = personalPayHtml({ name: 'Ana López', title: 'Danza', style: '', font: '', pesos, page: { kind: 'amount', suggested: 130 }, amount: 130 });
+  assert.match(html, /name="amount"/);
+  assert.match(html, /value="130"/);
+  assert.match(html, /cooperación voluntaria/);
+  assert.match(html, /\$130/);
+  assert.doesNotMatch(html, /<img/);
+  assert.doesNotMatch(html, /Tu aportación<\/p><p class="eq"/);
+  assert.doesNotMatch(html, /role="alert"/);
+  const wrong = personalPayHtml({ name: 'Ana', title: 'Danza', style: '', font: '', pesos, page: { kind: 'amount', suggested: 130 }, amountError: true });
+  assert.match(wrong, /role="alert"/);
+});
+
+test('a voluntary code that expired unpaid asks for the amount again, so they can pay another day', async () => {
+  const old = charge({ concept: 'Mensualidad de marzo', amount: 75, sentAt: new Date(NOW - 3 * 24 * 60 * 60 * 1000).toISOString(), qrImage: 'data:image/png;base64,OLD' });
+  const page = await ensurePersonalQr({
+    charges: [old], now: NOW, nonce: 'n', numRef: '1', bankAccountId: 'pey-acc', accountActive: true,
+    getCharge: async () => old, compareAndLock: async () => 'ok', saveQr: async () => {}, clearLock: async () => {},
+    voluntary: suggestion, pey: async () => ({ id: 'x', qrImage: 'y' }),
+  });
+  assert.deepEqual(page, { kind: 'amount', suggested: 130 });
 });

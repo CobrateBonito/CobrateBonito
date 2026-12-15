@@ -1,7 +1,7 @@
 // A friend pays from their own link. The decision of when to ask Pey for a CoDi QR
 // lives here so tests can run it with a fake Pey and never touch the network.
 
-import { monthName } from './model.ts';
+import { monthName, parseAmount } from './model.ts';
 import { characterSvg } from './characters.ts';
 
 export const QR_TTL_MS = 24 * 60 * 60 * 1000;
@@ -131,12 +131,28 @@ export function chosenPhone(phones: string[], body: string | undefined, base64 =
   return phones[Number(new URLSearchParams(text).get('n') ?? 0)] ?? phones[0];
 }
 
+/** Voluntary cooperation: the least and the most one person can give in a single payment. */
+export const VOLUNTARY_MIN = 1;
+export const VOLUNTARY_MAX = 10_000;
+
+/** The amount typed in the voluntary form, in whole cents, or null when it is not a usable amount. */
+export function chosenAmount(body: string | undefined, base64 = false): number | null {
+  const text = base64 ? atob(body ?? '') : body ?? '';
+  const raw = new URLSearchParams(text).get('amount');
+  if (raw == null) return null;
+  const n = parseAmount(raw);
+  const cents = Math.round(n * 100) / 100;
+  return Number.isFinite(cents) && cents >= VOLUNTARY_MIN && cents <= VOLUNTARY_MAX ? cents : null;
+}
+
 export type PushNotice = 'sent' | 'limited' | 'failed';
 export const isPushNotice = (v: unknown): v is PushNotice => v === 'sent' || v === 'limited' || v === 'failed';
 
 export type PayPage =
   | { kind: 'paid' }
   | { kind: 'qr'; amount: number; image: string }
+  /** Voluntary cooperation: the person has to say how much before a code can be made. */
+  | { kind: 'amount'; suggested: number }
   | { kind: 'busy' }
   | { kind: 'unavailable' };
 
@@ -151,6 +167,8 @@ export async function ensurePersonalQr(opts: {
   compareAndLock: (id: string, token: string, now: number) => Promise<'ok' | 'lost'>;
   saveQr: (id: string, patch: { qrImage: string; transactionId: string; sentAt: string; sentAmount: number; qrLock: null }) => Promise<void>;
   clearLock: (id: string) => Promise<void>;
+  /** The suggested amount when this charge is a voluntary contribution (the person chooses the amount), else null. */
+  voluntary?: (charge: QrCharge) => number | null;
   pey: (body: PeyQrBody) => Promise<{ id?: string; qrImage?: string | null }>;
 }): Promise<PayPage> {
   const allPaid = opts.charges.length > 0 && opts.charges.every((c) => c.status === 'PAID');
@@ -161,6 +179,8 @@ export async function ensurePersonalQr(opts: {
   if (qrIsValid(current, opts.now)) return { kind: 'qr', amount: current.amount, image: current.qrImage! };
 
   if (!opts.accountActive || !opts.bankAccountId) return { kind: 'unavailable' };
+  const suggested = opts.voluntary?.(current) ?? null;
+  if (suggested != null) return { kind: 'amount', suggested };
   const token = lockToken(opts.now, opts.nonce);
   if (lockFresh(current.qrLock, opts.now) && current.qrLock !== token) return { kind: 'busy' };
 
@@ -245,12 +265,14 @@ export function personalPayHtml(opts: {
   now?: number;
   /** An open signup that has not closed yet: the person is on the list but owes nothing until it does. */
   waiting?: { untilLabel: string; closed: boolean; total?: number; each?: number };
+  /** The amount typed for a voluntary contribution was not usable. */
+  amountError?: boolean;
 }): string {
   const page = opts.page;
   const first = opts.name.trim().split(/\s+/)[0] ?? '';
   const history = opts.history ?? [];
   // Once paid, one loose amount would say less than the list below (and could be any of their charges).
-  const amount = page.kind === 'qr' ? page.amount : page.kind === 'paid' && history.length ? undefined : opts.amount;
+  const amount = page.kind === 'qr' ? page.amount : (page.kind === 'paid' && history.length) || page.kind === 'amount' ? undefined : opts.amount;
   const paidOn = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', timeZone: 'America/Mexico_City' }) : '');
   const proof = history.length
     ? '<section class="card"><h2>Lo que ya pagaste</h2><dl class="facts">' +
@@ -313,6 +335,14 @@ export function personalPayHtml(opts: {
         '<p>Abre la app de tu banco, elige <strong>CoDi</strong> y escanea el código. Revisa el monto antes de confirmar.</p>' +
         '<p class="soft">Esta página no muestra ninguna cuenta bancaria. El código dura 24 horas.</p></section>' +
         (opts.push ? SAME_PHONE_WITH_REQUEST : SAME_PHONE);
+    } else if (page.kind === 'amount') {
+      body +=
+        '<section class="card" id="pagar"><h2>¿Cuánto quieres aportar?</h2>' +
+        `<p>Este grupo es de cooperación voluntaria. Lo sugerido son <strong>${esc(opts.pesos(page.suggested))}</strong>, pero pones la cantidad que tú quieras.</p>` +
+        (opts.amountError ? `<p class="warn" role="alert">Escribe una cantidad entre ${esc(opts.pesos(VOLUNTARY_MIN))} y ${esc(opts.pesos(VOLUNTARY_MAX))}.</p>` : '') +
+        `<form method="post"><p><label for="amount">Tu aportación (pesos)</label><input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required value="${esc(String(page.suggested))}"></p>` +
+        '<p><button class="cta" type="submit">CONTINUAR</button></p></form>' +
+        '<p class="soft">Después te mostramos cómo pagar esa cantidad.</p></section>';
     } else if (page.kind === 'busy') {
       body += '<p class="warn">Se está preparando tu código. Vuelve a abrir el enlace en un momento.</p>';
     } else {

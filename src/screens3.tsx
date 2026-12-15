@@ -241,12 +241,12 @@ ${link}`), '_blank', 'noopener')} />
   );
 }
 
-type Slot = { kind: 'ONCE' | 'MONTHLY'; concept: string; amount: string; accountId: string; start: string; months: string; id?: string; dueDay?: number };
+type Slot = { kind: 'ONCE' | 'MONTHLY'; concept: string; amount: string; accountId: string; start: string; months: string; id?: string; dueDay?: number; voluntary?: boolean };
 
 const emptySlot = (): Slot => ({ kind: 'ONCE', concept: '', amount: '', accountId: '', start: cycleStart(new Date()), months: '' });
 
 function toSlot(p: Plan): Slot {
-  return { kind: p.kind, concept: p.concept, amount: String(p.amount), accountId: p.accountId, start: p.start ?? cycleStart(new Date()), months: String(p.months ?? 10), id: p.id, dueDay: p.dueDay };
+  return { kind: p.kind, concept: p.concept, amount: String(p.amount), accountId: p.accountId, start: p.start ?? cycleStart(new Date()), months: String(p.months ?? 10), id: p.id, dueDay: p.dueDay, voluntary: p.voluntary };
 }
 
 export function PlacesSettings({ project, accounts, busy, formError, onSaveProject }: StageProps) {
@@ -279,10 +279,10 @@ export function PlacesSettings({ project, accounts, busy, formError, onSaveProje
       if (!s.accountId) { setError(`Elige la cuenta del cobro ${i + 1}.`); return; }
       const months = Number(s.months.replace(/\D/g, '') || '10');
       if (s.kind === 'MONTHLY' && !(months >= 1 && months <= 24)) { setError(`En el cobro ${i + 1}, los meses van de 1 a 24.`); return; }
-      const concept = s.concept.trim() || (s.kind === 'ONCE' ? 'Inscripción' : 'Mensualidad');
+      const concept = s.concept.trim() || (s.kind === 'ONCE' ? 'Inscripción' : s.voluntary ? 'Aportación' : 'Mensualidad');
       plans.push(s.kind === 'ONCE'
         ? { id: s.id ?? `p${i + 1}`, kind: 'ONCE', concept, amount, accountId: s.accountId }
-        : { id: s.id ?? `p${i + 1}`, kind: 'MONTHLY', concept, amount, accountId: s.accountId, start: s.start, months, dueDay: s.dueDay });
+        : { id: s.id ?? `p${i + 1}`, kind: 'MONTHLY', concept, amount, accountId: s.accountId, start: s.start, months, dueDay: s.dueDay, ...(s.voluntary ? { voluntary: true } : {}) });
     }
     if (new Set(plans.map((p) => p.concept.toLowerCase())).size < plans.length) { setError('Cada cobro necesita un nombre distinto.'); return; }
     setError('');
@@ -308,7 +308,7 @@ export function PlacesSettings({ project, accounts, busy, formError, onSaveProje
           <fieldset key={i} className="stack plan">
             <legend className="who-line">Cobro {i + 1}</legend>
             {i === 0 ? <p className="hint">Es el cobro inicial: cuando lo paguen, el lugar queda confirmado.</p> : null}
-            <Field label="¿Cómo se llama?"><input value={s.concept} onChange={(e) => set(i, { concept: e.target.value })} autoComplete="off" placeholder={s.kind === 'ONCE' ? 'Ej. Inscripción' : 'Ej. Mensualidad'} /></Field>
+            <Field label="¿Cómo se llama?"><input value={s.concept} onChange={(e) => set(i, { concept: e.target.value })} autoComplete="off" placeholder={s.kind === 'ONCE' ? 'Ej. Inscripción' : s.voluntary ? 'Ej. Aportación' : 'Ej. Mensualidad'} /></Field>
             <Field label="¿Cuánto es? (pesos)"><input value={s.amount} onChange={(e) => set(i, { amount: e.target.value })} inputMode="decimal" placeholder={s.kind === 'ONCE' ? 'Ej. 40' : 'Ej. 130'} /></Field>
             <p className="who-line">¿Cuándo se cobra?</p>
             <label className="check"><input type="radio" name={`kind${i}`} checked={s.kind === 'ONCE'} onChange={() => set(i, { kind: 'ONCE' })} /><span>Una sola vez</span></label>
@@ -321,6 +321,9 @@ export function PlacesSettings({ project, accounts, busy, formError, onSaveProje
                     {startOptions.map((m) => <option key={m} value={m}>{monthName(m)} {m.slice(0, 4)}</option>)}
                   </select>
                 </Field>
+                {s.dueDay ? (
+                  <label className="check"><input type="checkbox" checked={!!s.voluntary} onChange={(e) => set(i, { voluntary: e.target.checked })} /><span>Cooperación voluntaria: el monto es solo una sugerencia</span></label>
+                ) : null}
                 <p className="hint">Termina en {monthName(cycleEnd({ id: 'x', kind: 'MONTHLY', concept: '', amount: 1, accountId: '', start: s.start, months: Number(s.months.replace(/\D/g, '')) || 10 })).toLowerCase()} {cycleEnd({ id: 'x', kind: 'MONTHLY', concept: '', amount: 1, accountId: '', start: s.start, months: Number(s.months.replace(/\D/g, '')) || 10 }).slice(0, 4)}.</p>
               </div>
             ) : null}

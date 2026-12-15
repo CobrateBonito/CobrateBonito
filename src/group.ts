@@ -1,6 +1,7 @@
 // A group with a monthly fee (a workshop): it runs from a first to a last month, people join at any time and
 // their charges are written by themselves, month after month. The same function is used by the public signup,
 // by the scheduled job and by the app, so the three agree on who owes what.
+import { monthName } from './model.ts';
 import { cycleEnd, type Plan } from './plans.ts';
 
 /** The monthly plan that makes a project a group: the only kind with a day of the month to pay. */
@@ -102,6 +103,39 @@ export function missingCharges(
   return out;
 }
 
+/** The voluntary-cooperation plan this charge belongs to, if any: there the monthly fee is only a suggestion. */
+export const voluntaryPlan = (plans: Plan[], concept: string): Plan | null =>
+  plans.find((p) => p.kind === 'MONTHLY' && p.voluntary === true && p.concept === concept) ?? null;
+
+/**
+ * Someone who owes nothing yet (no enrolment, and their first month is still ahead) can pay that first month now
+ * to secure their place. This is the charge to write for them: the same id the scheduled job will use later, so
+ * nothing is charged twice. Null when something is already written for today.
+ */
+export function advanceCharge(plans: Plan[], person: GroupPerson, today: string): GroupCharge | null {
+  const monthly = groupPlan(plans);
+  if (!monthly || person.self || (person.status && person.status !== 'ENROLLED') || plans.some((p) => p.kind === 'ONCE')) return null;
+  const from = startOf(monthly, person, today);
+  if (!from || from <= today.slice(0, 7)) return null;
+  return {
+    id: `g-${person.id}-${monthly.id}-${from}`, personId: person.id, personName: person.name, tel: person.tel,
+    accountId: monthly.accountId, concept: monthly.concept, amount: monthly.amount, month: from,
+    dueOn: `${from}-${String(monthly.dueDay).padStart(2, '0')}`, confirmsPlace: true,
+  };
+}
+
+/** What a person can pay right after joining: the earliest charge written for them, named for the signup page. */
+export function firstPayment(plans: Plan[], charges: { concept: string; amount: number; month?: string | null; dueOn?: string | null }[]): { what: string; amount: number; voluntary: boolean } | null {
+  const first = [...charges].sort((a, b) => (a.dueOn ?? a.month ?? '').localeCompare(b.dueOn ?? b.month ?? ''))[0];
+  if (!first) return null;
+  const monthly = plans.some((p) => p.kind === 'MONTHLY' && p.concept === first.concept);
+  return {
+    what: monthly && first.month ? `${first.concept} de ${monthName(first.month).toLowerCase()}` : first.concept,
+    amount: first.amount,
+    voluntary: !!voluntaryPlan(plans, first.concept),
+  };
+}
+
 /** Dada de baja from a group while still owing: the WhatsApp stays, to remind them of the debt. */
 export const keepsPhone = (plans: Plan[], charges: { personId: string; status?: string | null }[], personId: string): boolean =>
   !!groupPlan(plans) && charges.some((c) => c.personId === personId && c.status !== 'PAID');
@@ -124,7 +158,8 @@ export function owing<P extends { id: string; name: string; self?: boolean | nul
 }
 
 /** The reminder for one person. `what` names each unpaid charge; the link may be empty. */
-export function groupReminder(name: string, group: string, amount: string, what: string[], link: string): string {
+export function groupReminder(name: string, group: string, amount: string, what: string[], link: string, voluntary = false): string {
+  if (voluntary) return `Hola, ${name.trim().split(/\s+/)[0]}. Aún no registramos tu aportación de ${group}: ${what.join(', ')}. Lo sugerido es ${amount}, pero aportas lo que quieras. ${link}`.trim();
   return `Hola, ${name.trim().split(/\s+/)[0]}. Te falta pagar ${amount} de ${group}: ${what.join(', ')}. ${link}`.trim();
 }
 
