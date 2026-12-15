@@ -309,6 +309,22 @@
       .bloque h2 { font-size: clamp(1.7rem, 4vw, 2.4rem); font-weight: 1000; margin: 0 0 8px; line-height: 1.15; }
       .bloque .intro { color: var(--muted); font-weight: 700; max-width: 62ch; margin: 0 0 28px; font-size: 1.02rem; }
 
+      /* Usuarios esperando */
+      .usuarios { display: grid; grid-template-columns: 1fr minmax(0, 420px); gap: 40px; align-items: center; }
+      @media (max-width: 820px) { .usuarios { grid-template-columns: 1fr; gap: 0; } }
+      .usuarios figure { margin: 0; }
+      .usuarios img { display: block; width: 100%; height: auto; border: 2.5px solid var(--ink); border-radius: var(--radius); box-shadow: 6px 6px 0 var(--ink); }
+      .usuarios figcaption { margin-top: 14px; font-size: .85rem; font-weight: 700; color: var(--muted); text-align: center; }
+      .hero-datos a { color: inherit; }
+
+      /* Video demo */
+      .video-caja { text-align: center; }
+      .video-caja .intro { margin-left: auto; margin-right: auto; }
+      .video-marco { max-width: 860px; margin: 0 auto; aspect-ratio: 16 / 9; background: #101014; border: 2.5px solid var(--ink); border-radius: var(--radius); box-shadow: 6px 6px 0 var(--ink); overflow: hidden; }
+      .video-marco iframe { display: block; width: 100%; height: 100%; border: 0; }
+      .video-enlace { margin: 18px 0 0; font-weight: 800; }
+      .video-enlace a { color: var(--lima-deep); }
+
       .como { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
       @media (max-width: 820px) { .como { grid-template-columns: 1fr; } }
       .como .tarjeta { background: var(--card); border: 2.5px solid var(--ink); border-radius: var(--radius); padding: 22px; box-shadow: 6px 6px 0 var(--ink); }
@@ -454,6 +470,7 @@
           <span>En el plan: recordatorios <b>amables</b>, sin perseguir a nadie</span>
           <span><b>Comprobante</b> para compartir al final</span>
           <span><b>Vista guiada</b> con letra grande y voz</span>
+          <span><a href="#usuarios">Ya hay usuarios <b>esperando</b> la validación de Banxico</a></span>
         </div>
       </div>
     </header>
@@ -579,6 +596,18 @@
       </div>
     </section>
 
+    <!-- ================= VIDEO ================= -->
+    <section class="bloque" id="video">
+      <div class="wrap video-caja">
+        <h2>Hasta mi abuelita cobra con CoDi</h2>
+        <p class="intro">Míralo en acción antes de seguir leyendo.</p>
+        <div class="video-marco">
+          <iframe src="https://www.youtube-nocookie.com/embed/NEQnyMsrTsQ?rel=0" title="Video demo: Hasta mi abuelita cobra con CoDi, Cóbrate bonito" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        </div>
+        <p class="video-enlace"><a href="https://youtu.be/NEQnyMsrTsQ" target="_blank" rel="noopener noreferrer">Verlo en YouTube</a></p>
+      </div>
+    </section>
+
     <!-- ================= CÓMO FUNCIONA ================= -->
     <section class="bloque" id="como-funciona">
       <div class="wrap">
@@ -672,6 +701,20 @@
             <p>Cuando la última persona paga, la vaquita se celebra. Cerrar una cuenta entre amigos debería sentirse como lo que es: un plan que salió bien.</p>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ================= USUARIOS ================= -->
+    <section class="bloque" id="usuarios">
+      <div class="wrap usuarios">
+        <div>
+          <h2>Ya hay usuarios esperando para cobrar</h2>
+          <p class="intro">Personas reales ya se registraron en la app y esperan la validación de Banxico para empezar a usarla. Mientras tanto pueden crear sus proyectos y agregar personas; podrán cobrar en cuanto su cuenta se active.</p>
+        </div>
+        <figure>
+          <img src="/demo/pantallas/usuario-esperando.webp" width="780" height="749" loading="lazy" alt="La app de una persona usuaria real: aviso «Tu cuenta aún no está lista» y estado de la cuenta «En registro con Banxico», al crear una vaquita nueva" />
+          <figcaption>Captura de una persona usuaria real, con su cuenta en registro con Banxico.</figcaption>
+        </figure>
       </div>
     </section>
 
