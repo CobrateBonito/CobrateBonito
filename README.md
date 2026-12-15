@@ -18,6 +18,14 @@ Capturas de la demostración (datos inventados, ancho de celular).
 | **Inscripción por QR** | **Agregar personas** | |
 | ![Código para apuntarse](docs/capturas/07-inscripcion.png) | ![Agregar una persona](docs/capturas/08-agregar-persona.png) | |
 
+### Vista guiada
+
+La misma app con letra grande, voz y un paso a la vez ([detalle](docs/VISTA-GUIADA.md)).
+
+| Inicio | ¿A quién le cobras? | Quién falta |
+| :---: | :---: | :---: |
+| ![Inicio en vista guiada](docs/capturas/09-guiada-inicio.png) | ![Elegir a quién cobrar en vista guiada](docs/capturas/10-guiada-cobrar.png) | ![Reporte del mes en vista guiada](docs/capturas/11-guiada-quien-falta.png) |
+
 ## Qué hace hoy
 
 | Parte | Estado |
