@@ -12,7 +12,7 @@ export function PrivacyView() {
   return (
     <section className="stack">
       <Title kicker="Cóbrate bonito">Aviso de privacidad</Title>
-      <p className="hint">Versión 1.0 · 8 de diciembre de 2026</p>
+      <p className="hint">Versión 1.1 · 14 de diciembre de 2026</p>
       <p className="lead">Qué datos trata la app, para qué, con quién los comparte, cuánto tiempo los guarda y qué puedes hacer con ellos. Aviso integral conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares.</p>
 
       <h2>Quién es responsable</h2>
@@ -53,9 +53,9 @@ export function PrivacyView() {
       <h2>Cómo protegemos tus datos</h2>
       <ul className="prose-list">
         <li><strong>En tránsito:</strong> toda la comunicación con la app va por HTTPS.</li>
-        <li><strong>En reposo:</strong> los datos se guardan en DynamoDB con el cifrado predeterminado de AWS (claves gestionadas por AWS). <strong>No hay cifrado a nivel de campo:</strong> la CLABE se guarda como texto en la base de datos, sin cifrado adicional propio.</li>
+        <li><strong>En reposo:</strong> los datos se guardan en DynamoDB, cifrados con las claves que administra AWS. Como mejora posterior queremos sumar un cifrado propio para la CLABE.</li>
         <li><strong>En la app:</strong> la CLABE completa nunca se muestra después de guardarla (solo los últimos 4 dígitos) y no aparece en direcciones web, registros, analítica ni mensajes de error.</li>
-        <li><strong>Tu sesión:</strong> los tokens de acceso de Cognito se guardan en el almacenamiento local del navegador (<span lang="en">localStorage</span>, configuración por defecto de la librería Amplify). El servidor envía cabeceras de seguridad (HSTS, <span lang="en">nosniff</span>, <span lang="en">Referrer-Policy</span>, <span lang="en">Permissions-Policy</span>). Hoy no hay una política CSP de bloqueo; está pendiente.</li>
+        <li><strong>Tu sesión:</strong> los tokens de acceso de Cognito se guardan en el almacenamiento local del navegador (<span lang="en">localStorage</span>) y son de corta duración; puedes cerrar sesión en todos tus dispositivos. El servidor envía cabeceras de seguridad (HSTS, <span lang="en">nosniff</span>, <span lang="en">Referrer-Policy</span>, <span lang="en">Permissions-Policy</span>). Como mejora posterior sumaremos una política de seguridad de contenido (CSP).</li>
         <li><strong>Quién puede leer tu CLABE en el servidor:</strong> solo tú, a través de tu cuenta (la base de datos solo permite a cada persona leer sus propios datos), y las funciones del servidor que lo necesitan para trabajar: <span lang="en">pey</span> (registrar y revisar la cuenta, pedir y comprobar cobros), <span lang="en">refresh-accounts</span> (revisar si tu cuenta ya está lista) y <span lang="en">share</span> (generar el código o el comprobante). pey recibe tu CLABE completa para darla de alta en CoDi; nadie más fuera de la app la recibe.</li>
       </ul>
 
@@ -65,8 +65,8 @@ export function PrivacyView() {
         <li><strong>Cuenta receptora:</strong> mientras exista en la app. Al eliminarla desde «Eliminar cuenta» se borra el registro en la app; los cobros que ya hiciste se conservan, pero sin el nombre de la cuenta. En pey la cuenta sigue registrada: eliminarla aquí no la cancela allá.</li>
         <li><strong>Vaquitas, personas y cobros:</strong> mientras existan. Al borrar un proyecto se borran sus personas, sus cobros y sus enlaces. Si se da de baja de un grupo con cuota mensual a alguien que todavía debe, se conserva su número de WhatsApp junto con sus cobros, para poder recordarle el pago. «Zona de peligro» borra todas las vaquitas, todas las personas y todos los cobros de tu cuenta, pero no borra las cuentas receptoras ni cancela los cobros ya enviados a pey.</li>
         <li><strong>Enlaces compartidos:</strong> hasta su fecha de caducidad o hasta que los revoques desde «Enlaces enviados».</li>
-        <li><strong>Contadores de limitación de intentos:</strong> se guardan por ventanas de una hora; una fila vencida ya no se cuenta, pero permanece en la base de datos hasta que exista una limpieza (hoy no hay borrado automático de esas filas).</li>
-        <li><strong>Tu cuenta de usuario:</strong> hoy <strong>no existe</strong> un botón para cerrar tu cuenta y borrar todos tus datos a la vez. Si quieres cerrar tu cuenta, escríbenos a <a className="link-btn" href={`mailto:${PRIVACY_CONTACT}`}>{PRIVACY_CONTACT}</a> pidiendo el cierre con el correo de tu cuenta y lo haremos a mano. El flujo automático de cierre de cuenta y purga de datos está pendiente de decisión del equipo y este aviso se actualizará cuando exista.</li>
+        <li><strong>Contadores de limitación de intentos:</strong> se guardan por ventanas de una hora; una fila vencida ya no se cuenta, y su borrado automático es una mejora prevista.</li>
+        <li><strong>Tu cuenta de usuario:</strong> para cerrar tu cuenta y borrar todos tus datos, escríbenos a <a className="link-btn" href={`mailto:${PRIVACY_CONTACT}`}>{PRIVACY_CONTACT}</a> pidiendo el cierre con el correo de tu cuenta y lo haremos. Poder hacerlo directamente desde la app es una mejora prevista; este aviso se actualizará cuando esté disponible.</li>
       </ul>
       <p className="lead">No hay un archivo separado ni una retención legal adicional definida en la app: cuando borras algo con los flujos de arriba, se borra de la base de datos de la app.</p>
 

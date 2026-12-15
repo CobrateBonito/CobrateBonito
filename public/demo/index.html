@@ -484,7 +484,7 @@
             <span class="n">4</span>
             <span><b>Sigue los pagos sin perseguir</b><span>Al cerrar, el total se reparte y cada persona aparece con su estado y su «Recordar por WhatsApp»: el recordatorio sale con un toque, en tono amable, sin que tengas que cobrarle a nadie en persona.</span></span>
           </button>
-          <p class="demo-aviso">Antes de cobrar, la app valida tu cuenta receptora: guardas tu CLABE, se envía a revisión y solo cuando está lista puedes crear vaquitas. En la app siempre verás en qué estado está tu cuenta, sin adivinar.</p>
+          <p class="demo-aviso">Antes de cobrar, la app valida tu cuenta receptora: guardas tu CLABE, se envía a revisión y solo cuando está lista puedes cobrar. En la app siempre verás en qué estado está tu cuenta, sin adivinar.</p>
         </div>
         </div>
       </div>
@@ -649,7 +649,7 @@
           <span class="version">Versión preliminar · 7 de diciembre de 2026</span>
 
           <h3>Quién es responsable</h3>
-          <p>El equipo <strong>Las Ada Lovelace</strong>, creador de Cóbrate bonito (proyecto del Hackatón México 2026), es responsable del tratamiento de tus datos personales en la app. El canal de contacto para temas de privacidad se publicará en esta misma sección en cuanto el proyecto tenga su canal oficial; mientras tanto, cualquier solicitud puede hacerse a través de los canales públicos del equipo.</p>
+          <p>El equipo <strong>Las Ada Lovelace</strong>, creador de Cóbrate bonito (proyecto del Hackatón México 2026), es responsable del tratamiento de tus datos personales en la app. El contacto para temas de privacidad es <a href="mailto:maripily.pc@comunidad.unam.mx">maripily.pc@comunidad.unam.mx</a>.</p>
           <p>Esta página de presentación no recaba datos personales: solo muestra pantallas reales de la app. Este aviso aplica al uso de la app Cóbrate bonito.</p>
 
           <h3>Qué datos tratamos</h3>
@@ -685,12 +685,72 @@
           <p>Mientras tu cuenta y tus vaquitas existan. Si cierras tu cuenta, tus datos se eliminan, salvo los registros de operaciones que una obligación legal exija conservar.</p>
 
           <h3>Tus derechos (ARCO) y cómo ejercerlos</h3>
-          <p>Puedes <strong>acceder</strong> a tus datos, <strong>rectificarlos</strong>, <strong>cancelarlos</strong> u <strong>oponerte</strong> a su uso, así como revocar tu consentimiento o limitar su uso y divulgación. Para ejercerlos, escribe al canal de contacto publicado en esta sección indicando tu nombre, el derecho que quieres ejercer y los datos de que se trata. Te responderemos en un máximo de 20 días hábiles y, si procede, lo haremos efectivo en los 15 días hábiles siguientes.</p>
+          <p>Puedes <strong>acceder</strong> a tus datos, <strong>rectificarlos</strong>, <strong>cancelarlos</strong> u <strong>oponerte</strong> a su uso, así como revocar tu consentimiento o limitar su uso y divulgación. Para ejercerlos, escribe al correo de contacto de este aviso indicando tu nombre, el derecho que quieres ejercer y los datos de que se trata. Te responderemos en un máximo de 20 días hábiles y, si procede, lo haremos efectivo en los 15 días hábiles siguientes.</p>
           <p>Si consideras que tu derecho a la protección de datos fue vulnerado, puedes acudir a la autoridad competente en materia de protección de datos personales.</p>
 
           <h3>Cambios a este aviso</h3>
           <p>Si este aviso cambia, publicaremos la nueva versión en esta misma página, con su fecha. Si el cambio es importante, te lo avisaremos en la app.</p>
           <div class="legal-close-row"><button type="button" class="legal-close" data-close-legal="privacidad">Ocultar aviso de privacidad</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SEGURIDAD ================= -->
+    <section class="bloque legal-section" id="seguridad" hidden aria-label="Seguridad">
+      <div class="wrap">
+        <h2>Seguridad</h2>
+        <p class="intro">Cobrar entre personas conocidas también pide cuidado. Estas son las protecciones con las que construimos Cóbrate bonito.</p>
+        <div class="legal-doc">
+          <span class="version">14 de diciembre de 2026</span>
+
+          <h3>El dinero no pasa por la app</h3>
+          <p>Cada pago lo aprueba quien paga, dentro de la app de su propio banco, y viaja por CoDi de su cuenta a la cuenta receptora. Cóbrate bonito no recibe ni custodia fondos.</p>
+
+          <h3>Tu cuenta</h3>
+          <ul>
+            <li>El acceso lo gestiona <strong>Amazon Cognito</strong>: la app no ve ni guarda tu contraseña.</li>
+            <li>Contraseñas de al menos 8 caracteres, con mayúsculas, minúsculas, números y símbolos.</li>
+            <li><strong>Verificación en dos pasos</strong> opcional, con app de autenticación.</li>
+            <li>La recuperación de contraseña está configurada para no revelar si un correo tiene cuenta.</li>
+            <li>Sesiones de corta duración, y un botón para cerrarlas en todos tus dispositivos.</li>
+            <li>Antes de guardar, cambiar o eliminar la cuenta que recibe el dinero, la app pide un código enviado a tu correo.</li>
+          </ul>
+
+          <h3>Tus cobros</h3>
+          <ul>
+            <li>Cada persona usuaria solo puede leer y modificar sus propios datos.</li>
+            <li>La CLABE se revisa con su dígito verificador, y cuando cobras desde la app se comprueba que coincida con la registrada en pey.</li>
+            <li>Los avisos de pago solo se aceptan si traen una <strong>firma digital válida</strong>.</li>
+            <li>La solicitud de pago solo puede enviarse a un número registrado para esa persona.</li>
+            <li>La cuenta a la que llega el dinero de un proyecto nunca se cambia sola.</li>
+          </ul>
+
+          <h3>Los enlaces que compartes</h3>
+          <ul>
+            <li>Llevan un código aleatorio, caducan y puedes anularlos cuando quieras.</li>
+            <li>Las páginas y acciones tienen <strong>límites de uso por hora</strong> para frenar abusos.</li>
+            <li>Para contar esos límites no guardamos direcciones IP en claro, solo una huella resumida.</li>
+          </ul>
+
+          <h3>Privacidad desde el diseño</h3>
+          <ul>
+            <li>La CLABE y el WhatsApp se muestran enmascarados.</li>
+            <li>En la página pública para apuntarse, los nombres están ocultos hasta que quien organiza decide mostrarlos.</li>
+            <li>No usamos los datos para publicidad ni los vendemos.</li>
+          </ul>
+
+          <h3>Cuidados técnicos</h3>
+          <ul>
+            <li>Toda la comunicación va por <strong>HTTPS</strong>, con cabeceras de seguridad (HSTS, <span lang="en">nosniff</span>, <span lang="en">Referrer-Policy</span> y <span lang="en">Permissions-Policy</span>).</li>
+            <li>La llave del proveedor de pagos se guarda como secreto en el servidor: no está en el código ni en los registros.</li>
+            <li>El texto que escriben las personas se trata como texto, tanto en las páginas como en los reportes descargables.</li>
+            <li>Cada cambio al código pasa por una revisión automática con pruebas antes de publicarse.</li>
+            <li>Revisamos las dependencias: al 14 de diciembre de 2026, las que forman la app publicada no tenían vulnerabilidades conocidas.</li>
+          </ul>
+
+          <h3>Seguimos mejorando</h3>
+          <p>La seguridad no se termina: tenemos identificadas áreas de oportunidad para reforzar estas capas en las siguientes versiones. Si encuentras algo que podamos mejorar, escríbenos a <a href="mailto:maripily.pc@comunidad.unam.mx">maripily.pc@comunidad.unam.mx</a>.</p>
+          <div class="legal-close-row"><button type="button" class="legal-close" data-close-legal="seguridad">Ocultar seguridad</button></div>
         </div>
       </div>
     </section>
@@ -702,6 +762,7 @@
         <nav class="legal-links" aria-label="Documentos legales">
           <button type="button" data-toggle-legal="terminos" aria-expanded="false" aria-controls="terminos">Términos y condiciones <span class="chev" aria-hidden="true">▾</span></button>
           <button type="button" data-toggle-legal="privacidad" aria-expanded="false" aria-controls="privacidad">Aviso de privacidad <span class="chev" aria-hidden="true">▾</span></button>
+          <button type="button" data-toggle-legal="seguridad" aria-expanded="false" aria-controls="seguridad">Seguridad <span class="chev" aria-hidden="true">▾</span></button>
         </nav>
         <p style="font-size:.85rem;">Toca un botón para ver el documento; tócalo de nuevo para ocultarlo.</p>
       </div>
@@ -758,14 +819,14 @@
           });
         });
         /* Enlaces internos a los documentos legales (p. ej. desde Términos al Aviso) */
-        document.querySelectorAll('a[href="#terminos"], a[href="#privacidad"]').forEach(function (a) {
+        document.querySelectorAll('a[href="#terminos"], a[href="#privacidad"], a[href="#seguridad"]').forEach(function (a) {
           a.addEventListener("click", function (e) {
             e.preventDefault();
             setLegal(a.getAttribute("href").slice(1), true, true);
           });
         });
-        /* Si la URL llega con #terminos o #privacidad, mostrar ese documento */
-        if (location.hash === "#terminos" || location.hash === "#privacidad") {
+        /* Si la URL llega con #terminos, #privacidad o #seguridad, mostrar ese documento */
+        if (location.hash === "#terminos" || location.hash === "#privacidad" || location.hash === "#seguridad") {
           setLegal(location.hash.slice(1), true, false);
         }
       })();
