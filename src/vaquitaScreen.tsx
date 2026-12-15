@@ -148,7 +148,7 @@ export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, o
     <>
       <div className="dock-row" role="group" aria-label="Cómo se paga">
         <button type="button" className={mode === 'ONCE' ? 'choice primary' : 'choice'} aria-pressed={mode === 'ONCE'} onClick={() => setMode('ONCE')}>Un pago</button>
-        <button type="button" className={mode === 'TANDA' ? 'choice primary' : 'choice'} aria-pressed={mode === 'TANDA'} onClick={() => setMode('TANDA')}>Tanda</button>
+        <button type="button" className={mode === 'TANDA' ? 'choice primary' : 'choice'} aria-pressed={mode === 'TANDA'} onClick={() => setMode('TANDA')}>Paguitos</button>
       </div>
       {mode === 'TANDA' ? (
         <>
@@ -210,8 +210,8 @@ export function VaquitaForm({ busy, formError, onCreateProject, onCreateGroup, o
               </>
             ) : null}
             <p><strong>Modalidad:</strong> {kind === 'open'
-              ? (mode === 'ONCE' ? 'Un pago' : `Tanda · ${pays} pagos, ${cadenceLabel}`)
-              : v ? (mode === 'ONCE' ? 'Un pago' : `Tanda · ${scheduleLabel(v)}`) : ''}</p>
+              ? (mode === 'ONCE' ? 'Un pago' : `Paguitos · ${pays} pagos, ${cadenceLabel}`)
+              : v ? (mode === 'ONCE' ? 'Un pago' : `Paguitos · ${scheduleLabel(v)}`) : ''}</p>
             <p><strong>Cuenta receptora:</strong> {targetName}</p>
           </div>
         )}

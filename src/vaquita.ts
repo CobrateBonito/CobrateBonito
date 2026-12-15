@@ -59,7 +59,7 @@ export function splitTotal(total: number, heads: number): { each: number; last: 
 
 function tandaError(input: { cadence?: Cadence; periods?: number; start?: string }, today: string, allowPastStart = false): string {
   if (input.cadence !== 'WEEKLY' && input.cadence !== 'BIWEEKLY' && input.cadence !== 'MONTHLY') return 'Elige cada cuánto se paga.';
-  if (!Number.isInteger(input.periods) || (input.periods ?? 0) < 2 || (input.periods ?? 0) > 52) return 'Una tanda tiene al menos dos pagos.';
+  if (!Number.isInteger(input.periods) || (input.periods ?? 0) < 2 || (input.periods ?? 0) > 52) return 'En paguitos son al menos dos pagos.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.start ?? '')) return 'Elige el primer día de pago.';
   if (!allowPastStart && (input.start as string) < today) return 'El primer día de pago ya pasó. Elige una fecha de hoy en adelante.';
   return '';

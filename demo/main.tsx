@@ -35,7 +35,7 @@ const people: Per[] = [
 // `&review`: the receiving account is still being validated, so nothing can be collected yet.
 if (new URLSearchParams(location.search).has('review')) for (const a of accounts) a.codiStatus = 'PROCESSING';
 const project: Proj = { id: 'j1', name: 'Pizzas del viernes', open: true, token: 'demo-token-demo-token-demo', capacity: 6, holdDays: 5, plans: [{ id: 'p1', kind: 'ONCE', concept: 'Inscripción', amount: 40, accountId: 'a1' }, { id: 'p2', kind: 'MONTHLY', concept: 'Mensualidad', amount: 130, accountId: 'a1', start: '2026-08', months: 10 }], vaquita: { name: 'Pizzas del viernes', mode: 'ONCE', each: 180, heads: 6, total: 1080 } };
-const projects: Proj[] = [project, { id: 'j2', name: 'Tanda de los jueves', open: false, token: 'otro-token-otro-token-otro', capacity: 0, holdDays: 5, plans: [] }];
+const projects: Proj[] = [project, { id: 'j2', name: 'Paguitos de los jueves', open: false, token: 'otro-token-otro-token-otro', capacity: 0, holdDays: 5, plans: [] }];
 const totals = { j1: 260, j2: 0 };
 const m = thisMonth();
 const base = { month: m, accountId: 'a1', concept: 'Mensualidad', amount: 130, confirmsPlace: true };
