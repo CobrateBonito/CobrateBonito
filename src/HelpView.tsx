@@ -1,7 +1,8 @@
 // Help about CoDi and Pey (product doc §7.2/§7.4): what CoDi is, what Pey checks,
 // how long the review takes (up to 5 business days) and what to do if it takes too long.
-// Reached from "Más opciones" and from the AddAccount form; "Volver" goes to the
-// "Más opciones" hub, and the bottom bar's "Atrás" returns to where the person came from.
+// Reached from "Más opciones" and from the AddAccount form; the bottom bar's "Atrás" returns to where the person
+// came from.
+import { Volver } from './ui';
 import type { View } from './model';
 
 export function HelpView({ onView }: { onView: (next: View) => void }) {
@@ -29,7 +30,7 @@ export function HelpView({ onView }: { onView: (next: View) => void }) {
       <p className="lead">Si ya pasó el tiempo y todo está bien, avísanos: <a className="link-btn" href="mailto:maripily.pc@comunidad.unam.mx">escríbenos</a>.</p>
 
       <a className="link-btn" href="https://www.banxico.org.mx/sistemas-de-pago/codi-cobro-digital-banco-me.html" target="_blank" rel="noopener noreferrer">Qué es CoDi, en la página de Banxico</a>
-      <button type="button" className="choice" onClick={() => onView({ id: 'more' })}>Volver a Más opciones</button>
+      <Volver label="Volver a Más opciones" onClick={() => onView({ id: 'more' })} />
     </section>
   );
 }

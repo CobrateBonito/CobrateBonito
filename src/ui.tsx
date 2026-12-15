@@ -1,5 +1,5 @@
 import type { KeyboardEvent as ReactKeyboardEvent, ReactElement, ReactNode } from 'react';
-import { Children, cloneElement, isValidElement, useEffect, useId, useRef, useState } from 'react';
+import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Kind } from './model';
 import { Wordmark } from './brand';
@@ -261,6 +261,17 @@ export function SignOut({ signOut }: { signOut: () => void }) {
   return <Choice icon={<IcoOut />} label="Salir" onClick={() => setAsking(true)} />;
 }
 
+/** Whether the bottom bar is offering «Atrás» on this screen. */
+const DockBack = createContext(false);
+
+/**
+ * A screen's own way back. There is only one «Atrás», the bar's: this button shows just on the screens where the bar
+ * has none, so nobody is left without a way out and the two never appear together.
+ */
+export function Volver({ label = 'Volver', hint, onClick }: { label?: string; hint?: string; onClick: () => void }) {
+  return useContext(DockBack) ? null : <Choice label={label} hint={hint} onClick={onClick} />;
+}
+
 export function Shell({ canBack, onBack, onHome, onCharge, onHelp, vista, onVista, note, bar, children }: {
   canBack: boolean; onBack: () => void;
   /** Shortcuts of the bottom bar; absent = that button is not shown on this screen. */
@@ -339,7 +350,7 @@ export function Shell({ canBack, onBack, onHome, onCharge, onHelp, vista, onVist
       </header>
       <main className="panel">
         {note ? <p className="note" role="status"><IcoCheck /><span>{note}</span></p> : null}
-        {children}
+        <DockBack.Provider value={canBack}>{children}</DockBack.Provider>
       </main>
       {canBack || onHome || onCharge ? (
         <nav className="dock" aria-label="Atajos">

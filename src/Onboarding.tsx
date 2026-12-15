@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Choice, Status } from './ui';
+import { useEffect, useState } from 'react';
+import { Choice, Status, Volver } from './ui';
 
 /**
  * Guía inicial (Punto 6a): lo que se puede hacer con la app y la elección de
@@ -47,7 +47,7 @@ function guardarEleccion(exp: Experiencia, repaso: boolean) {
   }
 }
 
-export function Guia({ paso, repaso, onPaso, onEmpezar, onVolver }: {
+export function Guia({ paso, repaso, onPaso, onEmpezar, onVolver, onInterceptBack }: {
   paso: number;
   /** Repaso desde el botón «?»: se puede cambiar la experiencia, pero no se vuelve a marcar la bienvenida. */
   repaso?: boolean;
@@ -57,10 +57,20 @@ export function Guia({ paso, repaso, onPaso, onEmpezar, onVolver }: {
   onEmpezar: () => void;
   /** Repaso: volver a la pantalla de antes. */
   onVolver: () => void;
+  /** El «Atrás» de la barra regresa un paso de la guía antes de salir de ella. */
+  onInterceptBack: (fn: (() => boolean) | null) => void;
 }) {
   const [exp, setExp] = useState<Experiencia | null>(() => (repaso ? leerExperiencia() : null));
   const p = Math.min(2, Math.max(0, paso));
   const ir = (n: number) => onPaso(n, repaso);
+  useEffect(() => {
+    onInterceptBack(() => {
+      if (p === 0) return false;
+      ir(p - 1);
+      return true;
+    });
+    return () => onInterceptBack(null);
+  });
 
   if (p === 0) {
     return (
@@ -74,7 +84,7 @@ export function Guia({ paso, repaso, onPaso, onEmpezar, onVolver }: {
         </ul>
         <Choice primary label="Siguiente" onClick={() => ir(1)} />
         {repaso ? (
-          <Choice label="Volver" onClick={onVolver} />
+          <Volver onClick={onVolver} />
         ) : null}
       </section>
     );
@@ -93,7 +103,7 @@ export function Guia({ paso, repaso, onPaso, onEmpezar, onVolver }: {
           </Status>
         ) : null}
         <Choice primary label="Siguiente" disabled={!exp} onClick={() => ir(2)} />
-        <Choice label="Atrás" onClick={() => ir(0)} />
+        <Volver label="Atrás" onClick={() => ir(0)} />
       </section>
     );
   }
@@ -105,11 +115,11 @@ export function Guia({ paso, repaso, onPaso, onEmpezar, onVolver }: {
       <p className="lead">{exp === 'guiada' ? 'Listo. Elegiste la experiencia guiada.' : 'Listo. Elegiste la experiencia libre.'}</p>
       <p className="lead">Si quieres cambiarla, toca el botón ? de arriba.</p>
       {repaso ? (
-        <Choice primary label="Volver" onClick={() => { if (exp) guardarEleccion(exp, true); onVolver(); }} />
+        <Choice primary label="Listo" onClick={() => { if (exp) guardarEleccion(exp, true); onVolver(); }} />
       ) : (
         <Choice primary label="Empezar" disabled={!exp} onClick={() => { if (exp) guardarEleccion(exp, false); onEmpezar(); }} />
       )}
-      <Choice label="Atrás" onClick={() => ir(1)} />
+      <Volver label="Atrás" onClick={() => ir(1)} />
     </section>
   );
 }

@@ -219,7 +219,6 @@ export default function Inscripcion({ token, registerUrl, initial }: {
     return (
       <Shell canBack onBack={() => setShowPrivacy(false)}>
         <PrivacyView />
-        <Choice primary label="Volver a apuntarme" onClick={() => setShowPrivacy(false)} />
       </Shell>
     );
   }

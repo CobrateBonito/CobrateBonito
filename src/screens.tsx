@@ -5,7 +5,7 @@ import {
   type Acc, type Chg, type Helper, type NewPerson, type Per, type Proj, type View,
 } from './model';
 import { waitStage, waitWords } from './accountCheck';
-import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoClock, IcoKey, IcoPeople, IcoPhone, IcoQr, Result, SignOut, Status, Title } from './ui';
+import { Alert, Avatar, WhoLine, Choice, Field, Glyph, IcoBank, IcoCash, IcoClock, IcoKey, IcoPeople, IcoPhone, IcoQr, Result, SignOut, Status, Title, Volver } from './ui';
 import type { Vista } from './vista';
 import ReceiptView from './Receipt';
 import { helpersOf } from './payers';
@@ -173,7 +173,7 @@ export function Stage(p: StageProps) {
       <section className="stack">
         <Result kind="bad" title={p.problem.title} text={p.problem.detail} tech={p.problem.tech} />
         <Choice primary mark="🔄" label={p.busy ? busyLabel : 'Intentar de nuevo'} onClick={p.onRetry} />
-        <Choice label="Volver" hint="Para elegir otra forma de cobrar" onClick={p.onDismiss} />
+        <Volver hint="Para elegir otra forma de cobrar" onClick={p.onDismiss} />
       </section>
     );
   }
@@ -192,7 +192,7 @@ export function Stage(p: StageProps) {
   if (v.id === 'group') return <GroupQr {...p} />;
   if (v.id === 'owing') return <GroupOwing {...p} page={v.page} />;
   // La guía no necesita proyecto: un usuario nuevo no tiene ninguno todavía.
-  if (v.id === 'guia') return <Guia paso={v.paso} repaso={v.repaso} onPaso={p.onGuiaPaso} onEmpezar={p.onGuiaEmpezar} onVolver={p.onGuiaVolver} />;
+  if (v.id === 'guia') return <Guia paso={v.paso} repaso={v.repaso} onPaso={p.onGuiaPaso} onEmpezar={p.onGuiaEmpezar} onVolver={p.onGuiaVolver} onInterceptBack={p.onInterceptBack} />;
   // Settings of the account, not of a project: a brand new user has none yet, so these come before the welcome.
   if (v.id === 'settings') return <Settings {...p} />;
   if (v.id === 'help') return <HelpView onView={p.onView} />;
@@ -870,7 +870,7 @@ function AddAccount({ accounts, busy, formError, onAddAccount, onView, project }
           </select>
         </Field>
         <Choice primary type="submit" label={busy ? busyLabel : 'Guardar'} />
-        <Choice label="Volver" onClick={() => onView(project || accounts.length ? { id: 'accounts', page: 0 } : { id: 'new-project' })} />
+        <Volver onClick={() => onView(project || accounts.length ? { id: 'accounts', page: 0 } : { id: 'new-project' })} />
       </form>
     </section>
   );

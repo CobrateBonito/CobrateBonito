@@ -11,7 +11,7 @@ import { emblemOf } from './emblems';
 import { activeForKeyring, dedupeNames, keyState, keyringFileName, keyringUrl, type KeyState } from './keyring';
 import { keychainPng, saveBlob } from './keychain';
 import { PROBLEM_TEXT, classifyTag, eraseTag, fitsSmallChip, nfcProblem, nfcSupported, readTag, writeTag, type NfcProblem, type TagContent } from './nfc';
-import { Alert, Avatar, Choice, IcoAlert, IcoClock, IcoDownload, IcoKey, IcoPeople, Result, Status, Title, WhoLine } from './ui';
+import { Alert, Avatar, Choice, IcoAlert, IcoClock, IcoDownload, IcoKey, IcoPeople, Result, Status, Title, WhoLine, Volver } from './ui';
 
 export type KeyAction = 'activate' | 'on' | 'off' | 'new' | 'emblem';
 
@@ -386,7 +386,7 @@ export function KeyringWrite({ people, personId, mode, onView }: StageProps & { 
         <>
           <Alert>{PROBLEM_TEXT[step.problem]}</Alert>
           <Choice primary icon={<IcoKey />} label="Intentar de nuevo" onClick={() => setStep({ k: 'ready' })} />
-          <Choice label="Volver" onClick={back} />
+          <Volver onClick={back} />
         </>
       ) : null}
     </section>

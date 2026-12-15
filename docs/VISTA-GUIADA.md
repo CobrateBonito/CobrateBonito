@@ -15,8 +15,9 @@ cambia ningún dato ni ninguna lógica de cobro**: solo cómo se ve.
   puede hacer y elegir **libre** (vista completa, voz apagada) o **guiada**
   (vista guiada, voz encendida). La elección se guarda en
   `cb-bienvenida` + `cb-vista` y la guía ya no vuelve a aparecer.
-- El botón **«?»** de la cabecera reabre la guía en modo repaso; «Volver»
-  regresa a la pantalla donde se estaba.
+- El botón **«?»** de la cabecera reabre la guía en modo repaso; «Atrás» (en la
+  barra) retrocede paso a paso y, desde el primero, regresa a donde se estaba.
+  «Listo», al final, guarda la elección y también regresa.
 
 ## Voz y «Ver mejor»
 
@@ -54,7 +55,7 @@ esta lista en un iPhone o Android real.
 | CA-13 | El interruptor funciona con teclado y anuncia su estado a un lector de pantalla. | Tab hasta el interruptor, Enter/Espacio; lector de pantalla. Es un `<button>` con `role="switch"`, `aria-checked` y el mensaje por `role="status"`. |
 | CA-14 | No hay textos en inglés ni mensajes nativos del navegador en la vista guiada. | Revisión visual. Las pantallas del alcance no tienen entradas de texto. |
 | CA-15 | Al primer inicio se muestra la guía; la elección persiste y no vuelve a aparecer. | Borrar `cb-bienvenida`, entrar: se ve la guía. Elegir guiada → vista guiada + voz encendida; elegir libre → vista completa. Cerrar y volver: ya no aparece. |
-| CA-16 | El botón «?» abre la guía en cualquier pantalla, y «Volver» regresa a donde se estaba. | Tocar «?» en inicio, en «¿Quién paga?» y en el reporte; «Volver» regresa a la misma pantalla. |
+| CA-16 | El botón «?» abre la guía en cualquier pantalla, y «Atrás» o «Listo» regresan a donde se estaba. | Tocar «?» en inicio, en «¿Quién paga?» y en el reporte; «Atrás» en el primer paso regresa a la misma pantalla. |
 | CA-17 | La voz guía lee la pantalla actual con «Escuchar»; «Ver mejor» prende y apaga voz, letra, colores y sonido; la voz sigue tras el tap en iPhone. | **En un iPhone real**: activar la voz y recorrer inicio → quién → cómo paga → código → ya pagó; cada pantalla se escucha. «Ver mejor» refleja los 4 interruptores. |
 | CA-11 | En un cobro CoDi, la pantalla pasa de «Esperando el pago» a «Ya pagó» **sin recargar**, en ambas vistas. | Cobro real de $0.01 en producción con cuenta Pey ACTIVA. El cambio es por sondeo cada 8 s: esperar a que cambie sola. Si no hay cuenta Pey activa, el alta puede tardar hasta 5 días hábiles. |
 
