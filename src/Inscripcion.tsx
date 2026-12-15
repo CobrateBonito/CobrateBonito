@@ -15,12 +15,14 @@ import { monthName } from './model';
 import { digits, fmtTel, payProblem, type PayMode } from './payers';
 import { PayersFields, PictureStep, SendToChoice, Steps, usePayers, usePicture } from './pickers';
 import { LegalLinks, LegalView, type LegalDoc } from './LegalLinks';
+import { shareLink } from './links';
+import { personalLink } from './groupLink';
 import { Alert, Choice, Field, IcoCheck, IcoClock, IcoPeople, IcoPhone, IcoAlert, Shell, Title } from './ui';
 
 /** What the project charges, as the signup page receives it. */
 type PublicPlan = { concept: string; amount: number; kind: 'ONCE' | 'MONTHLY'; months: number | null; start: string | null; dueDay?: number | null; voluntary?: boolean };
 /** Right after joining: the first thing the person can pay, and the link to do it now. */
-type PayNow = { url: string; what: string; amount: number; voluntary: boolean };
+type PayNow = { token: string; base: string | null; who: string; what: string; amount: number; voluntary: boolean };
 
 type Info = { status: 'open' | 'closed' | 'limit' | 'error'; name?: string; holdDays?: number | null; joined?: string[]; joinedCount?: number; full?: boolean; detail?: string; taken?: string[]; plans?: PublicPlan[]; vaquita?: { name: string; each: number; equation: string; schedule: string; mode: string; total?: number | null; until?: string | null; untilLabel?: string | null } | null };
 type Done = 'registered' | 'waitlist' | 'already' | 'closed' | 'limit' | 'invalid' | 'error';
@@ -37,7 +39,7 @@ function Costs({ plans }: { plans: PublicPlan[] }) {
       {plans.map((p) => (
         <p key={p.concept} className="cost-row">
           <strong>{p.voluntary ? `${p.concept} sugerida: ${money(p.amount)}` : `${p.concept}: ${money(p.amount)}`}</strong>
-          <span>{p.kind === 'ONCE' ? 'Una sola vez' : p.dueDay && p.start && p.months ? cycleWords(p) : p.months ? `Cada mes, ${p.months} meses` : 'Cada mes'}{p.voluntary ? ' Aportas la cantidad que quieras.' : ''}</span>
+          <span>{p.kind === 'ONCE' ? 'Una sola vez' : p.dueDay && p.start && p.months ? cycleWords(p) : p.months ? `Cada mes, ${p.months} meses` : 'Cada mes'}{p.voluntary ? ' Aportas la cantidad que quieras; la escribes al pagar.' : ''}</span>
         </p>
       ))}
     </div>
@@ -54,9 +56,11 @@ function PhoneNote({ onLegal }: { onLegal: (doc: LegalDoc) => void }) {
   );
 }
 
-export default function Inscripcion({ token, registerUrl, initial }: {
+export default function Inscripcion({ token, registerUrl, shareUrl = '', initial }: {
   token: string;
   registerUrl: string;
+  /** The share function's own address: the long form of the payment link, for when the app has no short links. */
+  shareUrl?: string;
   /** Only for the demo harness (screenshots): start on a given step with sample values. */
   initial?: { pay?: 'self' | 'helper'; step: number; name?: string; tel?: string; helpers?: Helper[]; emblem?: string; pic?: 'menu' | 'pick' };
 }) {
@@ -72,6 +76,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
   const [legal, setLegal] = useState<LegalDoc | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [payNow, setPayNow] = useState<PayNow | null>(null);
+  const [payWhy, setPayWhy] = useState('');
   const [detail, setDetail] = useState(''); // technical reason from the server, shown small so a failure can be diagnosed
 
   const picture = usePicture(info?.taken ?? [], setError, { emblem: initial?.emblem, pic: initial?.pic });
@@ -133,9 +138,10 @@ export default function Inscripcion({ token, registerUrl, initial }: {
           ...(picture.photo ? { photo: picture.photo, photoConsent: true } : { emblem: picture.emblem }),
         }),
       });
-      const j = (await r.json()) as { status?: Done | 'taken'; detail?: string; pay?: PayNow };
+      const j = (await r.json()) as { status?: Done | 'taken'; detail?: string; pay?: PayNow; payWhy?: string };
       setDetail(j.detail ?? '');
       setPayNow(j.pay ?? null);
+      setPayWhy(j.payWhy ?? '');
       if (j.status === 'taken') {
         // Someone chose that picture a moment ago: refresh what is free and ask again.
         const fresh = await loadInfo();
@@ -211,10 +217,11 @@ export default function Inscripcion({ token, registerUrl, initial }: {
                   : `Para asegurar tu lugar, paga ahora: ${payNow.what}, ${money(payNow.amount)}.`}
               </p>
               {info.holdDays ? <p className="hint">Tu lugar queda apartado {info.holdDays} {info.holdDays === 1 ? 'día' : 'días'}. Si no pagas en ese tiempo, puede liberarse.</p> : null}
-              <a className="choice primary" href={payNow.url}><IcoPhone /><span className="choice-text"><span className="choice-label">Pagar ahora</span></span></a>
+              <a className="choice primary" href={personalLink(shareLink({ short: !!payNow.base, origin: payNow.base ?? '', shareUrl, token: payNow.token }), payNow.who)}><IcoPhone /><span className="choice-text"><span className="choice-label">{payNow.voluntary ? 'Elegir cuánto aportar y pagar' : 'Pagar ahora'}</span></span></a>
               <p className="hint">Si prefieres, paga después desde el enlace que te mande quien organiza.</p>
             </div>
           ) : null}
+          {done === 'registered' && !payNow && payWhy === 'sin-enlace' ? <p className="hint">Todavía no hay enlace para pagar desde aquí. Pídele a quien organiza que te mande el tuyo.</p> : null}
         </section>
       </Shell>
     );

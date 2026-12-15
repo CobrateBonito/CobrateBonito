@@ -172,17 +172,17 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     }
 
     /**
-     * Where the person pays their first charge right after joining: their own page of the group link, when the
-     * organizer already made that link. Only a person who has just joined gets it (never in the "already" answer).
+     * The group link the person pays from right after joining, when the organizer already made it. Only a person who has just joined gets it (never in the "already" answer).
      */
-    async function payLink(personId: string): Promise<string> {
+    async function groupShare(): Promise<{ token: string; base: string | null } | null> {
       const shares = await listAll<Schema['Share']['type']>((o) => client.models.Share.list({ ...o, filter: { projectId: { eq: project.id } } }));
       // The newest link with life left, never one about to die: it is the page they come back to when they pay later.
       const limit = new Date(Date.now() + GROUP_MARGIN_MS).toISOString();
       const live = shares
-        .filter((x) => x.kind === 'GROUP' && !x.revokedAt && x.expiresAt > limit && !!x.base && /^https:\/\/[a-z0-9.-]+(:\d{2,5})?$/i.test(x.base))
+        .filter((x) => x.kind === 'GROUP' && !x.revokedAt && x.expiresAt > limit)
         .sort((a, b) => b.expiresAt.localeCompare(a.expiresAt))[0];
-      return live ? `${live.base}/p/${live.token}?who=${encodeURIComponent(personId)}` : '';
+      // A short link has the app's own address; without it the page builds the long one (it knows the share function's address).
+      return live ? { token: live.token, base: live.base && /^https:\/\/[a-z0-9.-]+(:\d{2,5})?$/i.test(live.base) ? live.base : null } : null;
     }
     const already = people.find((p) => p.tel === tel && p.status !== 'RELEASED');
     if (already) {
@@ -262,15 +262,20 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     }
     if (status === 'WAITLIST') return json(200, { status: 'waitlist' });
     // The first thing they can pay, with a link to do it now. Any failure here only means no link: the signup is already saved.
-    let pay: { url: string; what: string; amount: number; voluntary: boolean } | undefined;
+    let pay: { token: string; base: string | null; who: string; what: string; amount: number; voluntary: boolean } | undefined;
+    // Why there is no link, for the page and the log: nothing to pay yet, the organizer has not made the group link, or a failure.
+    let payWhy: 'sin-cobro' | 'sin-enlace' | 'error' | undefined;
     try {
       const first = firstPayment(saved, written);
-      const url = first ? await payLink(me.id) : '';
-      if (first && url) pay = { url, ...first };
+      const share = first ? await groupShare() : null;
+      if (first && share) pay = { ...share, who: me.id, ...first };
+      else payWhy = first ? 'sin-enlace' : 'sin-cobro';
     } catch (e) {
+      payWhy = 'error';
       console.warn('pay link not made', (e as Error).message.slice(0, 120));
     }
-    return json(200, { status: 'registered', pay });
+    if (!pay) console.warn('signup without pay link:', payWhy);
+    return json(200, { status: 'registered', pay, payWhy });
   } catch (e) {
     // The message names the failing step and never contains names or phone numbers; the page shows it for now.
     const detail = (e as Error).message.slice(0, 200);

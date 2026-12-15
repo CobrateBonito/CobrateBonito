@@ -113,11 +113,12 @@ Amplify.configure(outputs);
 // The signup QR opens /?i=TOKEN: a public page, no account, outside the login.
 const signupToken = new URLSearchParams(location.search).get('i');
 const registerUrl = (outputs as { custom?: { registerUrl?: string } }).custom?.registerUrl ?? '';
+const shareFnUrl = (outputs as { custom?: { shareUrl?: string } }).custom?.shareUrl ?? '';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     {signupToken ? (
-      <Inscripcion token={signupToken} registerUrl={registerUrl} />
+      <Inscripcion token={signupToken} registerUrl={registerUrl} shareUrl={shareFnUrl} />
     ) : (
       <Authenticator formFields={authFormFields as unknown as AuthenticatorFormFields} components={{ Header: AuthLogo, Footer: LoginLegal }}>{({ signOut }) => <App signOut={signOut} />}</Authenticator>
     )}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GROUP_DAYS, GROUP_MAX_DAYS, existingGroupLink, groupLinkExpiry, personalLink, vaquitaAccount, type ShareRow } from '../src/groupLink.ts';
-import { parseShareRequest } from '../src/links.ts';
+import { parseShareRequest, shareLink } from '../src/links.ts';
 
 const NOW = Date.parse('2026-12-05T12:00:00Z');
 const TOKEN = 'abcdefghijklmnopqrstuv';
@@ -60,4 +60,13 @@ test('a link is never shorter than the usual days, nor longer than the cap, and 
   assert.equal(days([plan], '2026-12-05T12:00:00Z'), GROUP_DAYS);
   assert.equal(days([], '2026-12-05T12:00:00Z'), GROUP_DAYS);
   assert.equal(days([{ ...plan, start: '2026-12', months: 24 }], '2026-12-05T12:00:00Z') <= GROUP_MAX_DAYS, true);
+});
+
+test('the payment link given on joining reaches the person page, short or long', () => {
+  for (const base of ['https://app.example', null]) {
+    const link = personalLink(shareLink({ short: !!base, origin: base ?? '', shareUrl: FN, token: TOKEN }), 'person-aaaa-1111');
+    const seen = opened(link);
+    assert.deepEqual(seen.asked, { token: TOKEN, image: false });
+    assert.equal(seen.who, 'person-aaaa-1111');
+  }
 });
