@@ -124,7 +124,7 @@ test('the current period is the earliest pending installment', () => {
 });
 
 test('the pay page shows the QR or PAGADO and never a CLABE', () => {
-  const clabe = '012180015826225713';
+  const clabe = '012180000000005719';
   const pending = personalPayHtml({
     name: 'Marta Díaz', title: 'Pizzas', style: '', font: '',
     pesos,

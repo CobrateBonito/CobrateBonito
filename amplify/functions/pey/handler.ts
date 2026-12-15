@@ -44,7 +44,7 @@ async function underLimit(client: Client, key: string, max: number): Promise<boo
 const apiKey = () => (env.PEY_API_KEY ?? "").trim().replace(/^Bearer\s+/i, "");
 
 async function peyCall(path: string, method: 'GET' | 'POST', body?: unknown) {
-  console.log("pey call", method, path, "keyLength", apiKey().length); // never log the key itself
+  console.log("pey call", method, path);
   const res = await fetch(PEY + path, {
     method,
     headers: { Authorization: `Bearer ${apiKey()}`, 'Content-Type': 'application/json' },

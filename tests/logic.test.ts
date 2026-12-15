@@ -582,8 +582,8 @@ test('the authenticator code drops spaces and dashes people copy along', async (
 
 test('phone numbers stay hidden except the last 4 digits, and show for 30 seconds only', async () => {
   const { maskTel, showNumbers, hideNumbers, numbersShown, REVEAL_MS } = await import('../src/reveal.ts');
-  assert.equal(maskTel('5567837958'), '•••• 7958');
-  assert.equal(maskTel('55 6783 7958'), '•••• 7958');
+  assert.equal(maskTel('5500007958'), '•••• 7958');
+  assert.equal(maskTel('55 0000 7958'), '•••• 7958');
   assert.equal(maskTel('12'), '••••');
   assert.equal(numbersShown(), false);
   const t0 = Date.now();
