@@ -22,7 +22,7 @@ Capturas de la demostración (datos inventados, ancho de celular).
 
 | Parte | Estado |
 | --- | --- |
-| Crear una vaquita (pago único, tanda o con inscripción abierta por tiempo) | Hecho |
+| Crear una vaquita (pago único, paguitos o con inscripción abierta por tiempo) | Hecho |
 | Varios proyectos por cuenta; archivar (reversible) o borrar un proyecto | Hecho |
 | Inscripción pública por enlace o QR; el organizador decide si se muestran los nombres de quienes ya se apuntaron (apagado por defecto) | Hecho |
 | Agregar personas a mano, o traerlas de otras vaquitas | Hecho |

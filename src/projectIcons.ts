@@ -18,7 +18,7 @@ export const PROJECT_ICONS: ProjectIcon[] = [
   { id: 'cafe', glyph: '☕', name: 'Café', img: 'cafe' },
   { id: 'fiesta', glyph: '🎉', name: 'Fiesta', img: 'confeti' },
   { id: 'regalo', glyph: '🎁', name: 'Regalo', img: 'regalo' },
-  { id: 'tanda', glyph: '🤝', name: 'Tanda', img: 'apreton' },
+  { id: 'tanda', glyph: '🤝', name: 'Paguitos', img: 'apreton' },
   { id: 'ejercicio', glyph: '👟', name: 'Deporte', img: 'tenis-azul' },
   { id: 'picnic', glyph: '🧺', name: 'Picnic', img: 'canasta' },
   { id: 'bici', glyph: '🚲', name: 'Paseo en bici', img: 'bici' },
