@@ -19,7 +19,7 @@ import { explainProblem } from '../src/problems';
 import type { AddPersonInitial } from '../src/AddPerson';
 
 const accounts: Acc[] = [
-  { id: 'a1', alias: 'Taller', legalName: 'Titular de ejemplo', clabe: '012180015826225713', entity: 'PERSON', peyId: 'p1', codiStatus: 'ACTIVE' },
+  { id: 'a1', alias: 'Taller', legalName: 'Titular de ejemplo', clabe: '012180000000005719', entity: 'PERSON', peyId: 'p1', codiStatus: 'ACTIVE' },
   { id: 'a2', alias: 'DIF', legalName: 'Institución de ejemplo', clabe: '000000000000000000', entity: 'BUSINESS', peyId: 'p2', codiStatus: 'PROCESSING' },
 ];
 const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString();
