@@ -46,7 +46,7 @@ function Costs({ plans }: { plans: PublicPlan[] }) {
 function PhoneNote({ onPrivacy }: { onPrivacy: () => void }) {
   return (
     <p className="hint">
-      Solo lo usa quien organiza para recordarte tu pago y mandarte tus comprobantes por WhatsApp. No se cobra por ahí.{' '}
+      En tu WhatsApp recibes tus recordatorios y comprobantes. Si ese número no tiene CoDi, elige abajo «Desde otro número con CoDi».{' '}
       <button type="button" className="link-btn" onClick={onPrivacy}>Aviso de privacidad</button>
     </p>
   );
@@ -73,7 +73,9 @@ export default function Inscripcion({ token, registerUrl, initial }: {
 
   const picture = usePicture(info?.taken ?? [], setError, { emblem: initial?.emblem, pic: initial?.pic });
   const pay = usePayers({ mode: initial?.pay as PayMode | undefined, helpers: initial?.helpers });
-  const sendTel = pay.sendTel(digits(tel));
+  // Quien se apunta recibe sus avisos en su WhatsApp, salvo que elija el otro número: ese puede servir solo para CoDi.
+  const payers = { ...pay, sendTel: (own: string) => (pay.sendTo ? pay.sendTel(own) : own) };
+  const sendTel = payers.sendTel(digits(tel));
 
   // A group with a monthly fee: whoever joins once it started pays from the next month, unless they ask for this one.
   const [startNow, setStartNow] = useState(false);
@@ -229,6 +231,8 @@ export default function Inscripcion({ token, registerUrl, initial }: {
       if (name.trim().length < 2) { setError('Escribe tu nombre.'); return; }
       if (digits(tel).length !== 10) { setError('Tu WhatsApp debe tener 10 números, sin espacios ni guiones.'); return; }
       if (!picture.emblem) { setError('Elige tu personaje.'); return; }
+      const problem = payProblem(pay.mode || 'self', pay.helpers, 'self');
+      if (problem) { setError(problem); return; }
       if (!accept) { setError('Marca la casilla para aceptar el monto y cómo se paga.'); return; }
       void send();
     };
@@ -281,6 +285,9 @@ export default function Inscripcion({ token, registerUrl, initial }: {
           {picture.offered.length ? <Choice icon={<IcoClock />} label="Ver otros" onClick={() => { picture.setEmblem(''); picture.offer(info?.taken ?? []); }} /> : null}
           <Field label="Tu WhatsApp (10 números)"><input value={tel} onChange={(e) => setTel(e.target.value)} inputMode="numeric" autoComplete="tel" required /></Field>
           <PhoneNote onPrivacy={() => setShowPrivacy(true)} />
+          {/* Aquí todo va en una pantalla: sin tocar nada, se paga desde el WhatsApp. */}
+          <PayersFields p={{ ...pay, mode: pay.mode || 'self' }} who="self" />
+          {pay.clean.length ? <SendToChoice p={payers} own={digits(tel)} who="self" /> : null}
           <label className="check">
             <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
             <span>{v.until && !v.total ? `Quiero apuntarme. Pagaré ${pesos(v.each)}${v.mode === 'TANDA' ? ' en cada pago' : ''} cuando cierre la lista.` : v.until ? 'Quiero apuntarme. Pagaré mi parte cuando cierre la lista y sepa cuánto me toca.' : `Acepto unirme y pagar ${pesos(v.each)}. ${v.schedule}.`}</span>
@@ -341,7 +348,7 @@ export default function Inscripcion({ token, registerUrl, initial }: {
                 <p key={h.tel}><strong>Número con CoDi:</strong> {fmtTel(h.tel)}</p>
               ))}
             </div>
-            {pay.clean.length ? <SendToChoice p={pay} own={digits(tel)} who="self" /> : null}
+            {pay.clean.length ? <SendToChoice p={payers} own={digits(tel)} who="self" /> : null}
             <div className="consent">
               <h2 className="ask">Antes de enviar</h2>
               <label className="check">

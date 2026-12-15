@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { StageProps } from './screens';
 import { chargeKind, money, pageOf, type Chg, type Per } from './model';
-import { keepsPhone } from './group';
+import { codiNumber, keepsPhone } from './group';
 import { emblemOf } from './emblems';
 import { EmblemMark } from './EmblemMark';
 import { destinations } from './comprobante';
@@ -215,7 +215,7 @@ export function PersonEditHelpers({ people, personId, busy, formError, onSaveHel
 export function ChargeTo({ charge, people, busy, onRequest, onView }: StageProps & { charge: Chg | undefined }) {
   if (!charge) return <Missing onHome={() => onView({ id: 'home' })} />;
   const person: Per | undefined = people.find((x) => x.id === charge.personId);
-  const dests = destinations(person?.tel ?? charge.tel, person ? helpersOf(person) : [], person?.sendTo, 4);
+  const dests = destinations(person?.tel ?? charge.tel, person ? helpersOf(person) : [], person ? codiNumber(person) : undefined, 4);
   return (
     <section className="stack" data-guion="pedir">
       <WhoLine name={person?.name ?? charge.personName} person={person} />

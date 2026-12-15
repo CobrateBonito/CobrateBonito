@@ -317,13 +317,18 @@
       .como .tarjeta h3 { margin: 0 0 6px; font-size: 1.15rem; font-weight: 1000; }
       .como .tarjeta p { margin: 0; color: var(--muted); font-weight: 700; font-size: .95rem; }
 
-      .categorias { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
-      .categoria {
-        background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 16px 8px 12px;
-        text-align: center; font-weight: 900; font-size: .9rem;
-      }
-      .categoria .fondo { width: 62px; height: 62px; margin: 0 auto 8px; border-radius: 18px; display: grid; place-items: center; }
-      .categoria img { width: 44px; height: 44px; }
+      .como.usos { grid-template-columns: repeat(2, 1fr); }
+      @media (max-width: 820px) { .como.usos { grid-template-columns: 1fr; } }
+      .llavero { margin-top: 28px; background: var(--card); border: 2.5px solid var(--ink); border-radius: var(--radius); box-shadow: 6px 6px 0 var(--ink); padding: clamp(20px, 4vw, 32px); }
+      .llavero h3 { margin: 0 0 8px; font-size: clamp(1.25rem, 3vw, 1.6rem); font-weight: 1000; line-height: 1.2; }
+      .llavero p { margin: 0; color: var(--muted); font-weight: 700; }
+      .llavero p strong { color: var(--ink); }
+      .llavero ol { list-style: none; counter-reset: paso; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 0; margin: 20px 0 16px; }
+      @media (max-width: 700px) { .llavero ol { grid-template-columns: 1fr; } }
+      .llavero li { counter-increment: paso; border: 2px dashed var(--line); border-radius: 18px; padding: 14px; font-weight: 700; }
+      .llavero li::before { content: counter(paso); display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 8px; border-radius: 50%; border: 2.5px solid var(--ink); background: var(--lima); color: #171717; font-weight: 1000; }
+      .llavero li b { display: block; font-weight: 1000; }
+      .llavero p.nota { font-size: .88rem; }
 
       .manifiesto { display: grid; gap: 0; border-top: 2.5px solid var(--ink); }
       .manifiesto .fila { display: grid; grid-template-columns: 90px 1fr 1.4fr; gap: 18px; padding: 22px 4px; border-bottom: 2px solid var(--line); align-items: baseline; }
@@ -478,7 +483,7 @@
               <img class="pantalla-real" src="/demo/pantallas/inscripcion.webp" width="780" height="4140" loading="lazy" alt="Vista libre: inscripción abierta de «Pizzas del viernes», con 6 personas apuntadas, cuenta regresiva, código QR y botón para mandar el enlace por WhatsApp" />
             </div>
             <div class="screen screen-real" id="vista-apuntarse" tabindex="0" role="region" aria-label="La gente se apunta sola">
-              <img class="pantalla-real" src="/demo/pantallas/apuntarse.webp" width="780" height="3382" loading="lazy" alt="Página pública para apuntarse a «Pizzas del viernes»: $180 por persona, nombre, personaje y WhatsApp" />
+              <img class="pantalla-real" src="/demo/pantallas/apuntarse.webp" width="780" height="3814" loading="lazy" alt="Página pública para apuntarse a «Pizzas del viernes»: $180 por persona, nombre, personaje y WhatsApp" />
             </div>
             <div class="screen screen-real" id="vista-vaquita" tabindex="0" role="region" aria-label="Sigue quién pagó">
               <img class="pantalla-real" src="/demo/pantallas/vaquita.webp" width="780" height="3928" loading="lazy" alt="Vista libre: la vaquita «Cena de fin de año» con $900 de $1,800, tres pagos pendientes y tres pagados" />
@@ -527,7 +532,7 @@
             </button>
             <button class="paso" type="button" data-vista="apuntarse" aria-pressed="false">
               <span class="n">4</span>
-              <span><b>La gente se apunta sola</b><span>Quien recibe el enlace pone su nombre, elige su personaje y deja su WhatsApp, sin instalar nada. Los nombres de los demás solo se ven si quien organiza lo permite.</span></span>
+              <span><b>La gente se apunta sola</b><span>Quien recibe el enlace pone su nombre, elige su personaje y deja su WhatsApp, sin instalar nada. Ahí recibe avisos, comprobantes y cobros; si su número con CoDi es otro, lo anota ahí mismo. Los nombres de los demás solo se ven si quien organiza lo permite.</span></span>
             </button>
             <button class="paso" type="button" data-vista="vaquita" aria-pressed="false">
               <span class="n">5</span>
@@ -599,26 +604,43 @@
       </div>
     </section>
 
-    <!-- ================= CATEGORÍAS ================= -->
-    <section class="bloque" id="categorias">
+    <!-- ================= USOS ================= -->
+    <section class="bloque" id="usos">
       <div class="wrap">
         <h2>Una vaquita para cada plan</h2>
-        <p class="intro">Cada proyecto tiene su propio dibujo, con un set de íconos hecho para la app: el mismo trazo y los mismos colores en cualquier teléfono, sin depender de los emojis de cada sistema.</p>
-        <div class="categorias">
-          <div class="categoria"><span class="fondo" style="background:var(--naranja)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcxNzE3IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPCEtLSB2YXBvciAtLT4KICA8cGF0aCBkPSJNMTkgMTFjMC0yIDMtMiAzLTQiLz4KICA8cGF0aCBkPSJNMjcgMTFjMC0yLTMtMi0zLTQiLz4KICA8IS0tIHRhcGEgLS0+CiAgPHBhdGggZD0iTTEzIDE4UTI0IDkgMzUgMThaIiBmaWxsPSIjRkY3QTcwIi8+CiAgPGNpcmNsZSBjeD0iMjQiIGN5PSIxMSIgcj0iMS44IiBmaWxsPSIjMTcxNzE3IiBzdHJva2U9Im5vbmUiLz4KICA8IS0tIGN1ZXJwbyAtLT4KICA8cGF0aCBkPSJNMTIgMThoMjR2OXEwIDctNyA3SDE5cS03IDAtNy03WiIgZmlsbD0iI0ZGQTk0RCIvPgogIDwhLS0gYXNhcyAtLT4KICA8cGF0aCBkPSJNMTIgMjJIOCIvPgogIDxwYXRoIGQ9Ik0zNiAyMmg0Ii8+CiAgPCEtLSBiYW5kYSAtLT4KICA8cGF0aCBkPSJNMTIgMjVoMjQiLz4KPC9zdmc+Cg==" alt="Ícono de una olla" /></span>Cocina</div>
-          <div class="categoria"><span class="fondo" style="background:var(--celeste)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcxNzE3IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPCEtLSB0b2xkbyAtLT4KICA8cGF0aCBkPSJNOCAxOSA0MCAxOSAzNyAxMCAxMSAxMFoiIGZpbGw9IiNGRjcwQjgiLz4KICA8cGF0aCBkPSJNMTggMTF2NyIvPgogIDxwYXRoIGQ9Ik0zMCAxMXY3Ii8+CiAgPCEtLSBjdWVycG8gLS0+CiAgPHBhdGggZD0iTTEwIDE5aDI4djE5SDEwWiIgZmlsbD0iIzhGRDNGRiIvPgogIDwhLS0gcHVlcnRhIC0tPgogIDxwYXRoIGQ9Ik0yMSAyOGg2djEwaC02WiIgZmlsbD0iI0ZGRkZGRiIvPgogIDwhLS0gdmVudGFuYXMgLS0+CiAgPHBhdGggZD0iTTEzIDI0aDV2NWgtNVoiIGZpbGw9IiNGRkZGRkYiLz4KICA8cGF0aCBkPSJNMzAgMjRoNXY1aC01WiIgZmlsbD0iI0ZGRkZGRiIvPgo8L3N2Zz4K" alt="Ícono de una tienda" /></span>Tienda</div>
-          <div class="categoria"><span class="fondo" style="background:var(--rosa)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcxNzE3IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPGRlZnM+CiAgICA8Y2xpcFBhdGggaWQ9ImJvbGEtZXN0YW1icmUiPgogICAgICA8Y2lyY2xlIGN4PSIyMyIgY3k9IjIzIiByPSIxMyIvPgogICAgPC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPCEtLSBvdmlsbG8gLS0+CiAgPGNpcmNsZSBjeD0iMjMiIGN5PSIyMyIgcj0iMTMiIGZpbGw9IiNGRjcwQjgiLz4KICA8ZyBjbGlwLXBhdGg9InVybCgjYm9sYS1lc3RhbWJyZSkiPgogICAgPHBhdGggZD0iTTEwIDE5UTIzIDEzIDM2IDE5Ii8+CiAgICA8cGF0aCBkPSJNMTAgMjVRMjMgMTkgMzYgMjUiLz4KICAgIDxwYXRoIGQ9Ik0xMSAzMVEyMyAyNSAzNSAzMSIvPgogIDwvZz4KICA8IS0tIGhlYnJhIHN1ZWx0YSAtLT4KICA8cGF0aCBkPSJNMzMgMzJxNyAyIDcgOSIvPgo8L3N2Zz4K" alt="Ícono de un ovillo de estambre" /></span>Tejido</div>
-          <div class="categoria"><span class="fondo" style="background:var(--menta)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcxNzE3IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPCEtLSBtYW5nYSBpenF1aWVyZGEgLS0+CiAgPHBhdGggZD0iTTQgMjBoMTJ2OEg0WiIgZmlsbD0iIzdDOENGRiIvPgogIDwhLS0gbWFuZ2EgZGVyZWNoYSAtLT4KICA8cGF0aCBkPSJNNDQgMjBIMzJ2OGgxMloiIGZpbGw9IiNCOEYzNkIiLz4KICA8IS0tIG1hbm9zIGVudHJlbGF6YWRhcyAtLT4KICA8cmVjdCB4PSIxNSIgeT0iMTgiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxMiIgcng9IjUiIGZpbGw9IiNGRkQwQjAiLz4KICA8cGF0aCBkPSJNMjEgMjB2OCIvPgogIDxwYXRoIGQ9Ik0yNyAyMHY4Ii8+CiAgPHBhdGggZD0iTTE1IDIzcTMtNCA3LTMiLz4KPC9zdmc+Cg==" alt="Ícono de un apretón de manos" /></span>Paguitos</div>
-          <div class="categoria"><span class="fondo" style="background:var(--morado)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcxNzE3IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPCEtLSBjYXJyZXRlIC0tPgogIDxyZWN0IHg9IjE2IiB5PSI5IiB3aWR0aD0iMTYiIGhlaWdodD0iNSIgcng9IjIiIGZpbGw9IiNDM0E2RkYiLz4KICA8cmVjdCB4PSIxNiIgeT0iMzQiIHdpZHRoPSIxNiIgaGVpZ2h0PSI1IiByeD0iMiIgZmlsbD0iI0MzQTZGRiIvPgogIDxyZWN0IHg9IjE5IiB5PSIxNCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjIwIiBmaWxsPSIjRjVGMDRFIi8+CiAgPHBhdGggZD0iTTE5IDE5aDEwIi8+CiAgPHBhdGggZD0iTTE5IDI0aDEwIi8+CiAgPHBhdGggZD0iTTE5IDI5aDEwIi8+CiAgPCEtLSBoZWJyYSBzdWVsdGEgLS0+CiAgPHBhdGggZD0iTTI5IDIxcTkgMCA4IDkiLz4KPC9zdmc+Cg==" alt="Ícono de un carrete de hilo" /></span>Costura</div>
-          <div class="categoria"><span class="fondo" style="background:var(--celeste)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcxNzE3IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPCEtLSBiYW5kZXJhIC0tPgogIDxwYXRoIGQ9Ik0yNCAxMVY0Ii8+CiAgPHBhdGggZD0iTTI0IDRoOGwtMi41IDNMMzIgMTBoLThaIiBmaWxsPSIjRkY3MEI4Ii8+CiAgPCEtLSB0ZWNobyAtLT4KICA8cGF0aCBkPSJNNyAyMyAyNCAxMSA0MSAyM1oiIGZpbGw9IiNGRjdBNzAiLz4KICA8IS0tIHJlbG9qIC0tPgogIDxjaXJjbGUgY3g9IjI0IiBjeT0iMTgiIHI9IjIuNiIgZmlsbD0iI0ZGRkZGRiIvPgogIDwhLS0gY3VlcnBvIC0tPgogIDxwYXRoIGQ9Ik0xMSAyM2gyNnYxNUgxMVoiIGZpbGw9IiNGNUYwNEUiLz4KICA8IS0tIHB1ZXJ0YSAtLT4KICA8cGF0aCBkPSJNMjEgMzBoNnY4aC02WiIgZmlsbD0iI0ZGRkZGRiIvPgogIDwhLS0gdmVudGFuYXMgLS0+CiAgPHBhdGggZD0iTTE0IDI3aDV2NWgtNVoiIGZpbGw9IiNGRkZGRkYiLz4KICA8cGF0aCBkPSJNMjkgMjdoNXY1aC01WiIgZmlsbD0iI0ZGRkZGRiIvPgo8L3N2Zz4K" alt="Ícono de una escuela" /></span>Escuela</div>
-          <div class="categoria"><span class="fondo" style="background:var(--durazno)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcxNzE3IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPCEtLSBjaGltZW5lYSAtLT4KICA8cGF0aCBkPSJNMzEgOWg1djhoLTVaIiBmaWxsPSIjRkZEMEIwIi8+CiAgPCEtLSB0ZWNobyAtLT4KICA8cGF0aCBkPSJNNiAyNCAyNCAxMSA0MiAyNFoiIGZpbGw9IiNGRjdBNzAiLz4KICA8IS0tIGN1ZXJwbyAtLT4KICA8cGF0aCBkPSJNMTEgMjRoMjZ2MTRIMTFaIiBmaWxsPSIjQjhGMzZCIi8+CiAgPCEtLSBwdWVydGEgLS0+CiAgPHBhdGggZD0iTTIxIDMwaDZ2OGgtNloiIGZpbGw9IiM3QzhDRkYiLz4KICA8IS0tIHZlbnRhbmEgLS0+CiAgPHBhdGggZD0iTTE0IDI4aDV2NWgtNVoiIGZpbGw9IiNGRkZGRkYiLz4KPC9zdmc+Cg==" alt="Ícono de una casa" /></span>Casa</div>
-          <div class="categoria"><span class="fondo" style="background:var(--amarillo)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcxNzE3IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPCEtLSBjb25mZXRpIC0tPgogIDxyZWN0IHg9IjgiIHk9IjgiIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiNGNUYwNEUiIHRyYW5zZm9ybT0icm90YXRlKDIwIDEwIDEwKSIvPgogIDxjaXJjbGUgY3g9IjQwIiBjeT0iOSIgcj0iMiIgZmlsbD0iI0I4RjM2QiIvPgogIDxyZWN0IHg9IjM5IiB5PSIzMiIgd2lkdGg9IjQiIGhlaWdodD0iNCIgZmlsbD0iI0ZGQTk0RCIgdHJhbnNmb3JtPSJyb3RhdGUoLTE1IDQxIDM0KSIvPgogIDwhLS0gZ2xvYm8gMSAtLT4KICA8ZWxsaXBzZSBjeD0iMTkiIGN5PSIxNiIgcng9IjciIHJ5PSI5IiBmaWxsPSIjRkY3MEI4Ii8+CiAgPHBhdGggZD0iTTE5IDI1bC0yIDNoNFoiIGZpbGw9IiNGRjcwQjgiLz4KICA8cGF0aCBkPSJNMTkgMjhxLTIgNSAxIDkiLz4KICA8IS0tIGdsb2JvIDIgLS0+CiAgPGVsbGlwc2UgY3g9IjMxIiBjeT0iMTkiIHJ4PSI2IiByeT0iOCIgZmlsbD0iIzhGRDNGRiIvPgogIDxwYXRoIGQ9Ik0zMSAyN2wtMiAzaDRaIiBmaWxsPSIjOEZEM0ZGIi8+CiAgPHBhdGggZD0iTTMxIDMwcTIgNC0xIDgiLz4KPC9zdmc+Cg==" alt="Ícono de globos de fiesta" /></span>Fiesta</div>
-          <div class="categoria"><span class="fondo" style="background:var(--lima)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcxNzE3IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPCEtLSBiYWzDs24gLS0+CiAgPGNpcmNsZSBjeD0iMjQiIGN5PSIyNCIgcj0iMTQiIGZpbGw9IiNGRkZGRkYiLz4KICA8IS0tIHBlbnTDoWdvbm8gY2VudHJhbCAtLT4KICA8cGF0aCBkPSJNMjQgMTguNSAyOS4yIDIyLjMgMjcuMiAyOC41IDIwLjggMjguNSAxOC44IDIyLjNaIiBmaWxsPSIjMTcxNzE3IiBzdHJva2U9Im5vbmUiLz4KICA8IS0tIGNvc3R1cmFzIC0tPgogIDxwYXRoIGQ9Ik0yNCAxOC41VjEwIi8+CiAgPHBhdGggZD0iTTI5LjIgMjIuMyAzNiAxOSIvPgogIDxwYXRoIGQ9Ik0yNy4yIDI4LjUgMzEgMzUiLz4KICA8cGF0aCBkPSJNMjAuOCAyOC41IDE3IDM1Ii8+CiAgPHBhdGggZD0iTTE4LjggMjIuMyAxMiAxOSIvPgo8L3N2Zz4K" alt="Ícono de un balón" /></span>Deporte</div>
-          <div class="categoria"><span class="fondo" style="background:var(--morado)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcxNzE3IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPCEtLSB0YXBhIC0tPgogIDxwYXRoIGQ9Ik0yNCAxMVExNSA3IDcgMTF2MjRxOC00IDE3IDAgOS00IDE3IDBWMTFRMzMgNyAyNCAxMVoiIGZpbGw9IiM4RkQzRkYiLz4KICA8IS0tIHDDoWdpbmFzIC0tPgogIDxwYXRoIGQ9Ik0yNCAxNFExNiAxMCAxMCAxM3YyMXE2LTMgMTQgMCA4LTMgMTQgMFYxM1EzMiAxMCAyNCAxNFoiIGZpbGw9IiNGRkZGRkYiLz4KICA8IS0tIGxvbW8gLS0+CiAgPHBhdGggZD0iTTI0IDE0djIwIi8+CiAgPCEtLSByZW5nbG9uZXMgLS0+CiAgPHBhdGggZD0iTTEzIDE5aDciLz4KICA8cGF0aCBkPSJNMTMgMjRoNyIvPgogIDxwYXRoIGQ9Ik0yOCAxOWg3Ii8+CiAgPHBhdGggZD0iTTI4IDI0aDciLz4KPC9zdmc+Cg==" alt="Ícono de un libro abierto" /></span>Libros</div>
-          <div class="categoria"><span class="fondo" style="background:var(--rosa)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcxNzE3IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPCEtLSBwYWxldGEgLS0+CiAgPGVsbGlwc2UgY3g9IjIxIiBjeT0iMjciIHJ4PSIxMyIgcnk9IjEwIiBmaWxsPSIjRkZGRkZGIi8+CiAgPCEtLSBtYW5jaGFzIGRlIHBpbnR1cmEgLS0+CiAgPGNpcmNsZSBjeD0iMTQiIGN5PSIyNCIgcj0iMi41IiBmaWxsPSIjRkY3MEI4IiBzdHJva2U9Im5vbmUiLz4KICA8Y2lyY2xlIGN4PSIyMSIgY3k9IjIwIiByPSIyLjUiIGZpbGw9IiNGNUYwNEUiIHN0cm9rZT0ibm9uZSIvPgogIDxjaXJjbGUgY3g9IjI4IiBjeT0iMjQiIHI9IjIuNSIgZmlsbD0iIzdDOENGRiIgc3Ryb2tlPSJub25lIi8+CiAgPCEtLSBodWVjbyBkZWwgcHVsZ2FyIC0tPgogIDxjaXJjbGUgY3g9IjI3IiBjeT0iMzEiIHI9IjIuNSIvPgogIDwhLS0gcGluY2VsIC0tPgogIDxwYXRoIGQ9Ik0zMCAxNCA0MCA2Ii8+CiAgPHBhdGggZD0iTTQwIDZsMyAzLTggNy0zLTNaIiBmaWxsPSIjRkZBOTREIi8+CiAgPHBhdGggZD0iTTMyIDEybDMgMyIgc3Ryb2tlPSIjN0ZFOEQwIiBzdHJva2Utd2lkdGg9IjMiLz4KPC9zdmc+Cg==" alt="Ícono de una paleta de pintura" /></span>Pintura</div>
-          <div class="categoria"><span class="fondo" style="background:var(--naranja)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcxNzE3IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPCEtLSBjYWJlemEgLS0+CiAgPGNpcmNsZSBjeD0iMjQiIGN5PSI5IiByPSI0IiBmaWxsPSIjRkZGRkZGIi8+CiAgPCEtLSB0b3JzbyBpbmNsaW5hZG8gLS0+CiAgPHBhdGggZD0iTTI0IDEzIDIyIDI1Ii8+CiAgPCEtLSBicmF6byBhcnJpYmEgLS0+CiAgPHBhdGggZD0iTTIzIDE3IDMxIDkiLz4KICA8IS0tIGJyYXpvIGV4dGVuZGlkbyAtLT4KICA8cGF0aCBkPSJNMjMgMTcgMTQgMTMiLz4KICA8IS0tIHBpZXJuYSBhcG95YWRhIC0tPgogIDxwYXRoIGQ9Ik0yMiAyNSAxNiAzNiIvPgogIDwhLS0gcGllcm5hIGxldmFudGFkYSAtLT4KICA8cGF0aCBkPSJNMjIgMjUgMzAgMzEgMzUgMjkiLz4KICA8IS0tIGZhbGRhIC0tPgogIDxwYXRoIGQ9Ik0xOSAyNGg4bDMgNUgxN1oiIGZpbGw9IiNGRjcwQjgiLz4KPC9zdmc+Cg==" alt="Ícono de una bailarina" /></span>Baile</div>
-          <div class="categoria"><span class="fondo" style="background:var(--menta)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcxNzE3IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPCEtLSBiYXJyYSAtLT4KICA8cGF0aCBkPSJNMTIgMjRoMjQiLz4KICA8IS0tIGRpc2NvcyBpenF1aWVyZG9zIC0tPgogIDxyZWN0IHg9IjciIHk9IjE1IiB3aWR0aD0iNSIgaGVpZ2h0PSIxOCIgcng9IjIiIGZpbGw9IiNGRjdBNzAiLz4KICA8cmVjdCB4PSIxMyIgeT0iMTgiIHdpZHRoPSI0IiBoZWlnaHQ9IjEyIiByeD0iMS41IiBmaWxsPSIjRkZBOTREIi8+CiAgPCEtLSBkaXNjb3MgZGVyZWNob3MgLS0+CiAgPHJlY3QgeD0iMzEiIHk9IjE4IiB3aWR0aD0iNCIgaGVpZ2h0PSIxMiIgcng9IjEuNSIgZmlsbD0iI0ZGQTk0RCIvPgogIDxyZWN0IHg9IjM2IiB5PSIxNSIgd2lkdGg9IjUiIGhlaWdodD0iMTgiIHJ4PSIyIiBmaWxsPSIjRkY3QTcwIi8+Cjwvc3ZnPgo=" alt="Ícono de una mancuerna" /></span>Ejercicio</div>
-          <div class="categoria"><span class="fondo" style="background:var(--amarillo)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcxNzE3IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPCEtLSB2aWdhIHF1ZSB1bmUgbGFzIGRvcyBub3RhcyAtLT4KICA8cGF0aCBkPSJNMTggMTEgMzQgOHY2TDE4IDE3WiIgZmlsbD0iI0ZGNzBCOCIvPgogIDwhLS0gbm90YSAxIC0tPgogIDxwYXRoIGQ9Ik0xOCAxMXYyMCIvPgogIDxlbGxpcHNlIGN4PSIxNSIgY3k9IjMzIiByeD0iNC41IiByeT0iMy41IiBmaWxsPSIjMTcxNzE3IiBzdHJva2U9Im5vbmUiIHRyYW5zZm9ybT0icm90YXRlKC0yMCAxNSAzMykiLz4KICA8IS0tIG5vdGEgMiAtLT4KICA8cGF0aCBkPSJNMzQgOHYxOCIvPgogIDxlbGxpcHNlIGN4PSIzMSIgY3k9IjI4IiByeD0iNC41IiByeT0iMy41IiBmaWxsPSIjMTcxNzE3IiBzdHJva2U9Im5vbmUiIHRyYW5zZm9ybT0icm90YXRlKC0yMCAzMSAyOCkiLz4KPC9zdmc+Cg==" alt="Ícono de notas musicales" /></span>Música</div>
+        <p class="intro">La misma app sirve para juntar la comida de hoy, planear un viaje o llevar las cuotas de todo un ciclo.</p>
+        <div class="como usos">
+          <article class="tarjeta">
+            <span class="ico" style="background:var(--lima)"><img src="/iconos/equipo.webp" alt="" loading="lazy" /></span>
+            <h3>Con tu gente o con quien quiera sumarse</h3>
+            <p>Da de alta a las personas que ya conoces y tienen su lugar confirmado, o abre la inscripción para que entre quien quiera participar y el monto se reparta.</p>
+          </article>
+          <article class="tarjeta">
+            <span class="ico" style="background:var(--naranja)"><img src="/iconos/pizza.webp" alt="" loading="lazy" /></span>
+            <h3>Un gasto de una sola vez</h3>
+            <p>Una comida, un regalo o una fiesta: se junta en un solo pago y cada quien sabe cuánto le toca.</p>
+          </article>
+          <article class="tarjeta">
+            <span class="ico" style="background:var(--celeste)"><img src="/iconos/maleta.webp" alt="" loading="lazy" /></span>
+            <h3>Planes en Paguitos</h3>
+            <p>Para un viaje o algo más grande, el total se divide en cuotas semanales, quincenales o mensuales.</p>
+          </article>
+          <article class="tarjeta">
+            <span class="ico" style="background:var(--rosa)"><img src="/iconos/lista-palomita.webp" alt="" loading="lazy" /></span>
+            <h3>Talleres, clubes y cobros recurrentes</h3>
+            <p>Cada persona se inscribe desde un enlace y deja desde el primer momento su WhatsApp para avisos y comprobantes y, si es otro, el número con CoDi donde se le harán los cobros. La cuota de cada mes queda anotada sola, lista para que quien cobra procese el pago.</p>
+          </article>
+        </div>
+
+        <div class="llavero">
+          <h3>Cobrar tan fácil como acercar un llavero</h3>
+          <p>Pensando sobre todo en las personas adultas mayores creamos la <strong>vista guiada</strong> y los <strong>llaveros NFC</strong>, que sirven en las dos vistas. La app genera el llavero de cada persona y, después, cobrar son tres pasos:</p>
+          <ol>
+            <li><b>Acerca el llavero</b> al teléfono de quien cobra.</li>
+            <li><b>Espera a que se abra</b> el expediente de la persona.</li>
+            <li><b>Solicita el pago.</b></li>
+          </ol>
+          <p class="nota">El llavero no guarda nombres, montos ni datos bancarios, y si se pierde se puede desactivar.</p>
         </div>
       </div>
     </section>
