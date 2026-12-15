@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { StageProps } from './screens';
 import { whatsappUrl } from './comprobante';
-import { codiNumber, groupReminder, owing } from './group';
+import { codiNumber, groupReminder, owing, voluntaryPlan } from './group';
 import { personalLink } from './groupLink';
 import { whatsappShareUrl } from './links';
 import { money, monthName, pageOf, ready, type Chg } from './model';
@@ -23,10 +23,14 @@ export function GroupOwing(p: StageProps & { page: number }) {
   const slice = pageOf(rows, page);
   const name = project?.name || 'el grupo';
   const monthly = new Set((project?.plans ?? []).filter((x) => x.kind === 'MONTHLY').map((x) => x.concept));
+  // Voluntary cooperation: what is charged is only a suggestion, so nobody is asked for exactly that amount.
+  const plans = project?.plans ?? [];
+  const voluntary = (c: Chg) => !!voluntaryPlan(plans, c.concept);
+  const anyVoluntary = plans.some((x) => x.voluntary);
   const label = (c: Chg) => (monthly.has(c.concept) ? `${c.concept} de ${monthName(c.month).toLowerCase()}` : c.concept);
   // One bank request per person, for the oldest charge they owe. Someone dado de baja is asked one by one.
   const bulk = rows.flatMap(({ person, charges: due }) => {
-    const charge = person.status === 'RELEASED' ? undefined : due.find((c) => ready(accounts.find((a) => a.id === c.accountId)));
+    const charge = person.status === 'RELEASED' ? undefined : due.find((c) => !voluntary(c) && ready(accounts.find((a) => a.id === c.accountId)));
     return charge ? [{ person, charge, phone: codiNumber(person) }] : [];
   });
   const send = async () => {
@@ -57,7 +61,8 @@ export function GroupOwing(p: StageProps & { page: number }) {
   return (
     <section className="stack">
       <Title kicker={name}>Quién falta</Title>
-      <p className="lead">{rows.length ? `${rows.length === 1 ? 'Debe 1 persona' : `Deben ${rows.length} personas`}: ${money(total)} en total.` : 'Todos están al corriente.'}</p>
+      <p className="lead">{rows.length ? `${rows.length === 1 ? 'Debe 1 persona' : `Deben ${rows.length} personas`}: ${money(total)} en total${anyVoluntary ? ', contando lo sugerido' : ''}.` : 'Todos están al corriente.'}</p>
+      {anyVoluntary && rows.length ? <p className="hint">La cooperación es voluntaria: lo sugerido no es una deuda exacta, cada quien aporta lo que quiera. «Pedir el pago a todos» no incluye esas aportaciones.</p> : null}
       {result ? <p className="note" role="status">{result}</p> : null}
       {bulk.length ? <Choice primary label="Pedir el pago a todos" hint="La solicitud le llega a cada quien a su banco" onClick={() => { setResult(''); setAsking(true); }} /> : null}
       {slice.rows.map(({ person, charges: due, total: amount }) => {
@@ -69,9 +74,9 @@ export function GroupOwing(p: StageProps & { page: number }) {
           <div key={person.id} className="person" role="group" aria-label={person.name}>
             <Avatar person={person} />
             <span className="person-name">{person.name}</span>
-            <Status kind="due">Debe {money(amount)}</Status>
+            <Status kind="due">{due.every(voluntary) ? `Falta su aportación (sugerido ${money(amount)})` : `Debe ${money(amount)}`}</Status>
             <small className="hint">{due.map(label).join(', ')}</small>
-            {person.tel !== 'baja' && ready ? <a className="link-btn" href={whatsappUrl(person.tel, groupReminder(person.name, name, money(amount), due.map(label), link))} target="_blank" rel="noopener noreferrer">Recordar por WhatsApp</a> : null}
+            {person.tel !== 'baja' && ready ? <a className="link-btn" href={whatsappUrl(person.tel, groupReminder(person.name, name, money(amount), due.map(label), link, due.every(voluntary)))} target="_blank" rel="noopener noreferrer">Recordar por WhatsApp</a> : null}
             <button type="button" className="link-btn" onClick={() => onView({ id: 'person', personId: person.id, page: 0 })}>Ver sus cobros</button>
           </div>
         );

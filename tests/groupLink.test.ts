@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existingGroupLink, personalLink, vaquitaAccount, type ShareRow } from '../src/groupLink.ts';
+import { GROUP_DAYS, GROUP_MAX_DAYS, existingGroupLink, groupLinkExpiry, personalLink, vaquitaAccount, type ShareRow } from '../src/groupLink.ts';
 import { parseShareRequest } from '../src/links.ts';
 
 const NOW = Date.parse('2026-12-05T12:00:00Z');
@@ -42,4 +42,22 @@ test('a revoked group link is never handed out again', () => {
   const live = { kind: 'GROUP', projectId: 'p1', token: 't1', base: 'https://x', expiresAt: '2027-01-30T00:00:00Z' };
   assert.notEqual(existingGroupLink([live], 'p1', NOW2, ''), '');
   assert.equal(existingGroupLink([{ ...live, revokedAt: '2026-12-08T11:00:00Z' }], 'p1', NOW2, ''), '');
+});
+
+test('the link of a group with a monthly fee lasts the whole cycle plus a month', () => {
+  const plan = { id: 'mes', kind: 'MONTHLY' as const, concept: 'Aportación', amount: 130, accountId: 'a', start: '2026-08', months: 10, dueDay: 5 };
+  // The cycle ends in May 2027: the link lives until 1 June plus 30 days of grace, whenever it was made.
+  const at = (now: string, plans = [plan]) => groupLinkExpiry(plans, Date.parse(now)).slice(0, 10);
+  assert.equal(at('2026-08-01T12:00:00Z'), '2027-07-01');
+  assert.equal(at('2027-02-10T12:00:00Z'), '2027-07-01');
+  // Already in the last month: it still gets the month of grace.
+  assert.equal(at('2027-05-20T12:00:00Z'), '2027-07-01');
+});
+
+test('a link is never shorter than the usual days, nor longer than the cap, and a vaquita keeps the usual days', () => {
+  const plan = { id: 'mes', kind: 'MONTHLY' as const, concept: 'Mensualidad', amount: 130, accountId: 'a', start: '2020-01', months: 3, dueDay: 5 };
+  const days = (plans: Parameters<typeof groupLinkExpiry>[0], start: string) => Math.round((Date.parse(groupLinkExpiry(plans, Date.parse(start))) - Date.parse(start)) / 86400000);
+  assert.equal(days([plan], '2026-12-05T12:00:00Z'), GROUP_DAYS);
+  assert.equal(days([], '2026-12-05T12:00:00Z'), GROUP_DAYS);
+  assert.equal(days([{ ...plan, start: '2026-12', months: 24 }], '2026-12-05T12:00:00Z') <= GROUP_MAX_DAYS, true);
 });

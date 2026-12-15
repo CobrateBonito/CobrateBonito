@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { duePlans, parsePlans, serializePlans, type Plan } from '../src/plans.ts';
-import { firstMonth, groupPlan, groupReminder, keepsPhone, missingCharges, owing, tapCharge, codiNumber, type GroupPerson } from '../src/group.ts';
+import { advanceCharge, firstMonth, firstPayment, groupPlan, groupReminder, keepsPhone, missingCharges, owing, tapCharge, codiNumber, voluntaryPlan, type GroupPerson } from '../src/group.ts';
 
 const monthly: Plan = { id: 'mes', kind: 'MONTHLY', concept: 'Mensualidad', amount: 130, accountId: 'a1', start: '2026-08', months: 10, dueDay: 5 };
 const once: Plan = { id: 'alta', kind: 'ONCE', concept: 'Inscripción', amount: 40, accountId: 'a1' };
@@ -81,4 +81,60 @@ test('la solicitud va al número con CoDi cuando registraron otro', () => {
   assert.equal(codiNumber({ tel: '1', helpers: ['2', '3'], sendTo: '3' }), '3');
   assert.equal(codiNumber({ tel: '1', helpers: ['2'], sendTo: '1' }), '2');
   assert.equal(codiNumber({ tel: '1', helpers: [] }), '1');
+});
+
+// --- Voluntary cooperation, and paying the first charge right after joining ---
+
+const voluntary: Plan = { ...monthly, voluntary: true };
+
+test('a plan keeps its voluntary mark when saved and read back, and only a monthly plan can have it', () => {
+  const back = parsePlans(serializePlans([voluntary, { ...once, voluntary: true } as Plan]));
+  assert.equal(back[0].voluntary, true);
+  assert.equal(back[1].voluntary, undefined);
+  assert.equal(parsePlans(serializePlans([monthly]))[0].voluntary, undefined);
+});
+
+test('only the charge of the voluntary plan is a suggestion', () => {
+  assert.equal(voluntaryPlan([once, voluntary], 'Mensualidad')?.amount, 130);
+  assert.equal(voluntaryPlan([once, voluntary], 'Inscripción'), null);
+  assert.equal(voluntaryPlan([once, monthly], 'Mensualidad'), null);
+});
+
+test('with no enrolment, someone who starts next month can pay that first month now, and it confirms the place', () => {
+  const early = advanceCharge([monthly], ana, '2027-02-10');
+  assert.equal(early?.month, '2027-03');
+  assert.equal(early?.dueOn, '2027-03-05');
+  assert.equal(early?.confirmsPlace, true);
+  // Same id the scheduled job writes in March: the month is never charged twice.
+  const [march] = missingCharges([monthly], [ana], [], '2027-03-01');
+  assert.equal(early?.id, march.id);
+  assert.deepEqual(missingCharges([monthly], [ana], [early!], '2027-03-01'), []);
+});
+
+test('before the cycle starts, the first month can also be paid now', () => {
+  assert.equal(advanceCharge([monthly], { ...ana, joinedAt: '2026-05-01T10:00:00Z' }, '2026-05-01')?.month, '2026-08');
+});
+
+test('nothing is written in advance when something is already owed today, or the person does not pay', () => {
+  assert.equal(advanceCharge([once, monthly], ana, '2027-02-10'), null);
+  assert.equal(advanceCharge([monthly], { ...ana, startMonth: '2027-02' }, '2027-02-10'), null);
+  for (const p of [{ ...ana, status: 'RELEASED' }, { ...ana, status: 'WAITLIST' }, { ...ana, self: true }]) {
+    assert.equal(advanceCharge([monthly], p, '2027-02-10'), null);
+  }
+  assert.equal(advanceCharge([monthly], ana, '2027-06-01'), null);
+});
+
+test('the first payment is the earliest charge, named for the signup page', () => {
+  const rows = missingCharges([once, monthly], [ana], [], '2027-02-10');
+  assert.deepEqual(firstPayment([once, monthly], rows), { what: 'Inscripción', amount: 40, voluntary: false });
+  const early = advanceCharge([voluntary], ana, '2027-02-10')!;
+  assert.deepEqual(firstPayment([voluntary], [early]), { what: 'Mensualidad de marzo', amount: 130, voluntary: true });
+  assert.equal(firstPayment([monthly], []), null);
+});
+
+test('the reminder of a voluntary group says the amount is a suggestion', () => {
+  const text = groupReminder('Ana López', 'Danza', '$130', ['Mensualidad de marzo'], 'https://x/p', true);
+  assert.match(text, /aportación/);
+  assert.match(text, /sugerido es \$130/);
+  assert.doesNotMatch(text, /Te falta pagar/);
 });

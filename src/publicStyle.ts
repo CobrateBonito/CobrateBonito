@@ -25,6 +25,7 @@ export const STYLE =
   '.joke{text-align:center;font-weight:700;font-style:italic}' +
   '.ok{padding:14px 16px;border:3px solid #171717;border-radius:20px;background:#B8F36B;font-weight:800}' +
   'form{margin:0}button.cta{width:100%;font-family:inherit;cursor:pointer}form p+p{margin-top:14px}' +
+  'label{display:block;font-weight:800;margin-bottom:6px}input[type=text]{width:100%;box-sizing:border-box;min-height:60px;padding:10px 16px;border:3px solid #171717;border-radius:20px;background:#fff;font:inherit;font-size:22px;font-weight:800}' +
   '.help{display:grid;gap:10px;padding:20px;border:3px solid #171717;border-radius:28px;background:#fff;box-shadow:3px 3px 0 #171717}' +
   '.help ol{margin:0;padding-left:1.4em;display:grid;gap:10px}' +
   '.kicker{margin:0;justify-self:start;padding:2px 10px;border:2px solid #171717;border-radius:999px;background:#FF70B8;font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:12px}' +
