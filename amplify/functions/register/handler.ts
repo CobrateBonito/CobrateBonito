@@ -137,13 +137,9 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
       .filter((h, i, all) => all.findIndex((x) => x.tel === h.tel) === i);
     const helpers = helperList.map((h) => h.tel);
     const sendTo = typeof body.sendTo === 'string' ? body.sendTo.replace(/\D/g, '') : '';
-    if (
-      !joining && (
-        name.length < 2 || name.length > 60 || !TEL10.test(tel) || helperList.length > 3 ||
-        !helperList.every((h) => TEL10.test(h.tel)) ||
-        (sendTo !== '' && sendTo !== tel && !helpers.includes(sendTo)) || body.consent !== true
-      )
-    ) {
+    // The other numbers are checked on both forms: a vaquita signup can register one too.
+    const badNumbers = helperList.length > 3 || !helperList.every((h) => TEL10.test(h.tel)) || (sendTo !== '' && sendTo !== tel && !helpers.includes(sendTo));
+    if (badNumbers || (!joining && (name.length < 2 || name.length > 60 || !TEL10.test(tel) || body.consent !== true))) {
       return json(200, { status: 'invalid' });
     }
 
