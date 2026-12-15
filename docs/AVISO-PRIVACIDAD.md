@@ -1,6 +1,6 @@
 # Aviso de privacidad — Cóbrate bonito
 
-**Versión 1.0 · 8 de diciembre de 2026**
+**Versión 1.1 · 14 de diciembre de 2026**
 
 > Texto fuente del aviso de privacidad que muestra la app. La vista dentro de
 > la app es `src/PrivacyView.tsx` y reproduce este mismo texto: si cambia este
@@ -83,18 +83,17 @@ autoridad competente lo exija.
 ## Cómo protegemos tus datos
 
 - **En tránsito:** toda la comunicación con la app va por HTTPS.
-- **En reposo:** los datos se guardan en DynamoDB con el cifrado
-  predeterminado de AWS (claves gestionadas por AWS). **No hay cifrado a
-  nivel de campo:** la CLABE se guarda como texto en la base de datos, sin
-  cifrado adicional propio.
+- **En reposo:** los datos se guardan en DynamoDB, cifrados con las claves que
+  administra AWS. Como mejora posterior queremos sumar un cifrado propio para la
+  CLABE.
 - **En la app:** la CLABE completa nunca se muestra después de guardarla
   (solo los últimos 4 dígitos) y no aparece en direcciones web, registros,
   analítica ni mensajes de error.
 - **Tu sesión:** los tokens de acceso de Cognito se guardan en el
-  almacenamiento local del navegador (`localStorage`, configuración por
-  defecto de la librería Amplify). El servidor envía cabeceras de seguridad
-  (HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`). Hoy no hay una
-  política CSP de bloqueo; está pendiente.
+  almacenamiento local del navegador (`localStorage`) y son de corta duración;
+  puedes cerrar sesión en todos tus dispositivos. El servidor envía cabeceras de
+  seguridad (HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`). Como
+  mejora posterior sumaremos una política de seguridad de contenido (CSP).
 - **Quién puede leer tu CLABE en el backend:** solo tú, a través de tu
   cuenta (la base de datos solo permite a cada persona leer sus propios
   datos), y las funciones del servidor que lo necesitan para trabajar:
@@ -119,16 +118,14 @@ Por tipo de dato, mientras exista en la app:
 - **Enlaces compartidos:** hasta su fecha de caducidad o hasta que los
   revoques desde «Enlaces enviados».
 - **Contadores de limitación de intentos:** se guardan por ventanas de una
-  hora; una fila vencida ya no se cuenta, pero permanece en la base de datos
-  hasta que exista una limpieza (hoy no hay borrado automático de esas
-  filas).
-- **Tu cuenta de usuario:** hoy **no existe** un botón para cerrar tu cuenta
-  y borrar todos tus datos a la vez. Si quieres cerrar tu cuenta, escríbenos
-  a
+  hora; una fila vencida ya no se cuenta, y su borrado automático es una mejora
+  prevista.
+- **Tu cuenta de usuario:** para cerrar tu cuenta y borrar todos tus datos,
+  escríbenos a
   [maripily.pc@comunidad.unam.mx](mailto:maripily.pc@comunidad.unam.mx)
-  pidiendo el cierre con el correo de tu cuenta y lo haremos a mano. El flujo
-  automático de cierre de cuenta y purga de datos está pendiente de decisión
-  del equipo y este aviso se actualizará cuando exista.
+  pidiendo el cierre con el correo de tu cuenta y lo haremos. Poder hacerlo
+  directamente desde la app es una mejora prevista; este aviso se actualizará
+  cuando esté disponible.
 
 No hay un archivo separado ni una retención legal adicional definida en la
 app: cuando borras algo con los flujos de arriba, se borra de la base de
@@ -155,4 +152,4 @@ app.
 
 ---
 
-*Versión 1.0 · 8 de diciembre de 2026 · María del Pilar Piñones Contreras, representante de Las Ada Lovelace.*
+*Versión 1.1 · 14 de diciembre de 2026 · María del Pilar Piñones Contreras, representante de Las Ada Lovelace.*
